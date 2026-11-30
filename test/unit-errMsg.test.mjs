@@ -290,7 +290,7 @@ let EXPRS = {
     'calcVortex.mjs': ['i', 'i', 'i - 1', 'i - 1', 'i - 1'],
     'calcVwap.mjs': ['i', 'i', 'i - 1', 'i', 'i', 'i', 'i'],
     'dataCalibrate.mjs': ['i', 'i'],
-    'dataConvert.mjs': ['i', 'i', 'i', 'i', 'i', 'i'],
+    'dataConvert.mjs': ['i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'j'], //i: keysIn元素與methods之索引; j: calc回傳之期之序號(排程第753項之檔名段檢核增4站)
     'pickValue.mjs': ['i'],
     'resolvePeriods.mjs': ['period', 'period'],
 }

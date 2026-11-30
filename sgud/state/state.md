@@ -1,7 +1,7 @@
 # 現況(w-data-trade)
 
 > 當前已開發功能之最新狀態;只記現況,不寫過程(過程見 `sgud/exp/experience.md`).規則見 `sgud/rule/rulebook.md`.
-> 基準版本:1.0.68(`package.json`);Gitea #228(`dataConvert` 之 `deal.nm.byPeriod` 與回傳列統計)為 1.0.67 之後之變更(已入 HEAD,版本 1.0.68),其統計口徑再於 1.0.68 之後(主控 2026-11-28 改定:w-statistic 1.0.84 之 `arrAverage`、`arrStd` 不計 `±Infinity` 後之下游一致化)改為只取有限數值,為尚未提交、尚未發布之破壞性變更(驗證紀錄見下);Gitea #227(特徵族 `calcMomz`、`calcVolx`、`calcDown`、`calcFlow`)已含於 1.0.67(其驗證紀錄見下,當時之基準為 1.0.66);Gitea #209(方向改變法 `calcDirChange`、`periodInfo` 認 `${N}pct`)已含於 1.0.66;Gitea #180(週期表改為根數為本、移除 `opt.barsPerDay`、`dataConvert` 入口檢核、`calcAts` 首筆)之驗證紀錄見下(其對照基準為當時之 1.0.49).排程第 688 項(選項與輸入檢核之統一:既有 calc 之選項以 `getOptReader` 宣告、`readIntervalSec`、`dataConvert` 之固定訊息與 `nm.avg`/`nm.std` 檢核)為 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,行為改變表見下〈最近一次驗證(第 688 項)〉)已入 HEAD(4308512).排程第 694 項(固定訊息:各 calc 逐根欄位檢核、`pickValue`、`dataCalibrate` 之 pairs 不回顯輸入值;`calcMacd` 除錯輸出移除;`dataConvert`/`dataCalibrate` 之 opt 以 `getOptReader` 宣告)為 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,行為改變表見下〈最近一次驗證(第 694 項)〉).
+> 基準版本:1.0.68(`package.json`);Gitea #228(`dataConvert` 之 `deal.nm.byPeriod` 與回傳列統計)為 1.0.67 之後之變更(已入 HEAD,版本 1.0.68),其統計口徑再於 1.0.68 之後(主控 2026-11-28 改定:w-statistic 1.0.84 之 `arrAverage`、`arrStd` 不計 `±Infinity` 後之下游一致化)改為只取有限數值,為尚未提交、尚未發布之破壞性變更(驗證紀錄見下);Gitea #227(特徵族 `calcMomz`、`calcVolx`、`calcDown`、`calcFlow`)已含於 1.0.67(其驗證紀錄見下,當時之基準為 1.0.66);Gitea #209(方向改變法 `calcDirChange`、`periodInfo` 認 `${N}pct`)已含於 1.0.66;Gitea #180(週期表改為根數為本、移除 `opt.barsPerDay`、`dataConvert` 入口檢核、`calcAts` 首筆)之驗證紀錄見下(其對照基準為當時之 1.0.49).排程第 688 項(選項與輸入檢核之統一:既有 calc 之選項以 `getOptReader` 宣告、`readIntervalSec`、`dataConvert` 之固定訊息與 `nm.avg`/`nm.std` 檢核)為 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,行為改變表見下〈最近一次驗證(第 688 項)〉)已入 HEAD(4308512).排程第 694 項(固定訊息:各 calc 逐根欄位檢核、`pickValue`、`dataCalibrate` 之 pairs 不回顯輸入值;`calcMacd` 除錯輸出移除;`dataConvert`/`dataCalibrate` 之 opt 以 `getOptReader` 宣告)為 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,行為改變表見下〈最近一次驗證(第 694 項)〉).排程第 753 項(`dataConvert` 寫檔失敗不靜默、暫存檔改名、`fdSelfData` 含 NUL 拒收、組成檔名之段與完整路徑之檢核;`wsemi` 下限 1.9.88)為版本 1.0.75 之 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,見下〈最近一次驗證(第 753 項)〉兩節).
 
 ## 功能
 
@@ -23,6 +23,7 @@
 | 既有 calc 與 helper 之選項以 `getOptReader` 宣告(第 688 項) | 完成(HEAD 之後、尚未發布):12 個 calc(`calcAtr`、`calcBbpb`、`calcDonchian`、`calcEma`、`calcIchimoku`、`calcKeltner`、`calcKlr`、`calcMa`、`calcMfi`、`calcRsi`、`calcSupertrend`、`calcVec`)24 站 + `caEma`、`diviProt` 各 1 站;非預期改用預設、`opt.debug` 警告(K3);`opt.kp` 經 `getOptReader`(原自寫 `warnInvalid`、`resetWarned` 已移除);`opt.intervalSec` 讀取集中於 `readIntervalSec`(5 處使用;讀取拋錯亦拒);`calcDirChange` 不展開整份 `opt`;合法輸入之輸出逐值不變(L3:4,389 案差異 0) | R-OPT-01～R-OPT-06 | `unit-calcOpt`、`unit-resolvePeriods` 〈readIntervalSec〉、`unit-intervalSec` |
 | 固定訊息(第 694 項件 1、2):16 個 calc 逐根欄位檢核 55 站、`pickValue`、`dataCalibrate` 之 pairs;`calcMacd` 無除錯輸出 | 完成(HEAD 之後、尚未發布):`invalid arr[i].<欄名>: must be a number`(`i` 為持有無效值之根;不含輸入值、不呼叫其 `toString`;檢核本身不變)、`invalid arr[i][key]: must be a number with an absolute value of at most 1e15`、`invalid pairs[i].keyOutSrc|keyOutRef: must be a non-empty string`;`calcMacd` 之 4 行 `console.log` 已移除,src 無 `console` 之使用;原始碼掃描(AST)釘住 `new Error` 之實參與樣板運算式(皆為位置);保留不改:`resolvePeriods` 之 `invalid kp[<標籤>]`(物件鍵名之位置定位)、`calcMacd` 之 `invalid data`(內部不變式);合法輸入之輸出逐位不變(L3:calc 14,337 案差異 0) | R-MSG-01～R-MSG-04 | `unit-errMsg`、各 calc 既有測試之訊息斷言(改為逐字)、`unit-pickValue`、`unit-dataCalibrate` |
 | `dataConvert` 與 `dataCalibrate` 之 opt(第 694 項件 3 與其修正輪) | 完成(HEAD 之後、尚未發布):`keysIn`、`params`、`keyIn` 為 K3 之例外——未給取預設,給了而無效(含讀取拋錯、已撤銷之 `opt`)即 reject 固定訊息、先於任何計算與寫檔;其餘鍵(`funAddKeysIn`、`denyOutput`、`optMethodRef`、`mags`、`threshold`、`thresholdAbs`、`nSweep`、`funLog`)以 `getOptReader` 宣告,依 K3(非預期視為未給、`opt.debug` 警告、讀取拋錯視為未給);每鍵只讀一次;陣列類(`keysIn`、`params`、`mags`)取快照;`mags` 數字字串轉數值;`nSweep: Infinity`(原為無窮迴圈)視為未給;合法輸入之輸出逐位不變 | R-OPT-03、R-OPT-04、R-OPT-07、R-OPT-08 | `unit-optIo`、`unit-dataCalibrate`、`unit-dataConvert` 〈D8〉、`unit-intervalSec` 〈S9〉 |
+| `dataConvert` 寫出序列檔(第 753 項):暫存檔改名、寫入失敗不靜默、寫出目標之檢核 | 完成(1.0.75 之後、尚未發布):唯一寫檔站點 `writeSeries`;失敗即 reject 固定訊息(系統錯誤碼於 `err.code`)、停止後續寫出與 calc、既有檔不變;`fdSelfData` 含 NUL 即拒;組成檔名之段以 `isFileName` 檢核(`denyOutput` 亦檢,`period` 於該次 calc 回傳後整批檢)、寫前以 `isPathInside` 確認;整組輸出非原子(已知限制);正常路徑之輸出逐位元組不變 | R-IO-01～R-IO-04 | `unit-dataConvertWrite` |
 | README 與 JSDoc | 完成(根數為本;Breaking changes and fix 一節載明 `barsPerDay` 移除與 `calcAts` 修正;敘述據實:`dataConvert` 只比對各 method 所給之 `optMethod.intervalSec`) | R-PER-13 | — |
 | 特徵族 `calcMomz`(以波動標準化之動能、速度、加速度、已漲之幅、效率比)、`calcVolx`(波動之延伸:`rv`、`park`、`gk`、`rs`、`rvRatio`、`chop`、`downShare`、`jumpShare`、`varRatio`、`volOfVol`)、`calcDown`(`downBars`、`downVol`、`crashN`)、`calcFlow`(主動買賣量之水準、速度、加速度 12 欄) | 完成(已含於 1.0.67;Gitea #227):內建週期表同 `calcCvd`(9 期);逐根因果;各欄資料充足時皆為有限數值;八個數值選項(`volLen`、`crashK`、`longMult`、`vrLag`、`vovLen`、`eps`、`scaleWin`、`scaleMin`)以 wsemi `getOptReader` 宣告,非預期改用預設、`opt.debug` 警告(K3);`opt.kp` 之值為參數物件或(`calcMomz`、`calcVolx`)為 1 拒(K3 之例外,已列需裁示);`calcMomz`、`calcDown` 之 `key` 須為非空字串;σ ≤ 1e-12 視為 0;`calcVolx` 拒高低未涵蓋開收之 K 線;`jumpShare` 不截斷;README 不宣稱為有效因子;既有 22 個 calc 之輸出不變(HEAD 之既有測試配新 src 全過) | R-FEA-01～R-FEA-11、R-PER-01/13/20(盤點數已更新) | `unit-calcMomz`、`unit-calcVolx`、`unit-calcDown`、`unit-calcFlow`、`unit-setupFeat`(共用層)、`unit-contract`、`unit-intervalSec` |
 | 方向改變法 `calcDirChange`(只用收盤、因果;`dirState`、`dirRetrace`、`dirRun`、`dirAge`;內建門檻表 4、6、8、10%,標籤 `${pct}pct`、`len` 0、`pct`) | 完成(1.0.57 之後、尚未發布;Gitea #209):門檻與 K 線週期無關(`opt.intervalSec` 只檢核);`opt.kp` 沿用 `resolvePeriods`(只收正整數百分比,值為物件者拒);`Close` 須為正之有限數;`periodInfo` 認其標籤 `${N}pct`(R-PER-19);`dataConvert` 照常可用;既有 22 個 calc 與其餘匯出之輸出逐位不變(`periodInfo` 對既有輸入之回傳與拒絕訊息亦不變) | R-DIR-01～R-DIR-06、R-PER-19 | `unit-calcDirChange.test.mjs`、`unit-contract.test.mjs`、`unit-intervalSec.test.mjs` 〈S7 Npct〉 |
@@ -147,7 +148,30 @@
 | `dataConvert`、`dataCalibrate` 之依 K3 之 opt 鍵(`funAddKeysIn`、`denyOutput`、`optMethodRef`、`mags` 等)之存取器拋錯 | reject 拋出者之訊息 | 視為未給,不 reject、不警告 | V11、R-OPT-07、R-OPT-08 |
 | `keysIn`、`params`、`keyIn` 之鍵或元素讀取拋錯、`opt` 為已撤銷之 Proxy | reject 拋出者之訊息或 `TypeError` | reject 該鍵之固定訊息(`opt` 已撤銷者:`dataConvert` 為 keysIn 之訊息、`dataCalibrate` 為 params 之訊息) | K3 之例外、V11、R-OPT-04、R-OPT-07、R-OPT-08 |
 
+## 最近一次驗證(2026-11-30,第 753 項:`dataConvert` 寫檔失敗不靜默,對版本 1.0.75 之 HEAD)
+
+- 相依:`wsemi` 由 1.9.87 升至 1.9.88(只此一項;`package.json` 之下限同升;`package-lock.json` 之根版本隨 `npm i` 同步為 1.0.75).
+- 全套 `npm test`(`--parallel`)一次:**1143 通過、0 失敗、1 略過**(略過者為 `unit-dataConvertWrite` 之符號連結案:本機無建立檔案符號連結之權限;該行為依 rename 語意載於 JSDoc 與 README,**本機未實測**).新增 `unit-dataConvertWrite` 29 案;單獨連跑 20 次皆 28 通過、1 略過.改動之既有測試:無.
+- 修前紅:新測試對改前之 `src`(鏡像根):22 紅、6 綠(綠者為行為保持之守門案:正常路徑逐位元組、舊檔取代、建夾、硬連結、`denyOutput`、`fdSelfData` 非字串)、1 略過.
+- 變異 21 項(植入於鏡像根;錨點須恰中 1 次;無摘要者判未判定):新測試殺死 21、存活 0、未判定 0;含拿掉 `chkFsResult`、改回直接寫目標、啟用 `fallbackOverwrite`、`retries: 0`、吞錯、訊息帶原錯誤、遺失 `code`、轉 JSON 不包 `try`、拿掉或後移 NUL 檢查、失敗後續寫最後才拋.改前之測試檔(`unit-dataConvert`、`unit-optIo`、`unit-intervalSec`)只殺死 2 項(輸出格式).
+- 等價對拍(L3;暫存腳本,未入庫):改前對改後,同一輸出路徑,雜湊整個輸出樹(清單與各檔內容)、回傳列、拒絕訊息與 `console` 輸出:202 案(27 個 calc × 7 種資料,另 13 案:雙 `keysIn`、既有舊檔、多層與不存在之夾、日線、`funAddKeysIn`、`denyOutput`、非有限值、`byPeriod`、無效輸入、各型 `time`),新版寫出 5,657 檔、48.4 MB,**差異 0**;工具以多寫一檔、少寫一檔、改一個數字三種變異自驗皆判為不同.
+- 耗時(合成資料 68 檔、7.9 MB,交錯各 7 次中位數):改前 166 毫秒、改後 191 毫秒(1.15 倍).
+- 工具:eslint(`.eslintrc.js`)對改動之 `src`、`test` 檔與 `g.mjs` 0 問題;JSDoc(輸出至暫存夾)無 ERROR/WARN;自有套件使用界線掃描(L0e)掃描 44 檔必修 0、待判讀 0;private-guard CLEAN;rollup 建置至暫存夾成功,以產物實跑寫檔與寫入失敗皆如源碼(`dist/` 未動).
+
+## 最近一次驗證(2026-11-30,第 753 項收尾輪:組成檔名之段與完整路徑)
+
+- 主控裁定:組成檔名之各段以 `isFileName` 拒收(R-IO-04);整組輸出維持每檔各自原子(R-IO-01),README 載明.
+- 全套 `npm test`(`--parallel`)一次:**1166 通過、0 失敗、1 略過**(略過者同上節之符號連結案).`unit-dataConvertWrite` 由 29 案改為 52 案(刪 1:檔名段含 NUL 於寫檔時失敗者,改由 W8 之入口拒收涵蓋;增 24);`unit-errMsg` 之樣板運算式清單 `dataConvert.mjs` 增 4 站(位置索引 `i`、`j`).其後僅改測試字串之引號(lint),另重跑受影響檔.
+- 修前紅:本輪最終之 `unit-dataConvertWrite` 對本輪改前(第 753 項前一輪完成時)之 `src`:33 通過、18 紅、1 略過;新增 24 案中 18 紅、6 綠(綠者為行為保持:合法名稱、不處理之 deal、原訊息、數值 period、`fdSelfData` 各寫法、無 `getBuiltinModule`).
+- 變異:前一輪 21 項重跑全數轉紅;本輪 30 項全數轉紅(含拿掉 `isFileName`、平台判斷反轉、各站拿掉檢核、重讀已檢核之值、拿掉或改錯 `isPathInside`);「`isPathInside` 不給 `opt.path`」於 Node 24 原無可觀察差異而存活,補模擬無 `process.getBuiltinModule` 之案後轉紅.改前之測試只殺死本輪 30 項中之 1 項.
+- 等價對拍(L3):202 案(同上節矩陣)對 HEAD 與對前一輪完成版各一次,皆 **差異 0**(5,657 檔);工具以三種變異自驗皆判為不同.
+- 下游盤點(只限自有套件;唯讀):自有套件中呼叫 `dataConvert` 者之內建定義 39 筆與其計算函數於 7 種每根秒數下之 69 種期別標籤(檢查 2,047 段),以 Windows 規則 **0 段被拒**;使用端自訂之定義未查.
+- 探測:`isPathInside` 對 195 種(輸出夾寫法 × 合法檔名,含相對、磁碟根、UNC、`\\?\`)皆判在內,上層、同層他夾、夾本身、他磁碟、未 resolve 之相對基準皆判不在內.
+- 工具:eslint 0 問題;JSDoc(輸出至暫存夾)無 ERROR/WARN;L0e 掃描 44 檔必修 0、待判讀 0;private-guard CLEAN;rollup 建置至暫存夾成功,產物於 CJS 與無 `process` 之沙箱實跑(合法名稱可寫、不可作檔名之段拒收)(`dist/` 未動).
+
 ## 已知缺口與待辦
+
+- 第 753 項之限制:①一次呼叫之整組輸出非原子(主控裁定維持):中途失敗時已寫出之檔為新內容、其餘維持舊內容或仍不存在;`period` 不可作檔名者於該次 calc 回傳後才發現,先前 calc 已寫出之檔保留;②超過約 230 字元之輸出檔名寫不出(`fsWriteTextAtomic` 之暫存檔名約長 25 字元;改前可寫);③他程式以不分享刪除之方式開著目標檔時 reject(改前可就地覆寫);④檔名段只用 `isFileName` 預設規則(未開 `win32Strict`):Windows 保留裝置名開頭之組合(如 `cointpe` 為 `nul.x`)不拒;長度不檢(由寫檔時回報).
 
 - `docs/`、`dist/` 由發布流程產製,不在本次變更內.
 - `dataConvert`(Gitea #228)待辦與限制:①回傳列多五欄,對回傳列做整列深度比對之使用端須調整(下游 w-trade-strategy `buildParams` 之 `nmScope`/`nmStat` 另案,須本案發布後);②(已解,第 688 項,R-PER-25)`nm.avg`、`nm.std` 現有檢核(原只有 `byPeriod` 之值有檢核);③(已解)w-statistic 1.0.84 起 `arrAverage`/`arrStd` 不計 `±Infinity`,本庫統計已統一為只取有限數值(見上),原回饋已由該版解決;仍有之限制:有限但近 `Number.MAX_VALUE` 之值使 `quantile7` 之 `b − a` 或 w-statistic 之平方和、和溢位為 `Infinity`(未處理;實務之正規化值遠小於此);④(已解,第 688 項,R-PER-22)既有檢核失敗之 `console.log` 輸入已移除、訊息改固定詞彙;⑤回傳列之 `min`、`max` 於 n 為 0 時由 `undefined` 改為 `null`,依 `=== undefined` 判斷之使用端須調整.
