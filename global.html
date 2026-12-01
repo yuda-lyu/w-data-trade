@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#caEma">caEma</a></li><li><a href="global.html#calcAdx">calcAdx</a></li><li><a href="global.html#calcAtr">calcAtr</a></li><li><a href="global.html#calcAts">calcAts</a></li><li><a href="global.html#calcBbpb">calcBbpb</a></li><li><a href="global.html#calcCandle">calcCandle</a></li><li><a href="global.html#calcCvd">calcCvd</a></li><li><a href="global.html#calcDirChange">calcDirChange</a></li><li><a href="global.html#calcDonchian">calcDonchian</a></li><li><a href="global.html#calcDown">calcDown</a></li><li><a href="global.html#calcEma">calcEma</a></li><li><a href="global.html#calcFlow">calcFlow</a></li><li><a href="global.html#calcIchimoku">calcIchimoku</a></li><li><a href="global.html#calcKdj">calcKdj</a></li><li><a href="global.html#calcKeltner">calcKeltner</a></li><li><a href="global.html#calcKlr">calcKlr</a></li><li><a href="global.html#calcMa">calcMa</a></li><li><a href="global.html#calcMacd">calcMacd</a></li><li><a href="global.html#calcMfi">calcMfi</a></li><li><a href="global.html#calcMomz">calcMomz</a></li><li><a href="global.html#calcObv">calcObv</a></li><li><a href="global.html#calcOrig">calcOrig</a></li><li><a href="global.html#calcRsi">calcRsi</a></li><li><a href="global.html#calcSupertrend">calcSupertrend</a></li><li><a href="global.html#calcVec">calcVec</a></li><li><a href="global.html#calcVolx">calcVolx</a></li><li><a href="global.html#calcVortex">calcVortex</a></li><li><a href="global.html#calcVwap">calcVwap</a></li><li><a href="global.html#chkIntervalSec">chkIntervalSec</a></li><li><a href="global.html#dataCalibrate">dataCalibrate</a></li><li><a href="global.html#dataConvert">dataConvert</a></li><li><a href="global.html#periodInfo">periodInfo</a></li><li><a href="global.html#readIntervalSec">readIntervalSec</a></li><li><a href="global.html#resolvePeriods">resolvePeriods</a></li><li><a href="global.html#spanLabelOf">spanLabelOf</a></li><li><a href="global.html#spanSecOf">spanSecOf</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#caEma">caEma</a></li><li><a href="global.html#calcAdx">calcAdx</a></li><li><a href="global.html#calcAtr">calcAtr</a></li><li><a href="global.html#calcAts">calcAts</a></li><li><a href="global.html#calcBbpb">calcBbpb</a></li><li><a href="global.html#calcCandle">calcCandle</a></li><li><a href="global.html#calcCvd">calcCvd</a></li><li><a href="global.html#calcDirChange">calcDirChange</a></li><li><a href="global.html#calcDonchian">calcDonchian</a></li><li><a href="global.html#calcDown">calcDown</a></li><li><a href="global.html#calcEma">calcEma</a></li><li><a href="global.html#calcFlow">calcFlow</a></li><li><a href="global.html#calcIchimoku">calcIchimoku</a></li><li><a href="global.html#calcKdj">calcKdj</a></li><li><a href="global.html#calcKeltner">calcKeltner</a></li><li><a href="global.html#calcKlr">calcKlr</a></li><li><a href="global.html#calcMa">calcMa</a></li><li><a href="global.html#calcMacd">calcMacd</a></li><li><a href="global.html#calcMfi">calcMfi</a></li><li><a href="global.html#calcMomz">calcMomz</a></li><li><a href="global.html#calcObv">calcObv</a></li><li><a href="global.html#calcOrig">calcOrig</a></li><li><a href="global.html#calcRsi">calcRsi</a></li><li><a href="global.html#calcSupertrend">calcSupertrend</a></li><li><a href="global.html#calcVec">calcVec</a></li><li><a href="global.html#calcVolx">calcVolx</a></li><li><a href="global.html#calcVortex">calcVortex</a></li><li><a href="global.html#calcVwap">calcVwap</a></li><li><a href="global.html#chkIntervalSec">chkIntervalSec</a></li><li><a href="global.html#dataCalibrate">dataCalibrate</a></li><li><a href="global.html#dataConvert">dataConvert</a></li><li><a href="global.html#periodInfo">periodInfo</a></li><li><a href="global.html#pickValue">pickValue</a></li><li><a href="global.html#readIntervalSec">readIntervalSec</a></li><li><a href="global.html#resolvePeriods">resolvePeriods</a></li><li><a href="global.html#spanLabelOf">spanLabelOf</a></li><li><a href="global.html#spanSecOf">spanSecOf</a></li></ul>
     
 </nav>
 
@@ -743,7 +743,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}，除下列週期換算相關鍵外本指標無其他可用設定鍵</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>，除下列週期換算相關鍵外本指標無其他可用設定鍵</p>
                 <h6>Properties</h6>
                 
 
@@ -1191,7 +1191,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -1682,7 +1682,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}，除下列週期換算相關鍵外本指標無其他可用設定鍵</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>，除下列週期換算相關鍵外本指標無其他可用設定鍵</p>
                 <h6>Properties</h6>
                 
 
@@ -2131,7 +2131,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -2795,7 +2795,7 @@ engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}，除下列週期換算相關鍵外本指標無其他可用設定鍵</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>，除下列週期換算相關鍵外本指標無其他可用設定鍵</p>
                 <h6>Properties</h6>
                 
 
@@ -3244,7 +3244,7 @@ cvdSlope=(cvd(i)-cvd(i-3))/3，固定回看3根(根數，與內建表最短期�
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}，除下列週期換算相關鍵外本指標無其他可用設定鍵</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>，除下列週期換算相關鍵外本指標無其他可用設定鍵</p>
                 <h6>Properties</h6>
                 
 
@@ -3700,7 +3700,7 @@ dirAge為自最近一次確認起經過之根數，確認當根為0
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>(同其他calc)</p>
                 <h6>Properties</h6>
                 
 
@@ -4149,7 +4149,7 @@ opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -4814,7 +4814,7 @@ crashN=W(i,len)內「σ(j)大於0且r(j)/σ(j)不大於-opt.crashK」之根數�
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -5349,7 +5349,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -5842,7 +5842,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -6384,7 +6384,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -7006,7 +7006,7 @@ opt目前未被讀取(本函式尚未提供可調整之設定項)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -7464,7 +7464,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -7955,7 +7955,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -8445,7 +8445,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -8934,7 +8934,7 @@ DIF(快線)為收盤價快線EMA減慢線EMA，DEM(慢線，即訊號線)為DIF�
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}，除下列週期換算相關鍵外未讀取其他鍵值(保留參數)</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>，除下列週期換算相關鍵外未讀取其他鍵值(保留參數)</p>
                 <h6>Properties</h6>
                 
 
@@ -9385,7 +9385,7 @@ MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -9882,7 +9882,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -10376,7 +10376,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}，除下列週期換算相關鍵外未讀取其他鍵值(保留參數)</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>，除下列週期換算相關鍵外未讀取其他鍵值(保留參數)</p>
                 <h6>Properties</h6>
                 
 
@@ -11018,7 +11018,7 @@ avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -11555,7 +11555,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -12045,7 +12045,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -12545,7 +12545,7 @@ len須為至少2之整數(chop除以log10(len))，內建週期表皆符合；opt
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code></p>
                 <h6>Properties</h6>
                 
 
@@ -13165,7 +13165,7 @@ sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}，除下列週期換算相關鍵外函式內部未使用其他鍵值</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>，除下列週期換算相關鍵外函式內部未使用其他鍵值</p>
                 <h6>Properties</h6>
                 
 
@@ -13614,7 +13614,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}，除下列週期換算相關鍵外函式內部未使用其他鍵值</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>，除下列週期換算相關鍵外函式內部未使用其他鍵值</p>
                 <h6>Properties</h6>
                 
 
@@ -13874,7 +13874,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line108">line 108</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line115">line 115</a>
     </li></ul></dd>
     
 
@@ -14039,14 +14039,15 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
 搜尋為逐維座標下降: 每維先粗掃(現值+0+正負mags量級)，再以粗掃最佳為中心做倍率細化與微調
 防churn: 需(score0-scoreBest)/score0 &gt; threshold，且(score0-scoreBest) &gt; thresholdAbs，兩者皆達門檻才採納搜尋結果，否則optMethod維持optMethodInit
 opt.params與opt.keyIn決定搜尋之參數與傳入calcFn之欄位，屬跨套件規格K3之例外：給了而無效即reject固定訊息(不含輸入值)、不改用預設；其餘opt鍵經wsemi之getOptReader宣告(K3、K4、V11)：非預期之opt輸入視為未給、改用預設
-optMethodInit與opt.optMethodRef之intervalSec(每根秒數，見resolvePeriods)給了而無效時，於任何計算(calcFn之呼叫)之前即reject(訊息同calc)；未給時行為與既有相同；intervalSec為固定之每根時長，不是校正參數，須以opt.params排除(預設params為optMethodInit全部鍵)</p>
+optMethodInit與opt.optMethodRef之intervalSec(每根秒數，見resolvePeriods)給了而無效時，於任何計算(calcFn之呼叫)之前即reject(訊息同calc)，兩者須為一般物件(原型為Object.prototype或null；類別實例等非一般物件reject <code>invalid opt: must be a readable object</code>，同calc)；未給時行為與既有相同；intervalSec為固定之每根時長，不是校正參數，須以opt.params排除(預設params為optMethodInit全部鍵)
+必須參數(calcFn、arrSrc、arrRef、pairs、optMethodInit)給錯值即reject，依此次序檢核、報第一個無效者，先於pairs元素與opt之檢核及任何計算(calcFn不被呼叫)；訊息依跨套件規格V19(<code>invalid &lt;名稱&gt;: must &lt;種類&gt;</code>，固定詞彙、不含輸入值)：<code>invalid calcFn: must be a function</code>、<code>invalid arrSrc: must be a non-empty array</code>、<code>invalid arrRef: must be a non-empty array</code>、<code>invalid pairs: must be a non-empty array</code>、<code>invalid optMethodInit: must be a non-empty object</code></p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-dataCalibrate.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dataCalibrate.mjs.html">dataCalibrate.mjs</a>, <a href="dataCalibrate.mjs.html#line104">line 104</a>
+        <a href="dataCalibrate.mjs.html">dataCalibrate.mjs</a>, <a href="dataCalibrate.mjs.html#line94">line 94</a>
     </li></ul></dd>
     
 
@@ -14189,7 +14190,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
                 </td>
             
 
-            <td class="description last"><p>輸入指標計算函式，簽章為(arr,keyIn,optMethod)=&gt;rrs(各期{period,vs:[{time,...keyOuts}]}之陣列，可回傳Promise)</p></td>
+            <td class="description last"><p>輸入指標計算函式，簽章為(arr,keyIn,optMethod)=&gt;rrs(各期{period,vs:[{time,...keyOuts}]}之陣列，可回傳Promise)，須為函式，否則reject <code>invalid calcFn: must be a function</code></p></td>
         </tr>
 
     
@@ -14225,7 +14226,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
                 </td>
             
 
-            <td class="description last"><p>輸入來源側(src)之K線陣列</p></td>
+            <td class="description last"><p>輸入來源側(src)之K線陣列，須為非空陣列，否則reject <code>invalid arrSrc: must be a non-empty array</code></p></td>
         </tr>
 
     
@@ -14261,7 +14262,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
                 </td>
             
 
-            <td class="description last"><p>輸入參考側(ref)之K線陣列</p></td>
+            <td class="description last"><p>輸入參考側(ref)之K線陣列，須為非空陣列，否則reject <code>invalid arrRef: must be a non-empty array</code></p></td>
         </tr>
 
     
@@ -14373,7 +14374,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}；每鍵只讀一次、給了即檢測。params與keyIn外之各鍵：非預期之輸入(型別或範圍不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn)，鍵之讀取拋錯視為未給(opt.debug恰為true時以同一文字警告，reason為'unreadable')，數字類檢測通過之數字字串轉為數值後使用；這些鍵與debug只讀一般物件(原型為Object.prototype或null)之自有屬性，opt非一般物件(陣列、函數、類別實例等)或不可讀時視為未給、不警告；params與keyIn屬K3之例外，給了而無效即reject(見各鍵)</p>
+            <td class="description last"><p>輸入設定物件，預設{}；每鍵只讀一次、給了即檢測。params與keyIn外之各鍵：非預期之輸入(型別或範圍不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn)，鍵之讀取拋錯視為未給(opt.debug恰為true時以同一文字警告，reason為'unreadable')，數字類檢測通過之數字字串轉為數值後使用；opt須為一般物件(原型為Object.prototype或null)，只讀其自有屬性：params與keyIn屬K3之例外，經rd.strict嚴格讀取(跨套件規格V4)，故opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)或不可讀即reject <code>invalid opt: must be a readable object</code>(undefined與null視為未給)，params與keyIn給了而無效亦reject(見各鍵)，皆先於任何計算</p>
                 <h6>Properties</h6>
                 
 
@@ -14797,7 +14798,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
 呼叫kp<a href="arr,keyIn,optMethod">method</a>取得rrs(各期{period,len,vs}結果)後，對每個deal依其keyOut取值並以(值-avg)/std正規化，若deal.keyIn有指定則僅處理keyIn相符者，其餘略過
 deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別標籤(即各期之period)、值為{avg,std}：某期別於byPeriod有自己之鍵(自有且可列舉者，與檢核所走訪之鍵相同)者用其avg與std正規化，否則用nm.avg與nm.std；byPeriod之各鍵與各值於檢核時只讀取一次(讀取拋錯視為無效)，其後正規化用檢核時讀得之值；未給byPeriod時行為與既有相同
 除非opt.denyOutput為true，否則會將各期正規化後之序列以檔名<code>${cointpe}_${keyKind}_${keyIn}_${keyOut}_${method}_${period}.json</code>寫入fdSelfData資料夾(不存在時建立)
-組成檔名之各段(cointpe、keyKind、keysIn之元素、各methods[i].method、會處理之deal之keyOut、各期之period)須可作為檔名之一段(wsemi之isFileName，平台規則依執行環境，取不到平台者如瀏覽器套Windows規則)：非空、非'.'與'..'、不含'/'、反斜線與NUL字元，Windows另拒冒號、<code>&lt; &gt; &quot; | ? *</code>與控制字元(空白、中文與'..'起首之一般名稱可用)；period須為非空字串或有限數(含bigint)。period以外各段於任何計算(含opt.funAddKeysIn與calc)與寫檔前檢核；period於該次calc回傳後、寫出其任何檔前檢核(先前之calc已寫出之檔保留)；opt.denyOutput為true時亦檢核。不合即reject <code>invalid cointpe: must be a valid file name</code>、<code>invalid keyKind: must be a valid file name</code>、<code>invalid opt.keysIn[i]: must be a valid file name</code>、<code>invalid methods[i].method: must be a valid file name</code>、<code>invalid deal.keyOut: must be a valid file name</code>、<code>invalid methods[i].result[j].period: must be a valid file name</code>(i、j為索引；訊息不含輸入值)。method、deals、keyOut與period各以檢核時讀得之值使用。寫每檔前另以wsemi之isPathInside確認組好之完整路徑位於fdSelfData內，否則reject <code>invalid output file: must be inside fdSelfData</code>
+組成檔名之各段(cointpe、keyKind、keysIn之元素、各methods[i].method、會處理之deal之keyOut、各期之period)須可作為檔名之一段(wsemi之chkPath之segment，固定套Windows之嚴格規則而不依執行環境，同一值於各平台之結果相同)：非空字串、不含NUL字元、不含'/'與反斜線、不為'.'與'..'、不含控制字元(0x00~0x1F)與<code>&lt; &gt; : &quot; | ? *</code>(冒號含磁碟機代號，如'D:')、尾端非點或空白、不為Windows保留裝置名(CON、PRN、AUX、NUL、COM0~COM9、LPT0~LPT9等，大小寫不分，含加副檔名者如'nul.txt')(空白、中文、'..'起首之一般名稱可用，如'..a'與'a b')；period須為非空字串或有限數(含bigint，以其字串檢核)。period以外各段於任何計算(含opt.funAddKeysIn與calc)與寫檔前檢核；period於該次calc回傳後、寫出其任何檔前檢核(先前之calc已寫出之檔保留)；opt.denyOutput為true時亦檢核。不合即reject chkPath之說明字串(格式<code>invalid &lt;名稱&gt;: must …</code>，名稱依位置為<code>cointpe</code>、<code>keyKind</code>、<code>opt.keysIn[i]</code>、<code>methods[i].method</code>、<code>deal.keyOut</code>、<code>methods[i].result[j].period</code>，i、j為索引；非字串或空字串為<code>must be a non-empty string</code>，含NUL為<code>must not contain a NUL character</code>，其餘為<code>must be a single file or folder name (no path separators, not '.' or '..', no control characters or &lt;&gt;:&quot;|?*, no trailing dot or space, not a Windows reserved device name)</code>；訊息不含輸入值)。method、deals、keyOut與period各以檢核時讀得之值使用。寫每檔前另以wsemi之isPathInside確認組好之完整路徑位於fdSelfData內，否則reject <code>invalid output file: must be inside fdSelfData</code>
 各檔先寫同資料夾之暫存檔(檔名以<code>.tmp</code>結尾)再改名取代目標檔(wsemi之fsWriteTextAtomic)，故同名之既有檔維持原內容或換成完整之新內容，不會出現寫到一半之檔(行程於改名前被強制終止，或失敗後暫存檔本身刪不掉時，可能殘留該暫存檔)；既有之目標須為一般檔或不存在，為資料夾、連結(符號連結、目錄連結〔junction〕)或其他特殊項目時不寫(連結與其指向之物皆不改)，即以下列寫入失敗之訊息reject(無err.code)
 暫存檔名比目標檔名多約25個字元，故檔名超過約230個字元者寫不出(檔案系統之檔名上限約255)
 每檔各自原子，同一次呼叫寫出之整組檔非原子：任一檔寫入失敗即reject(Error)，不再寫出後續各檔、不再呼叫後續之calc(本次呼叫已寫出之檔保留新內容，其餘維持原內容或仍不存在)：建立資料夾、寫暫存檔或改名失敗，以及目標為資料夾、連結或其他特殊項目，為<code>invalid fdSelfData: must allow writing files</code>(系統錯誤者其錯誤碼如EPERM、EBUSY、ENOSPC、EEXIST、ENOENT設於err.code；目標之種類不符者無code)，序列(其中之time)無法轉成JSON為<code>invalid time: must be serializable as JSON</code>；訊息皆不含路徑、輸入值與原錯誤之訊息
@@ -14805,13 +14806,14 @@ deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別�
 檢核失敗之訊息皆為固定詞彙(只含位置與期望之種類，不含輸入值)，亦不以console輸出輸入：<code>invalid methods[i]: must be a non-empty object</code>、<code>invalid methods[i].method: must be a non-empty string</code>、<code>invalid methods[i].method: must be a key of kp</code>、<code>invalid methods[i].deals: must be a non-empty array</code>、<code>invalid deal.keyOut: must be a non-empty string</code>、<code>invalid deal.nm: must be a non-empty object</code>、<code>invalid deal.nm.avg: must be a finite number</code>、<code>invalid deal.nm.std: must be a finite number greater than 0</code>、<code>invalid deal.nm.byPeriod: must be an object of { avg, std } with a finite avg and a finite std &gt; 0</code>；nm.avg、nm.std、nm.byPeriod與其各鍵於檢核時只讀取一次(讀取拋錯視為無效)，其後正規化只用檢核時讀得之值
 同一次呼叫內各method之optMethod.intervalSec須相同(未給視為14400，數字字串與數值視為同值)，否則reject <code>invalid methods[i].optMethod.intervalSec: must be the same in every method</code>(i為第一個與先前不一致者之索引)，以免不同每根時長之序列靜默寫進同一資料夾；各method之optMethod.intervalSec皆未給時行為與既有相同
 最終計算全期攤平後序列(各期以其自己之常數正規化後)之avg、std、min、max，另增n、median、q25、q75與periods(依各期次序之陣列，各元素{period,len,n,avg,std,min,max,median,q25,q75}為該期正規化後序列之統計)，彙整為單筆結果；nm為{avg:0,std:1}且未給byPeriod時，periods即為各期原值之統計
-回傳列與periods之全部統計(n、avg、std、min、max、median、q25、q75)只取有限數值：NaN、±Infinity與非數值皆不計入(例如nm.std極小使正規化後溢位為±Infinity者亦不計入)，n為有限值之個數，avg與std用w-statistic之arrAverage與arrStd(取用之母體相同)，min與max為有限值中之極值，median、q25、q75為第7型分位數(排序後h=(n-1)<em>q，x[floor(h)]+(h-floor(h))</em>(x[floor(h)+1]-x[floor(h)])，n為1時即該值)；n為0者(無有限值)其餘統計欄皆為null，回傳列之min與max亦然；正規化本身不變，非有限之值仍照常逐值寫出</p></li></ul></dd>
+回傳列與periods之全部統計(n、avg、std、min、max、median、q25、q75)只取有限數值：NaN、±Infinity與非數值皆不計入(例如nm.std極小使正規化後溢位為±Infinity者亦不計入)，n為有限值之個數，avg與std用w-statistic之arrAverage與arrStd(取用之母體相同)，min與max為有限值中之極值，median、q25、q75為第7型分位數(排序後h=(n-1)<em>q，x[floor(h)]+(h-floor(h))</em>(x[floor(h)+1]-x[floor(h)])，n為1時即該值)；n為0者(無有限值)其餘統計欄皆為null，回傳列之min與max亦然；正規化本身不變，非有限之值仍照常逐值寫出
+必須參數(name、symbol、interval、cointpe、keyKind、methods、arrOhlc、kp、fdSelfData)給錯值即reject，先於任何計算(含opt.funAddKeysIn與calc)與寫檔(含opt.denyOutput為true時)，依此次序檢核、報第一個無效者；訊息依跨套件規格V19(<code>invalid &lt;名稱&gt;: must &lt;種類&gt;</code>，固定詞彙、不含輸入值，不以console輸出)：<code>invalid name: must be a non-empty string</code>、<code>invalid symbol: must be a non-empty string</code>、<code>invalid interval: must be a non-empty string</code>、<code>invalid cointpe: must be a non-empty string</code>、<code>invalid keyKind: must be a non-empty string</code>(cointpe與keyKind另見上之檔名段規則)、<code>invalid methods: must be a non-empty array</code>、<code>invalid arrOhlc: must be a non-empty array</code>、<code>invalid kp: must be a non-empty object</code>、<code>invalid fdSelfData: must be a non-empty string</code>與<code>invalid fdSelfData: must not contain a NUL character</code>(fdSelfData以wsemi之chkPath判定，判準為非空字串且不含NUL字元)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dataConvert.mjs.html">dataConvert.mjs</a>, <a href="dataConvert.mjs.html#line232">line 232</a>
+        <a href="dataConvert.mjs.html">dataConvert.mjs</a>, <a href="dataConvert.mjs.html#line238">line 238</a>
     </li></ul></dd>
     
 
@@ -14964,7 +14966,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入名稱字串</p></td>
+            <td class="description last"><p>輸入名稱字串，須為非空字串，否則reject <code>invalid name: must be a non-empty string</code>(只檢核、不使用)</p></td>
         </tr>
 
     
@@ -15000,7 +15002,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入交易對代碼字串，例如'BTCUSDT'</p></td>
+            <td class="description last"><p>輸入交易對代碼字串，例如'BTCUSDT'，須為非空字串，否則reject <code>invalid symbol: must be a non-empty string</code>(只檢核、不使用)</p></td>
         </tr>
 
     
@@ -15036,7 +15038,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入K線週期字串，例如'4hr'</p></td>
+            <td class="description last"><p>輸入K線週期字串，例如'4hr'，須為非空字串，否則reject <code>invalid interval: must be a non-empty string</code>(只檢核、不使用，也不與opt.intervalSec核對)</p></td>
         </tr>
 
     
@@ -15144,7 +15146,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入指標方法設定陣列，各元素為{method,deals,optMethod}，method需存在於kp，deals為{keyIn,keyOut,nm:{avg,std,byPeriod}}之陣列(byPeriod為選配，見上)，optMethod為傳入calc函式之opt(可選，預設{})</p></td>
+            <td class="description last"><p>輸入指標方法設定陣列，須為非空陣列(否則reject <code>invalid methods: must be a non-empty array</code>)，各元素為{method,deals,optMethod}，method需存在於kp，deals為{keyIn,keyOut,nm:{avg,std,byPeriod}}之陣列(byPeriod為選配，見上)，optMethod為傳入calc函式之opt(可選，預設{}；須為一般物件，undefined與null視為未給，其餘非一般物件於任何計算與寫檔前reject <code>invalid opt: must be a readable object</code>，同calc；其intervalSec之檢核見下)</p></td>
         </tr>
 
     
@@ -15180,7 +15182,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列</p></td>
+            <td class="description last"><p>輸入K線陣列，須為非空陣列，否則reject <code>invalid arrOhlc: must be a non-empty array</code></p></td>
         </tr>
 
     
@@ -15216,7 +15218,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入method名稱對應calc函式之映射物件，函式簽章為(arr,keyIn,optMethod)=&gt;rrs</p></td>
+            <td class="description last"><p>輸入method名稱對應calc函式之映射物件，函式簽章為(arr,keyIn,optMethod)=&gt;rrs，須為非空物件，否則reject <code>invalid kp: must be a non-empty object</code></p></td>
         </tr>
 
     
@@ -15252,7 +15254,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入輸出json檔案所在資料夾路徑字串，須為非空字串(否則reject <code>invalid fdSelfData</code>)且不含NUL字元(否則reject <code>invalid fdSelfData: must not contain a NUL character</code>)，皆先於任何計算與寫檔(含opt.denyOutput為true時)</p></td>
+            <td class="description last"><p>輸入輸出json檔案所在資料夾路徑字串，須為非空字串(否則reject <code>invalid fdSelfData: must be a non-empty string</code>)且不含NUL字元(否則reject <code>invalid fdSelfData: must not contain a NUL character</code>)，皆先於任何計算與寫檔(含opt.denyOutput為true時)</p></td>
         </tr>
 
     
@@ -15292,7 +15294,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}；每鍵只讀一次。funAddKeysIn與denyOutput經wsemi之getOptReader宣告(跨套件規格K3、V11)：給了即檢測，非預期之輸入(型別不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn，funLog以(msg, { fn, reason, key })呼叫，fn為'w-data-trade dataConvert')；鍵之讀取拋錯視為未給(opt.debug恰為true時以同一文字警告，reason為'unreadable')；此二鍵與debug、funLog只讀一般物件(原型為Object.prototype或null)之自有屬性，opt非一般物件(陣列、函數、類別實例等)或不可讀時視為未給、不警告。keysIn決定計算之欄位，屬K3之例外：給了而無效即reject(見opt.keysIn)</p>
+            <td class="description last"><p>輸入設定物件，預設{}；每鍵只讀一次。funAddKeysIn與denyOutput經wsemi之getOptReader宣告(跨套件規格K3、V11)：給了即檢測，非預期之輸入(型別不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn，funLog以(msg, { fn, reason, key })呼叫，fn為'w-data-trade dataConvert')；鍵之讀取拋錯視為未給(opt.debug恰為true時以同一文字警告，reason為'unreadable')；opt須為一般物件(原型為Object.prototype或null)，只讀其自有屬性：keysIn決定計算之欄位，屬K3之例外，經rd.strict嚴格讀取(跨套件規格V4)，故opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)或不可讀即reject <code>invalid opt: must be a readable object</code>(undefined與null視為未給)，keysIn給了而無效亦reject(見opt.keysIn)，皆先於任何計算與寫檔</p>
                 <h6>Properties</h6>
                 
 
@@ -15393,7 +15395,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入計算所用數值欄位名稱字串陣列，預設['none']；未給(undefined、null)取預設，給了須為非空陣列且元素皆為非空字串，否則reject、不改用預設且不寫出任何檔：非陣列、空陣列、鍵或元素之讀取拋錯為<code>invalid opt.keysIn: must be a non-empty array of non-empty strings</code>，元素非非空字串為<code>invalid opt.keysIn[i]: must be a non-empty string</code>，元素不可作為檔名之一段為<code>invalid opt.keysIn[i]: must be a valid file name</code>(i為元素之索引；訊息皆不含輸入值)</p></td>
+            <td class="description last"><p>輸入計算所用數值欄位名稱字串陣列，預設['none']；未給(undefined、null)取預設，給了須為非空陣列且元素皆為非空字串，否則reject、不改用預設且不寫出任何檔：非陣列、空陣列、鍵或元素之讀取拋錯為<code>invalid opt.keysIn: must be a non-empty array of non-empty strings</code>，元素非非空字串為<code>invalid opt.keysIn[i]: must be a non-empty string</code>，元素不可作為檔名之一段為chkPath之說明字串(如<code>invalid opt.keysIn[i]: must be a single file or folder name (…)</code>，見上；i為元素之索引；訊息皆不含輸入值)</p></td>
         </tr>
 
     
@@ -15793,7 +15795,196 @@ opt.intervalSec未給時視為每根4hr：每根1day之標籤須給opt.intervalS
 
     
 
-    <h4 class="name" id="readIntervalSec"><span class="type-signature"></span>readIntervalSec<span class="signature">(opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Number|null}</span></h4>
+    <h4 class="name" id="pickValue"><span class="type-signature"></span>pickValue<span class="signature">(arr, key)</span><span class="type-signature"> &rarr; {Array}</span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>由K線陣列取出指定欄位之數值序列(各calc轉換輸入資料所用之helper)</p>
+<p>逐根取time(須為字串)與key欄之值(須為有效數字，數字字串轉為數值)，time非字串或值非有效數字之根略過；有效值之絕對值超過1e15即throw
+必須參數給錯值即throw，依此次序檢核、先檢arr再檢key，訊息依跨套件規格V19(固定詞彙、不含輸入值)：<code>invalid arr: must be a non-empty array</code>、<code>invalid key: must be a non-empty string</code>、<code>invalid arr[i][key]: must be a number with an absolute value of at most 1e15</code>(i為原陣列索引)</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="pickValue.mjs.html">pickValue.mjs</a>, <a href="pickValue.mjs.html#line28">line 28</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-examples">Example</h5>
+    
+    <pre class="prettyprint"><code>console.log(pickValue([{ time: 't1', Close: 10 }, { time: 't2', Close: '20' }, { time: 't3', Close: 'x' }, { time: 5, Close: 1 }], 'Close'))// => [ { time: 't1', value: 10 }, { time: 't2', value: 20 } ]</code></pre>
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>arr</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array</span>
+
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>輸入K線陣列，須為非空陣列，否則throw <code>invalid arr: must be a non-empty array</code></p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>key</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>輸入取值之欄位名稱，須為非空字串，否則throw <code>invalid key: must be a non-empty string</code></p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-returns">Returns:</h5>
+
+        
+<div class="param-desc">
+    <p>回傳{time,value}之陣列</p>
+</div>
+
+
+
+<dl class="param-type">
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">Array</span>
+
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+        
+            
+
+    
+
+    <h4 class="name" id="readIntervalSec"><span class="type-signature"></span>readIntervalSec<span class="signature">(opt<span class="signature-attributes">opt</span>, rd<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Number|null}</span></h4>
 
     
 
@@ -15805,14 +15996,15 @@ opt.intervalSec未給時視為每根4hr：每根1day之標籤須給opt.intervalS
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>讀取opt.intervalSec並檢核(各處讀取opt.intervalSec之單一入口)</p>
 <p>opt.intervalSec為決定資料口徑之選項，屬跨套件規格K3之例外：給了而無效即throw，不改用預設(錯誤之每根秒數若改用預設4hr，期別標籤即參數鍵名會靜默錯置)
-未給(opt非物件與非函數、鍵之值為undefined或null)回傳null；有效回傳轉為數值之秒數(檢測之值即使用之值)；無效回傳前throw(訊息固定、不含傳入之值)
-鍵之讀取拋錯(存取器、陷阱、已撤銷之Proxy)視為給了而無效，同樣throw固定訊息，不洩漏拋出之訊息；opt只讀取一次該鍵</p></li></ul></dd>
+以wsemi之getOptReader之rd.strict嚴格讀取(跨套件規格V4)：opt須為一般物件(原型為Object.prototype或null)，只讀其自有屬性，鍵只取一次，檢測之值即使用之值
+未給(opt為undefined或null、鍵之值為undefined或null)回傳null；有效回傳轉為數值之秒數；無效回傳前throw(訊息固定、不含傳入之值)
+opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、原型非Object.prototype與null者、Map、已撤銷之Proxy等)或判型即拋錯者throw <code>invalid opt: must be a readable object</code>；鍵之讀取拋錯(存取器、陷阱)視為給了而無效，throw <code>invalid opt.intervalSec: …</code>，不洩漏拋出之訊息</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line133">line 133</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line142">line 142</a>
     </li></ul></dd>
     
 
@@ -15918,7 +16110,7 @@ opt.intervalSec未給時視為每根4hr：每根1day之標籤須給opt.intervalS
 
             
 
-            <td class="description last"><p>輸入設定物件，讀其intervalSec，非物件與非函數視為未給</p>
+            <td class="description last"><p>輸入設定物件，讀其自有屬性intervalSec，須為一般物件，undefined與null視為未給，其餘非一般物件throw</p>
                 <h6>Properties</h6>
                 
 
@@ -15984,6 +16176,40 @@ opt.intervalSec未給時視為每根4hr：每根1day之標籤須給opt.intervalS
 </table>
 
             </td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>rd</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">function</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+
+            <td class="description last"><p>輸入同一個opt之getOptReader讀取器，供呼叫端共用(opt之每個鍵單次呼叫只取一次，不為此另建讀取器)，未給則自建</p></td>
         </tr>
 
     
@@ -16055,14 +16281,14 @@ opt.intervalSec未給時視為每根4hr：每根1day之標籤須給opt.intervalS
 opt.intervalSec未給時視為每根4hr(14400)：各期原樣回傳(新物件)；給14400時標籤亦逐一重現內建表之標籤，與未給之輸出完全相同
 opt.kp給予時直接採用該表(標籤與值皆原樣，同時給opt.intervalSec亦不換算標籤)，優先於opt.intervalSec之換算；自訂週期表之標籤由呼叫端自負其義，不保證等於根數×每根時長(periodInfo不適用)
 opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略</p>
-<p>輸入檢核：kp為必須參數，無效時throw；opt.intervalSec給了而無效時throw(見readIntervalSec，錯誤之每根秒數會使標籤即鍵名靜默錯置，故不改用預設，且先於其他處理)；opt.kp為opt類參數(經wsemi之getOptReader讀取)，給了非預期之輸入(含任一值無效、讀取拋錯)視為未給、改用內建表不拋錯，opt.debug為true時另輸出警告
+<p>輸入檢核：kp為必須參數，無效時throw；opt.intervalSec給了而無效時throw(見readIntervalSec，錯誤之每根秒數會使標籤即鍵名靜默錯置，故不改用預設，且先於其他處理)；opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)亦throw <code>invalid opt: must be a readable object</code>(跨套件規格V4：讀K3例外之鍵者拒非一般物件之opt)；opt.kp為opt類參數(經wsemi之getOptReader讀取)，給了非預期之輸入(含任一值無效、讀取拋錯)視為未給、改用內建表不拋錯，opt.debug為true時另輸出警告
 根數為本時(給opt.intervalSec，含14400)kp之標籤須為4hr之整數倍之標準標籤(各calc之內建表皆是)，否則throw；未給opt.intervalSec時不檢核標籤、原樣回傳(訊息皆不含傳入之值)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line251">line 251</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line252">line 252</a>
     </li></ul></dd>
     
 
@@ -16212,7 +16438,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略</
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，只讀其自有屬性，每鍵只取一次；undefined與null視為未給，其餘非一般物件throw</p>
                 <h6>Properties</h6>
                 
 
@@ -16473,7 +16699,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略</
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line43">line 43</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line46">line 46</a>
     </li></ul></dd>
     
 
@@ -16637,7 +16863,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略</
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line74">line 74</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line77">line 77</a>
     </li></ul></dd>
     
 
@@ -16802,7 +17028,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略</
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 01 2026 22:49:20 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 02 2026 04:48:33 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

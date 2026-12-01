@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+    <meta charset="utf-8">
+    <title>pickValue.mjs - Documentation</title>
+    
+    
+    <script src="scripts/prettify/prettify.js"></script>
+    <script src="scripts/prettify/lang-css.js"></script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc.css">
+    <script src="scripts/nav.js" defer></script>
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+
+<input type="checkbox" id="nav-trigger" class="nav-trigger" />
+<label for="nav-trigger" class="navicon-button x">
+  <div class="navicon"></div>
+</label>
+
+<label for="nav-trigger" class="overlay"></label>
+
+<nav >
+    
+    
+    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#caEma">caEma</a></li><li><a href="global.html#calcAdx">calcAdx</a></li><li><a href="global.html#calcAtr">calcAtr</a></li><li><a href="global.html#calcAts">calcAts</a></li><li><a href="global.html#calcBbpb">calcBbpb</a></li><li><a href="global.html#calcCandle">calcCandle</a></li><li><a href="global.html#calcCvd">calcCvd</a></li><li><a href="global.html#calcDirChange">calcDirChange</a></li><li><a href="global.html#calcDonchian">calcDonchian</a></li><li><a href="global.html#calcDown">calcDown</a></li><li><a href="global.html#calcEma">calcEma</a></li><li><a href="global.html#calcFlow">calcFlow</a></li><li><a href="global.html#calcIchimoku">calcIchimoku</a></li><li><a href="global.html#calcKdj">calcKdj</a></li><li><a href="global.html#calcKeltner">calcKeltner</a></li><li><a href="global.html#calcKlr">calcKlr</a></li><li><a href="global.html#calcMa">calcMa</a></li><li><a href="global.html#calcMacd">calcMacd</a></li><li><a href="global.html#calcMfi">calcMfi</a></li><li><a href="global.html#calcMomz">calcMomz</a></li><li><a href="global.html#calcObv">calcObv</a></li><li><a href="global.html#calcOrig">calcOrig</a></li><li><a href="global.html#calcRsi">calcRsi</a></li><li><a href="global.html#calcSupertrend">calcSupertrend</a></li><li><a href="global.html#calcVec">calcVec</a></li><li><a href="global.html#calcVolx">calcVolx</a></li><li><a href="global.html#calcVortex">calcVortex</a></li><li><a href="global.html#calcVwap">calcVwap</a></li><li><a href="global.html#chkIntervalSec">chkIntervalSec</a></li><li><a href="global.html#dataCalibrate">dataCalibrate</a></li><li><a href="global.html#dataConvert">dataConvert</a></li><li><a href="global.html#periodInfo">periodInfo</a></li><li><a href="global.html#pickValue">pickValue</a></li><li><a href="global.html#readIntervalSec">readIntervalSec</a></li><li><a href="global.html#resolvePeriods">resolvePeriods</a></li><li><a href="global.html#spanLabelOf">spanLabelOf</a></li><li><a href="global.html#spanSecOf">spanSecOf</a></li></ul>
+    
+</nav>
+
+<div id="main">
+    
+    <h1 class="page-title">pickValue.mjs</h1>
+    
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>import each from 'lodash-es/each.js'
+import get from 'lodash-es/get.js'
+import isString from 'lodash-es/isString.js'
+import isNumber from 'lodash-es/isNumber.js'
+import filter from 'lodash-es/filter.js'
+import isearr from 'wsemi/src/isearr.mjs'
+import isestr from 'wsemi/src/isestr.mjs'
+import isnum from 'wsemi/src/isnum.mjs'
+import cdbl from 'wsemi/src/cdbl.mjs'
+
+
+/**
+ * 由K線陣列取出指定欄位之數值序列(各calc轉換輸入資料所用之helper)
+ *
+ * 逐根取time(須為字串)與key欄之值(須為有效數字，數字字串轉為數值)，time非字串或值非有效數字之根略過；有效值之絕對值超過1e15即throw
+ * 必須參數給錯值即throw，依此次序檢核、先檢arr再檢key，訊息依跨套件規格V19(固定詞彙、不含輸入值)：`invalid arr: must be a non-empty array`、`invalid key: must be a non-empty string`、`invalid arr[i][key]: must be a number with an absolute value of at most 1e15`(i為原陣列索引)
+ *
+ * @function
+ * @param {Array} arr 輸入K線陣列，須為非空陣列，否則throw `invalid arr: must be a non-empty array`
+ * @param {String} key 輸入取值之欄位名稱，須為非空字串，否則throw `invalid key: must be a non-empty string`
+ * @returns {Array} 回傳{time,value}之陣列
+ * @example
+ *
+ * console.log(pickValue([{ time: 't1', Close: 10 }, { time: 't2', Close: '20' }, { time: 't3', Close: 'x' }, { time: 5, Close: 1 }], 'Close'))
+ * // => [ { time: 't1', value: 10 }, { time: 't2', value: 20 } ]
+ *
+ */
+let pickValue = (arr, key) => {
+
+    //check
+    //  必須參數給錯值即拒(先檢arr再檢key), 訊息依跨套件規格V19(`invalid &lt;名稱>: must &lt;種類>`, 固定詞彙、不含輸入值)
+    if (!isearr(arr)) {
+        throw new Error('invalid arr: must be a non-empty array')
+    }
+    if (!isestr(key)) {
+        throw new Error('invalid key: must be a non-empty string')
+    }
+
+    //close
+    let rs = []
+    each(arr, (v, i) => {
+
+        //time
+        let time = get(v, 'time', '')
+
+        //check
+        if (!isString(time)) {
+            return true //跳出換下一個
+        }
+
+        //value
+        let value = get(v, key, '')
+
+        //check
+        if (!isnum(value)) {
+            return true //跳出換下一個
+        }
+        value = cdbl(value)
+
+        //check
+        if (Math.abs(value) > 1e15) {
+            throw new Error(`invalid arr[${i}][key]: must be a number with an absolute value of at most 1e15`)
+        }
+
+        //push
+        rs.push({
+            time,
+            value,
+        })
+
+    })
+
+    //filter
+    let frs = filter(rs, (v) => {
+        return isNumber(v.value)
+    })
+
+    return frs
+}
+
+
+export default pickValue
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+    
+    
+</div>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 02 2026 04:48:33 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+</footer>
+
+<script>prettyPrint();</script>
+<script src="scripts/polyfill.js"></script>
+<script src="scripts/linenumber.js"></script>
+
+
+
+</body>
+</html>
