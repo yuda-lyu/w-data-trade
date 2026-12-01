@@ -13,7 +13,7 @@ import dataConvert from '../src/dataConvert.mjs'
 //  W5 序列(time)無法轉成 JSON 即 reject `invalid time: must be serializable as JSON`
 //  W6 fdSelfData 含 NUL 即 reject `invalid fdSelfData: must not contain a NUL character`, 先於任何計算與寫檔(含 opt.denyOutput)
 //  W7 正常路徑: 檔之內容逐位元組為 JSON.stringify([{ time, param }])(UTF-8、無 BOM、無結尾換行), 既有同名檔完整取代, 夾不存在時建立, 不留暫存檔
-//  W8 組成輸出檔名之段(cointpe、keyKind、keysIn 元素、method、會處理之 deal 之 keyOut)須可作為檔名之一段: 空、'.'、'..'、含 '/'、反斜線、NUL 者拒, Windows 另拒冒號、< > " | ? * 與控制字元; 先於任何計算與寫檔(含 denyOutput)以固定訊息拒、不回顯名稱; 中文、空白、'..' 起首之一般名稱等照常寫出
+//  W8 組成輸出檔名之段(cointpe、keyKind、keysIn 元素、method、會處理之 deal 之 keyOut)須可作為檔名之一段(wsemi 之 chkPath 之 segment, 第 795 項: 固定套 Windows 之嚴格規則而不依執行環境): 空、'.'、'..'、含 '/'、反斜線、NUL 者拒, 冒號、< > " | ? * 與控制字元者拒, 尾端為點或空白者拒, Windows 保留裝置名(CON、PRN、AUX、NUL、COM0~9、LPT0~9,含副檔名、大小寫不分、上標數字)拒; 先於任何計算與寫檔(含 denyOutput)以 chkPath 之固定訊息拒(`invalid <名稱>: must …`)、不回顯名稱; 中文、空白(非尾端)、'..' 起首之一般名稱等照常寫出
 //  W9 各期之 period 同一規則(非空字串或有限數): 該次 calc 結果寫出任何檔之前拒; 先前 calc 已寫出之檔保留(整組非原子)
 //  W10 檢測之值即使用之值(method、deals、keyOut、period 以檢核時讀得之值使用); 寫每檔前以 isPathInside 確認完整路徑在輸出夾內(任何寫法之 fdSelfData 皆以解析後之路徑為基準)
 //寫入失敗以注入使之發生: wsemi 之寫檔函數取 Node 內建 fs 之預設匯出物件, 於此替換其 writeFileSync、renameSync(只作用於本檔暫存夾下之路徑, 用畢還原)
@@ -450,35 +450,62 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             }
         }
 
-        it('非字串或空字串: 訊息仍為 invalid fdSelfData', async function() {
+        it('非字串或空字串: 訊息為 invalid fdSelfData: must be a non-empty string(V19, wsemi chkPath 之二分; 第 795 項起,原為 invalid fdSelfData; 全部必須參數之訊息見 unit-dataConvertArgs)', async function() {
             for (let [i, v] of [undefined, null, 0, 1, true, '', [], ['a'], {}].entries()) {
                 let { kp, st } = genKp()
                 let r = await mute(() => call(v, { kp }))
                 assert.ok(r.err instanceof Error, `${i}`)
-                assert.strictEqual(r.err.message, 'invalid fdSelfData', `${i}`)
+                assert.strictEqual(r.err.message, 'invalid fdSelfData: must be a non-empty string', `${i}`)
                 assert.deepStrictEqual(st, { fx: 0, gx: 0 })
             }
         })
 
     })
 
-    //WIN, 檔名之平台規則依執行環境(isFileName 之預設)
+    //WIN, 執行環境是否為 Windows(只用於 fdSelfData 之磁碟代號寫法; 組成檔名之段之規則自第 795 項起不依平台)
     let WIN = process.platform === 'win32'
 
-    //BADS_ALL 各平台皆拒; BADS_WIN 只於 Windows 拒(其他平台為合法檔名)
-    let BADS_ALL = ['..', '.', '/', 'a/b', '../x', 'a/../b', '\\', 'a\\b', '..\\x', '\0', 'a\0b']
+    //組成檔名之段之規則(第 795 項: wsemi 之 chkPath 之 segment, 固定套 Windows 之嚴格規則而不依執行環境, 各平台之結果相同; 原 isFileName 依執行環境):
+    //  BADS_ALL 分隔字元、'.'、'..' 與 NUL; BADS_WIN Windows 不允許之字元(冒號、< > " | ? *、控制字元); BADS_STRICT 尾端為點或空白、Windows 保留裝置名(含加副檔名、大小寫不分、上標數字)
+    let BADS_SEP = ['..', '.', '/', 'a/b', '../x', 'a/../b', '\\', 'a\\b', '..\\x']
+    let BADS_NUL = ['\0', 'a\0b']
+    let BADS_ALL = [...BADS_SEP, ...BADS_NUL]
     let BADS_WIN = [':', 'a:b', 'a<b', 'a>b', 'a"b', 'a|b', 'a?b', 'a*b', `a${String.fromCharCode(1)}b`, 'a\nb', 'a\tb', `a${String.fromCharCode(31)}b`]
+    let BADS_STRICT = ['x.', 'x ', 'a. ', ' ', '...', ' 首尾空白 ', 'nul', 'NUL', 'Nul.txt', 'con', 'CON.x', 'prn', 'aux', 'com1', 'COM9', 'lpt1', 'LPT0.log', 'CON .x', 'conin$', 'CONOUT$', 'com¹', 'LPT²']
+
+    //segMsg, 值 v 作為名稱 name 之一段不合時 wsemi 之 chkPath 之說明字串(逐字; 不含輸入值): 非字串或空字串、含 NUL、其餘(分隔字元、'.'、'..'、Windows 規則)
+    let segMsg = (name, v) => {
+        if (typeof v !== 'string' || v === '') {
+            return `invalid ${name}: must be a non-empty string`
+        }
+        if (v.includes('\0')) {
+            return `invalid ${name}: must not contain a NUL character`
+        }
+        return `invalid ${name}: must be a single file or folder name (no path separators, not '.' or '..', no control characters or <>:"|?*, no trailing dot or space, not a Windows reserved device name)`
+    }
+
+    //withPlatform, 執行 fn 期間把 process.platform 換成 plat(模擬他平台; 用畢還原)
+    let withPlatform = async (plat, fn) => {
+        let desc = Object.getOwnPropertyDescriptor(process, 'platform')
+        Object.defineProperty(process, 'platform', { value: plat, configurable: true, enumerable: desc.enumerable, writable: true })
+        try {
+            return await fn()
+        }
+        finally {
+            Object.defineProperty(process, 'platform', desc)
+        }
+    }
 
     //callNames, 可指定組成檔名之各段
     let callNames = (fd, { cointpe = 'price', keyKind = 'ohlc', methods = methodsOf(), kp = genKp().kp, opt = {} } = {}) => dataConvert('t', 'SYM', '4hr', cointpe, keyKind, methods, [{ time: 't0' }], kp, fd, { keysIn: ['k1'], ...opt })
 
-    //POSITIONS, 把值 v 放到各位置之呼叫參數與該位置之固定訊息(keysIn、method 放在第 2 個以驗索引)
+    //POSITIONS, 把值 v 放到各位置之呼叫參數與該位置之名稱(訊息中之 <名稱>; keysIn、method 放在第 2 個以驗索引)
     let POSITIONS = [
-        ['cointpe', 'invalid cointpe: must be a valid file name', (v) => ({ cointpe: v })],
-        ['keyKind', 'invalid keyKind: must be a valid file name', (v) => ({ keyKind: v })],
-        ['keysIn 元素', 'invalid opt.keysIn[1]: must be a valid file name', (v) => ({ opt: { keysIn: ['k1', v] } })],
-        ['method', 'invalid methods[1].method: must be a valid file name', (v) => ({ methods: methodsOf(['fx', v]), extra: v })],
-        ['keyOut', 'invalid deal.keyOut: must be a valid file name', (v) => ({ methods: [...methodsOf(), { method: 'gx', deals: [{ keyOut: 'X', nm: { avg: 1, std: 2 } }, { keyOut: v, nm: { avg: 1, std: 2 } }] }] })],
+        ['cointpe', 'cointpe', (v) => ({ cointpe: v })],
+        ['keyKind', 'keyKind', (v) => ({ keyKind: v })],
+        ['keysIn 元素', 'opt.keysIn[1]', (v) => ({ opt: { keysIn: ['k1', v] } })],
+        ['method', 'methods[1].method', (v) => ({ methods: methodsOf(['fx', v]), extra: v })],
+        ['keyOut', 'deal.keyOut', (v) => ({ methods: [...methodsOf(), { method: 'gx', deals: [{ keyOut: 'X', nm: { avg: 1, std: 2 } }, { keyOut: v, nm: { avg: 1, std: 2 } }] }] })],
     ]
 
     describe('W8 組成檔名之段', function() {
@@ -529,15 +556,15 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             return { r, outside, st, nAdd, made: ls(d) }
         }
 
-        for (let [pos, msg, make] of POSITIONS) {
+        for (let [pos, name, make] of POSITIONS) {
 
-            it(`${pos}: 各平台皆不可作檔名之值 ⇒ 固定訊息 reject(denyOutput 開與關), 不呼叫 funAddKeysIn 與 calc、不建立任何物`, async function() {
+            it(`${pos}: 分隔字元、'.'、'..'、NUL 之值 ⇒ chkPath 之固定訊息 reject(denyOutput 開與關), 不呼叫 funAddKeysIn 與 calc、不建立任何物`, async function() {
                 for (let v of BADS_ALL) {
                     for (let denyOutput of [false, true]) {
                         let tag = `${JSON.stringify(v)} denyOutput=${denyOutput}`
                         let o = await runBad(make, v, denyOutput)
                         assert.ok(o.r.err instanceof Error, tag)
-                        assert.strictEqual(o.r.err.message, msg, tag)
+                        assert.strictEqual(o.r.err.message, segMsg(name, v), tag)
                         assert.deepStrictEqual(o.r.outs, [], tag)
                         assert.strictEqual(o.nAdd, 0, tag)
                         assert.deepStrictEqual(o.st, { fx: 0, gx: 0 }, tag)
@@ -547,30 +574,28 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
                 }
             })
 
-            it(`${pos}: 只有 Windows 不可作檔名之值 ⇒ Windows 固定訊息 reject 且不建立任何物; 其他平台照常`, async function() {
-                for (let v of BADS_WIN) {
-                    let tag = JSON.stringify(v)
-                    let o = await runBad(make, v, false)
-                    if (WIN) {
-                        assert.ok(o.r.err instanceof Error, tag)
-                        assert.strictEqual(o.r.err.message, msg, tag)
-                        assert.strictEqual(o.nAdd, 0, tag)
-                        assert.deepStrictEqual(o.st, { fx: 0, gx: 0 }, tag)
-                        assert.deepStrictEqual(o.made, [], tag)
-                        assert.deepStrictEqual(o.outside, [], tag)
-                    }
-                    else {
-                        assert.strictEqual(o.r.err, null, tag)
-                        assert.deepStrictEqual(o.made, ['out'], tag)
-                    }
+            it(`${pos}: Windows 不可作檔名之字元(冒號、< > " | ? *、控制字元)、尾端為點或空白、保留裝置名 ⇒ 各平台皆 chkPath 之固定訊息 reject 且不建立任何物(模擬非 win32 之平台亦同)`, async function() {
+                for (let plat of ['win32', 'linux', 'darwin']) {
+                    await withPlatform(plat, async () => {
+                        for (let v of [...BADS_WIN, ...BADS_STRICT]) {
+                            let tag = `${plat} ${JSON.stringify(v)}`
+                            let o = await runBad(make, v, false)
+                            assert.ok(o.r.err instanceof Error, tag)
+                            assert.strictEqual(o.r.err.message, segMsg(name, v), tag)
+                            assert.strictEqual(o.nAdd, 0, tag)
+                            assert.deepStrictEqual(o.st, { fx: 0, gx: 0 }, tag)
+                            assert.deepStrictEqual(o.made, [], tag)
+                            assert.deepStrictEqual(o.outside, [], tag)
+                        }
+                    })
                 }
             })
 
         }
 
-        let LEGITS = ['價格', '中文 與 空白', ' 首尾空白 ', '..a', '..hidden', '...', '.x', 'x.', 'a b', 'a\'b', 'a&b#c%d', 'a(b)[c]{d}', 'a;b,c=d+e', 'a!b@c$d^e~f', 'ünï-é']
+        let LEGITS = ['價格', '中文 與 空白', '..a', '..hidden', '.x', 'a b', 'a\'b', 'a&b#c%d', 'a(b)[c]{d}', 'a;b,c=d+e', 'a!b@c$d^e~f', 'ünï-é', 'nulx', 'console', 'com10', 'lpt', 'a.nul', 'x.con']
 
-        it('合法名稱(中文、空白、`..` 起首之一般名稱、各種符號)放在全部位置: 寫出之檔名即各段原樣、內容正確、夾內只有該些檔', async function() {
+        it('合法名稱(中文、空白、`..` 起首之一般名稱、各種符號、保留裝置名之相似字樣)放在全部位置: 寫出之檔名即各段原樣、內容正確、夾內只有該些檔', async function() {
             for (let v of LEGITS) {
                 let fd = fresh()
                 let tag = JSON.stringify(v)
@@ -602,14 +627,14 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
 
     describe('W9 各期之 period', function() {
 
-        let MSG_P = (i, j) => `invalid methods[${i}].result[${j}].period: must be a valid file name`
+        let MSG_P = (i, j, p) => segMsg(`methods[${i}].result[${j}].period`, p)
 
         //mid, 三期之第 2 期用 p
         let mid = (p) => [PERIODS[0], { period: p, len: 2, vs: [{ time: 'u0', X: 21 }] }, PERIODS[2]]
 
-        let BAD_PERIODS = [...BADS_ALL, '', undefined, null, true, {}, ['a'], Symbol(SENT), NaN, Infinity, { toString: () => 'ok' }]
+        let BAD_PERIODS = [...BADS_ALL, '', undefined, null, true, {}, ['a'], Symbol(SENT), NaN, Infinity, -Infinity, { toString: () => 'ok' }]
 
-        it('不可作檔名之 period ⇒ 固定訊息 reject(含 denyOutput), 同一結果之任何檔皆不寫出(連其前之有效期), 其後之 calc 不呼叫', async function() {
+        it('不可作檔名之 period ⇒ chkPath 之固定訊息 reject(含 denyOutput; 非字串或空字串為 must be a non-empty string), 同一結果之任何檔皆不寫出(連其前之有效期), 其後之 calc 不呼叫', async function() {
             for (let [k, p] of BAD_PERIODS.entries()) {
                 for (let denyOutput of [false, true]) {
                     let d = fresh()
@@ -618,7 +643,7 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
                     let r = await mute(() => call(fd, { names: ['fx', 'gx'], kp, opt: { denyOutput } }))
                     let tag = `#${k} denyOutput=${denyOutput}`
                     assert.ok(r.err instanceof Error, tag)
-                    assert.strictEqual(r.err.message, MSG_P(0, 1), tag)
+                    assert.strictEqual(r.err.message, MSG_P(0, 1, p), tag)
                     assert.deepStrictEqual(r.outs, [], tag)
                     assert.deepStrictEqual(ls(d), [], tag)
                     assert.deepStrictEqual(st, { fx: 1, gx: 0 }, tag)
@@ -626,20 +651,19 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             }
         })
 
-        it('只有 Windows 不可作檔名之 period ⇒ Windows reject 且不寫出; 其他平台照常', async function() {
-            for (let p of BADS_WIN) {
-                let d = fresh()
-                let fd = path.join(d, 'out')
-                let r = await mute(() => call(fd, { kp: genKp(mid(p)).kp }))
-                let tag = JSON.stringify(p)
-                if (WIN) {
-                    assert.ok(r.err instanceof Error, tag)
-                    assert.strictEqual(r.err.message, MSG_P(0, 1), tag)
-                    assert.deepStrictEqual(ls(d), [], tag)
-                }
-                else {
-                    assert.strictEqual(r.err, null, tag)
-                }
+        it('Windows 不可作檔名之 period(冒號、< > " | ? *、控制字元、尾端為點或空白、保留裝置名) ⇒ 各平台皆 reject 且不寫出(模擬非 win32 之平台亦同)', async function() {
+            for (let plat of ['win32', 'linux', 'darwin']) {
+                await withPlatform(plat, async () => {
+                    for (let p of [...BADS_WIN, ...BADS_STRICT]) {
+                        let d = fresh()
+                        let fd = path.join(d, 'out')
+                        let r = await mute(() => call(fd, { kp: genKp(mid(p)).kp }))
+                        let tag = `${plat} ${JSON.stringify(p)}`
+                        assert.ok(r.err instanceof Error, tag)
+                        assert.strictEqual(r.err.message, MSG_P(0, 1, p), tag)
+                        assert.deepStrictEqual(ls(d), [], tag)
+                    }
+                })
             }
         })
 
@@ -649,7 +673,7 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             fs.writeFileSync(path.join(fd, fnOf('a', 'gx')), 'OLD-gx', 'utf8')
             let kp = { fx: genKp().kp.fx, gx: genKp([PERIODS[0], PERIODS[1], { period: 'a/b', len: 3, vs: [] }]).kp.fx }
             let r = await mute(() => call(fd, { names: ['fx', 'gx'], kp }))
-            assertFail(r, MSG_P(1, 2), null)
+            assertFail(r, MSG_P(1, 2, 'a/b'), null)
             assert.deepStrictEqual(ls(fd), [fnOf('a'), fnOf('a', 'gx'), fnOf('b'), fnOf('c')].sort())
             assert.deepStrictEqual([read(fd, 'a'), read(fd, 'b'), read(fd, 'c')], [EXPECT.a, EXPECT.b, EXPECT.c])
             assert.strictEqual(read(fd, 'a', 'gx'), 'OLD-gx')

@@ -9,14 +9,31 @@ import isnum from 'wsemi/src/isnum.mjs'
 import cdbl from 'wsemi/src/cdbl.mjs'
 
 
+/**
+ * 由K線陣列取出指定欄位之數值序列(各calc轉換輸入資料所用之helper)
+ *
+ * 逐根取time(須為字串)與key欄之值(須為有效數字，數字字串轉為數值)，time非字串或值非有效數字之根略過；有效值之絕對值超過1e15即throw
+ * 必須參數給錯值即throw，依此次序檢核、先檢arr再檢key，訊息依跨套件規格V19(固定詞彙、不含輸入值)：`invalid arr: must be a non-empty array`、`invalid key: must be a non-empty string`、`invalid arr[i][key]: must be a number with an absolute value of at most 1e15`(i為原陣列索引)
+ *
+ * @function
+ * @param {Array} arr 輸入K線陣列，須為非空陣列，否則throw `invalid arr: must be a non-empty array`
+ * @param {String} key 輸入取值之欄位名稱，須為非空字串，否則throw `invalid key: must be a non-empty string`
+ * @returns {Array} 回傳{time,value}之陣列
+ * @example
+ *
+ * console.log(pickValue([{ time: 't1', Close: 10 }, { time: 't2', Close: '20' }, { time: 't3', Close: 'x' }, { time: 5, Close: 1 }], 'Close'))
+ * // => [ { time: 't1', value: 10 }, { time: 't2', value: 20 } ]
+ *
+ */
 let pickValue = (arr, key) => {
 
     //check
+    //  必須參數給錯值即拒(先檢arr再檢key), 訊息依跨套件規格V19(`invalid <名稱>: must <種類>`, 固定詞彙、不含輸入值)
     if (!isearr(arr)) {
-        throw new Error('invalid arr')
+        throw new Error('invalid arr: must be a non-empty array')
     }
     if (!isestr(key)) {
-        throw new Error('invalid key')
+        throw new Error('invalid key: must be a non-empty string')
     }
 
     //close

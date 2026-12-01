@@ -246,7 +246,7 @@ let scanCode = (code) => {
                 errArgs.push({ kind: 'Const', exprs: [] })
             }
             else {
-                errArgs.push({ kind: `Other:${a.type}`, exprs: [] })
+                errArgs.push({ kind: `Other:${a.type}`, exprs: [], name: a.type === 'Identifier' ? a.name : null })
             }
         }
         if (node.type === 'Identifier' && node.name === 'console') {
@@ -290,9 +290,14 @@ let EXPRS = {
     'calcVortex.mjs': ['i', 'i', 'i - 1', 'i - 1', 'i - 1'],
     'calcVwap.mjs': ['i', 'i', 'i - 1', 'i', 'i', 'i', 'i'],
     'dataCalibrate.mjs': ['i', 'i'],
-    'dataConvert.mjs': ['i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'j'], //i: keysIn元素與methods之索引; j: calc回傳之期之序號(排程第753項之檔名段檢核增4站)
+    'dataConvert.mjs': ['i', 'i', 'i', 'i', 'i', 'i'], //i: keysIn元素與methods之索引(第795項: 檔名段之檢核改為 wsemi 之 chkPath 之說明字串〔見 ALLOW_ID〕, 原 4 站〔keysIn 元素、method、period 之索引 i、j〕之樣板隨之移除)
     'pickValue.mjs': ['i'],
     'resolvePeriods.mjs': ['period', 'period'],
+}
+
+//ALLOW_ID, `new Error(變數)` 之允許站點(逐檔釘住變數名之清單; 新增或消失皆使測試失敗): dataConvert.mjs 之 chkPart 拋 wsemi 之 chkPath 回傳之說明字串 msg(格式 `invalid <名稱>: must …`, 名稱為位置與索引, 不含輸入值, 跨套件規格 K9、V19、V20; 該變數之來源以下方之 E5 專案測試核對)
+let ALLOW_ID = {
+    'dataConvert.mjs': ['msg'],
 }
 
 
@@ -319,6 +324,7 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
                 `let k = new Error(\`\${v}\`)`,
             ].join('\n'))
             assert.deepStrictEqual(s.errArgs.map((v) => v.kind), ['Template', 'Literal', 'Const', 'Other:BinaryExpression', 'Other:CallExpression', 'Other:MemberExpression', 'Other:Identifier', 'None', 'Template'])
+            assert.strictEqual(s.errArgs[6].name, 'msg', '變數之名稱被記錄(ALLOW_ID 逐檔釘住用)')
             assert.deepStrictEqual(s.errArgs[0].exprs, ['i', 'j - 1'])
             assert.deepStrictEqual(s.errArgs[8].exprs, ['v'])
         })
@@ -357,16 +363,31 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
         assert.deepStrictEqual(bad, [])
     })
 
-    it('E5 `new Error(...)` 之實參只能為字串字面值、MSG_* 常數或樣板字串', function() {
+    it('E5 `new Error(...)` 之實參只能為字串字面值、MSG_* 常數或樣板字串(例外: ALLOW_ID 逐檔釘住之 chkPath 說明字串)', function() {
         let bad = []
+        let ids = {}
         files.forEach((f) => {
             scans[f].errArgs.forEach((a) => {
-                if (!['Template', 'Literal', 'Const'].includes(a.kind)) {
+                if (a.kind === 'Other:Identifier') {
+                    ids[f] = ids[f] || []
+                    ids[f].push(a.name)
+                }
+                else if (!['Template', 'Literal', 'Const'].includes(a.kind)) {
                     bad.push(`${f}:${a.kind}`)
                 }
             })
         })
         assert.deepStrictEqual(bad, [])
+        assert.deepStrictEqual(ids, ALLOW_ID)
+    })
+
+    it('E5 ALLOW_ID 之變數即 chkPath 之回傳值(dataConvert.mjs 之 chkPart: 回傳說明字串 msg 非空才拋, 不經他處改寫; chkSegment 與 fdSelfData 皆經它)', function() {
+        let code = fs.readFileSync(path.join(rootSrc, 'dataConvert.mjs'), 'utf8')
+        let m = code.match(/let chkPart = \(v, name, opt\) => \{\r?\n\s+let msg = chkPath\(v, name, opt\)\r?\n\s+if \(msg !== ''\) \{\r?\n\s+throw new Error\(msg\)\r?\n\s+\}\r?\n\}/)
+        assert.ok(m !== null, 'chkPart 之寫法應為 let msg = chkPath(...) 後 throw new Error(msg)')
+        assert.strictEqual((code.match(/chkPath\(/g) || []).length, 1, 'dataConvert.mjs 只於 chkPart 呼叫 chkPath 一次')
+        assert.strictEqual((code.match(/let chkSegment = \(v, name\) => chkPart\(v, name, SEGMENT_OPT\)/g) || []).length, 1, 'chkSegment 只經 chkPart 並帶 SEGMENT_OPT')
+        assert.strictEqual((code.match(/chkPart\(fdSelfData, 'fdSelfData'\)/g) || []).length, 1, 'fdSelfData 之檢核經 chkPart(整段路徑: 不帶 segment)')
     })
 
     it('E5 樣板之運算式逐檔釘住(皆為位置: 索引或鍵名; 不得為輸入值)', function() {

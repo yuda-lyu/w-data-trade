@@ -170,30 +170,31 @@ describe('pickValue', function() {
     })
 
     it('arr 非陣列時 throw', function() {
+        //訊息依跨套件規格 V19(第 795 項最末輪起逐字; 原為 invalid arr、invalid key, 以正則比對); 全部無效值見 unit-argsV19
         assert.throws(() => {
             pickValue('not-an-array', 'Close')
-        }, /invalid arr/)
+        }, { message: 'invalid arr: must be a non-empty array' })
         assert.throws(() => {
             pickValue(undefined, 'Close')
-        }, /invalid arr/)
+        }, { message: 'invalid arr: must be a non-empty array' })
     })
 
     it('arr 為空陣列時 throw (wsemi isearr 判定空陣列為無效)', function() {
         assert.throws(() => {
             pickValue([], 'Close')
-        }, /invalid arr/)
+        }, { message: 'invalid arr: must be a non-empty array' })
     })
 
     it('key 非字串時 throw', function() {
         assert.throws(() => {
             pickValue([{ time: 't1', Close: 10 }], 123)
-        }, /invalid key/)
+        }, { message: 'invalid key: must be a non-empty string' })
     })
 
     it('key 為空字串時 throw (wsemi isestr 判定空字串為無效)', function() {
         assert.throws(() => {
             pickValue([{ time: 't1', Close: 10 }], '')
-        }, /invalid key/)
+        }, { message: 'invalid key: must be a non-empty string' })
     })
 
     it('搭配合成 K 線資料: 轉換筆數與數值皆與來源逐筆對應', function() {

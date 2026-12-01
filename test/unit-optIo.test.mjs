@@ -12,6 +12,7 @@ import { assertOptK3, labelOf } from './unit-setupFeat.mjs'
 //     合法值生效(數字類之數字字串轉為數值); 非預期之輸入視為未給、改用預設、不 reject; opt.debug 恰為 true 時每個鍵每個行程警告一次(固定詞彙 `[w-data-trade <fn>] invalid opt.<鍵>: must be <描述>, using default <預設>`、不含傳入之值、funLog 出口、拋錯忽略)
 //  I5 K3 之例外(決定資料口徑之 opt): `dataConvert` 之 opt.keysIn 與 `dataCalibrate` 之 opt.params、opt.keyIn 未給(undefined、null)取預設; 給了而無效(含鍵或元素之讀取拋錯、已撤銷之 Proxy)即 reject 固定訊息
 //     (`invalid opt.keysIn: must be a non-empty array of non-empty strings`、`invalid opt.keysIn[i]: must be a non-empty string`、`invalid opt.params: must be a non-empty array of non-empty strings`、`invalid opt.keyIn: must be a non-empty string`), 先於任何計算與寫檔, 不改用預設、不警告、不回顯輸入值
+//     第 795 項: 三者以 wsemi 之 rd.strict 讀取(跨套件規格 V4): opt 給了而非一般物件(函數、陣列、類別實例、數字、字串、布林、已撤銷之 Proxy 等)即 reject `invalid opt: must be a readable object`(undefined 與 null 視為未給); 非一般物件之 opt 之全入口覆蓋見 unit-optStrict
 //  I2 每個鍵每次呼叫只讀一次(含全集盤點: 讀取之鍵恰為宣告之鍵; 以 get、getOwnPropertyDescriptor、has 三種陷阱計次, wsemi 1.9.91 之 getOptReader 只觸發 getOwnPropertyDescriptor)
 //  I1 各鍵(依 K3 之鍵)之讀取拋錯與 opt 非物件視為未給、不 reject; 讀取拋錯於 opt.debug 恰為 true 時以同一文字警告一則(funLog 之 reason 為 'unreadable', wsemi 1.9.91 起), 不含拋出之訊息; opt 非物件時不警告(opt.debug 亦讀不到)
 //  I3 陣列類(keysIn、params、mags)檢測時取一份快照, 其後只用快照(元素之存取器第二次回傳他值、檢測後陣列被改動, 皆不影響使用)
@@ -173,6 +174,7 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
         }
         let MSG_ARR = 'invalid opt.keysIn: must be a non-empty array of non-empty strings'
         let MSG_EL = (i) => `invalid opt.keysIn[${i}]: must be a non-empty string`
+        let MSG_OPT = 'invalid opt: must be a readable object'
 
         it('keysIn 給了而非非空陣列 ⇒ reject 固定訊息(K3 之例外: 不改用預設)、先於任何計算與寫檔、不含輸入值、debug 亦不警告', async function() {
             let bads = ['Close', SENT, 5, 0, -1, 1.5, NaN, Infinity, true, false, '', ' ', {}, 10n, Object(1), Object('Close'), Symbol('s'), () => ['Close'], new Map(), new Set(['Close']), new Float64Array(1), []]
@@ -208,18 +210,17 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
             })
             await expectStrict('keysIn 陷阱拋錯之 Proxy', withKeys(trap), MSG_ARR)
             await expectStrict('keysIn 已撤銷之陣列 Proxy', withKeys(revoked(['Close'])), MSG_ARR)
-            await expectStrict('opt 已撤銷之 Proxy', () => revoked({}), MSG_ARR)
         })
 
-        it('opt 為函數而帶鍵者照讀其鍵(同 getOptReader 之判定): 合法值生效, 無效值即拒', async function() {
+        it('opt 給了而非一般物件(含已撤銷之 Proxy、函數)⇒ reject `invalid opt: must be a readable object`(第 795 項, 跨套件規格 V4: keysIn 經 rd.strict 讀取); 函數帶合法 keysIn 亦拒(不再讀函數之屬性)', async function() {
+            await expectStrict('opt 已撤銷之 Proxy', () => revoked({}), MSG_OPT)
             let fnOpt = (keysIn) => {
                 let o = () => {}
                 o.keysIn = keysIn
                 return o
             }
-            let r = await run(fnOpt(['Close']))
-            assert.deepStrictEqual(r.seen, ['Close'])
-            await expectStrict('函數 opt 之 keysIn 無效', () => fnOpt(5), MSG_ARR)
+            await expectStrict('函數 opt 帶合法 keysIn', () => fnOpt(['Close']), MSG_OPT)
+            await expectStrict('函數 opt 帶無效 keysIn', () => fnOpt(5), MSG_OPT)
         })
 
         it('denyOutput 只收 true 與 false(K5): true ⇒ 不寫檔; false ⇒ 寫檔; 其餘視為未給(預設 false, 寫檔)', async function() {
@@ -277,7 +278,7 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
             assert.deepStrictEqual(reads, { debug: 1, funAddKeysIn: 1, keysIn: 1, denyOutput: 1 })
         })
 
-        it('敵意輸入(依 K3 之鍵): denyOutput、funAddKeysIn 之存取器拋錯、opt 非物件 ⇒ 視為未給(結果同未給)、不 reject; 存取器拋錯於 debug 時警告一則(不含拋出之訊息), debug 未給或 opt 非物件時不警告', async function() {
+        it('敵意輸入(依 K3 之鍵): denyOutput、funAddKeysIn 之存取器拋錯、opt 為 null 或 undefined ⇒ 視為未給(結果同未給)、不 reject; 存取器拋錯於 debug 時警告一則(不含拋出之訊息), debug 未給或 opt 為 null、undefined 時不警告; opt 為其他非物件(數字、字串、布林)⇒ reject(keysIn 經 rd.strict 讀取, 第 795 項)', async function() {
             let base = JSON.stringify(await call({}))
             let warns = []
             let orgWarn = console.warn
@@ -306,18 +307,23 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
                     }
                 }
                 warns.length = 0
-                for (let o of [5, 'x', true, null, undefined]) {
+                for (let o of [null, undefined]) {
                     getOptReader.resetWarned()
                     assert.ok(JSON.stringify(await call(o)) === base, `opt ${labelOf(o)} 應視為未給`)
                 }
-                assert.strictEqual(warns.length, 0, 'opt 非物件不得警告')
+                assert.strictEqual(warns.length, 0, 'opt 為 null、undefined 不得警告')
+                for (let o of [5, 'x', true]) {
+                    getOptReader.resetWarned()
+                    await assert.rejects(() => call(o), (e) => e.message === MSG_OPT, `opt ${labelOf(o)} 應 reject`)
+                }
+                assert.strictEqual(warns.length, 0, 'opt 非物件之 reject 不得警告')
             }
             finally {
                 console.warn = orgWarn
             }
         })
 
-        it('opt 須為一般物件、只讀自有屬性(wsemi 1.9.91 之 getOptReader, 跨套件規格 V4): 繼承之 denyOutput、funAddKeysIn, 以及非一般物件(函數、類別實例、陣列)之同名屬性皆不讀(結果同未給、不警告)', async function() {
+        it('opt 須為一般物件、只讀自有屬性(wsemi 1.9.91 之 getOptReader, 跨套件規格 V4): 非一般物件(繼承者、函數、類別實例、陣列)即使帶 denyOutput、funAddKeysIn 亦 reject `invalid opt: must be a readable object`(keysIn 經 rd.strict 讀取, 第 795 項), 不呼叫 funAddKeysIn、不警告、不寫檔', async function() {
             let base = JSON.stringify(await call({}))
             let funNever = () => {
                 throw new Error('不應被呼叫')
@@ -343,7 +349,16 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
                 for (let [label, o] of [['繼承', inherited], ['函數', fn], ['類別實例', new K()], ['陣列', ar]]) {
                     getOptReader.resetWarned()
                     warns.length = 0
-                    assert.ok(JSON.stringify(await call(o)) === base, `opt 為${label}: denyOutput、funAddKeysIn 不應被讀(結果同未給)`)
+                    let fd = fresh()
+                    let nCalc = 0
+                    let kp = {
+                        fx: async () => {
+                            nCalc++
+                            return [{ period: 'a', len: 1, vs: [{ time: 't0', X: 10 }] }]
+                        },
+                    }
+                    await assert.rejects(() => dataConvert('nm', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, ARR, kp, fd, o), (e) => e.message === MSG_OPT, `opt 為${label}: 應 reject`)
+                    assert.ok(nCalc === 0 && fs.readdirSync(fd).length === 0, `opt 為${label}: calc 不得被呼叫、不得寫檔`)
                     assert.ok(warns.length === 0, `opt 為${label}: 不得警告(debug 亦不讀)`)
                 }
             }
@@ -503,6 +518,7 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
         }
         let MSG_PARAMS = 'invalid opt.params: must be a non-empty array of non-empty strings'
         let MSG_KEY_IN = 'invalid opt.keyIn: must be a non-empty string'
+        let MSG_OPT = 'invalid opt: must be a readable object'
 
         it('params 給了而無效 ⇒ 於任何計算之前 reject 固定訊息(K3 之例外: 不改用預設)、不含輸入值、debug 亦不警告', async function() {
             let bads = ['a', SENT, 5, 0, -1, 1.5, NaN, Infinity, true, false, '', ' ', {}, 10n, Object(1), Object('a'), Symbol('s'), () => ['a'], new Map(), new Set(['a']), new Float64Array(1),
@@ -535,15 +551,14 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
             })
             await expectStrict('params 陷阱拋錯之 Proxy', withValue('params', trap), MSG_PARAMS)
             await expectStrict('params 已撤銷之陣列 Proxy', withValue('params', revoked(['a'])), MSG_PARAMS)
-            await expectStrict('opt 已撤銷之 Proxy(params 先讀)', () => revoked({}), MSG_PARAMS)
         })
 
-        it('opt 為函數而帶鍵者照讀其鍵(同 getOptReader 之判定): 合法值生效, 無效值即拒', async function() {
+        it('opt 給了而非一般物件(含已撤銷之 Proxy、函數)⇒ reject `invalid opt: must be a readable object`(第 795 項, 跨套件規格 V4: params、keyIn 經 rd.strict 讀取); 函數帶合法 params、keyIn 亦拒(不再讀函數之屬性)', async function() {
+            await expectStrict('opt 已撤銷之 Proxy', () => revoked({}), MSG_OPT)
             let fnOpt = (o) => Object.assign(() => {}, { optMethodRef: { a: 0.1 } }, o)
-            let m = await run(fnOpt({ keyIn: 'Close', params: ['a'] }))
-            assert.deepStrictEqual([...new Set(m.calls.map((v) => v.keyIn))], ['Close'])
-            await expectStrict('函數 opt 之 params 無效', () => fnOpt({ params: 5 }), MSG_PARAMS)
-            await expectStrict('函數 opt 之 keyIn 無效', () => fnOpt({ keyIn: 5 }), MSG_KEY_IN)
+            await expectStrict('函數 opt 帶合法 params、keyIn', () => fnOpt({ keyIn: 'Close', params: ['a'] }), MSG_OPT)
+            await expectStrict('函數 opt 帶無效 params', () => fnOpt({ params: 5 }), MSG_OPT)
+            await expectStrict('函數 opt 帶無效 keyIn', () => fnOpt({ keyIn: 5 }), MSG_OPT)
         })
 
         it('params、keyIn 皆無效時先報 params(讀取次序); pairs 之檢核先於 opt', async function() {
@@ -750,18 +765,25 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
                 }
                 warns.length = 0
                 let mDef = await run(undefined)
-                for (let o of [5, 'x', true, null]) {
+                for (let o of [null]) {
                     let m = await run(o)
                     assert.ok(JSON.stringify(m.r) === JSON.stringify(mDef.r), `opt ${labelOf(o)} 應視為未給`)
                 }
-                assert.strictEqual(warns.length, 0, 'opt 非物件不得警告')
+                assert.strictEqual(warns.length, 0, 'opt 為 null、undefined 不得警告')
+                //opt 為其他非物件(數字、字串、布林): params、keyIn 經 rd.strict 讀取, 第 795 項起 reject, 先於任何計算
+                for (let o of [5, 'x', true]) {
+                    let m = mkCalcFn()
+                    await assert.rejects(() => dataCalibrate(m.calcFn, ARR, ARR, ['X'], { a: 0 }, o), (e) => e.message === MSG_OPT, `opt ${labelOf(o)} 應 reject`)
+                    assert.strictEqual(m.calls.length, 0, `opt ${labelOf(o)}: calcFn 不得被呼叫`)
+                }
+                assert.strictEqual(warns.length, 0, 'opt 非物件之 reject 不得警告')
             }
             finally {
                 console.warn = orgWarn
             }
         })
 
-        it('opt 須為一般物件、只讀自有屬性(wsemi 1.9.91 之 getOptReader, 跨套件規格 V4): 繼承之 optMethodRef、nSweep, 以及非一般物件(函數、類別實例、陣列)之同名屬性皆不讀(結果同未給、不警告)', async function() {
+        it('opt 須為一般物件、只讀自有屬性(wsemi 1.9.91 之 getOptReader, 跨套件規格 V4): 非一般物件(繼承者、函數、類別實例、陣列)即使帶 optMethodRef、nSweep 亦 reject `invalid opt: must be a readable object`(params、keyIn 經 rd.strict 讀取, 第 795 項), calcFn 不被呼叫、不警告', async function() {
             let given = { optMethodRef: { a: 0.1 }, nSweep: 0, threshold: 'bad', debug: true }
             let mDef = await run({})
             let warns = []
@@ -787,8 +809,9 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
                 for (let [label, o] of [['繼承', inherited], ['函數', fn], ['類別實例', new K()], ['陣列', ar]]) {
                     getOptReader.resetWarned()
                     warns.length = 0
-                    let m = await run(o)
-                    assert.ok(JSON.stringify(m.r) === JSON.stringify(mDef.r) && JSON.stringify(m.calls) === JSON.stringify(mDef.calls), `opt 為${label}: optMethodRef、nSweep 不應被讀(結果同未給)`)
+                    let mk = mkCalcFn()
+                    await assert.rejects(() => dataCalibrate(mk.calcFn, ARR, ARR, ['X'], { a: 0 }, o), (e) => e.message === MSG_OPT, `opt 為${label}: 應 reject`)
+                    assert.ok(mk.calls.length === 0, `opt 為${label}: calcFn 不得被呼叫`)
                     assert.ok(warns.length === 0, `opt 為${label}: 不得警告(debug 亦不讀)`)
                 }
             }

@@ -212,11 +212,12 @@ describe('dataCalibrate', function() {
     it('輸入檢核: 各必要參數不合法時須拋錯', async function() {
         let arr = mkArr(400)
         let m = mkCalcFn()
-        await assert.rejects(dataCalibrate(null, arr, arr, ['X'], { a: 0 }), /invalid calcFn/)
-        await assert.rejects(dataCalibrate(m.calcFn, null, arr, ['X'], { a: 0 }), /invalid arrSrc/)
-        await assert.rejects(dataCalibrate(m.calcFn, arr, null, ['X'], { a: 0 }), /invalid arrRef/)
-        await assert.rejects(dataCalibrate(m.calcFn, arr, arr, [], { a: 0 }), /invalid pairs/)
-        await assert.rejects(dataCalibrate(m.calcFn, arr, arr, ['X'], {}), /invalid optMethodInit/)
+        //訊息依跨套件規格 V19(第 795 項最末輪起逐字; 原為 invalid calcFn 等, 以正則比對); 全部必須參數之無效值與檢核順序見 unit-argsV19
+        await assert.rejects(dataCalibrate(null, arr, arr, ['X'], { a: 0 }), { message: 'invalid calcFn: must be a function' })
+        await assert.rejects(dataCalibrate(m.calcFn, null, arr, ['X'], { a: 0 }), { message: 'invalid arrSrc: must be a non-empty array' })
+        await assert.rejects(dataCalibrate(m.calcFn, arr, null, ['X'], { a: 0 }), { message: 'invalid arrRef: must be a non-empty array' })
+        await assert.rejects(dataCalibrate(m.calcFn, arr, arr, [], { a: 0 }), { message: 'invalid pairs: must be a non-empty array' })
+        await assert.rejects(dataCalibrate(m.calcFn, arr, arr, ['X'], {}), { message: 'invalid optMethodInit: must be a non-empty object' })
     })
 
     it('輸入檢核: pair 與 opt.params、opt.keyIn 不合法時須拋固定訊息(含元素索引、不含輸入值)', async function() {

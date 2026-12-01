@@ -18,7 +18,7 @@ import getOptReader from 'wsemi/src/getOptReader.mjs'
 import arrFilterByENum from 'wsemi/src/arrFilterByENum.mjs'
 import fsWriteTextAtomic from 'wsemi/src/fsWriteTextAtomic.mjs'
 import chkFsResult from 'wsemi/src/chkFsResult.mjs'
-import isFileName from 'wsemi/src/isFileName.mjs'
+import chkPath from 'wsemi/src/chkPath.mjs'
 import isPathInside from 'wsemi/src/isPathInside.mjs'
 import arrAverage from 'w-statistic/src/arrAverage.mjs'
 import arrStd from 'w-statistic/src/arrStd.mjs'
@@ -28,27 +28,32 @@ import { INTERVAL_SEC_BASE, readIntervalSec } from './resolvePeriods.mjs'
 //MSG_BY_PERIOD, nm.byPeriod無效時之固定訊息(不含輸入值)
 const MSG_BY_PERIOD = 'invalid deal.nm.byPeriod: must be an object of { avg, std } with a finite avg and a finite std > 0'
 
-//MSG_KEYS_IN, opt.keysIn非非空陣列(或讀取拋錯)時之固定訊息(不含輸入值); 元素無效者訊息另帶元素索引
-const MSG_KEYS_IN = 'invalid opt.keysIn: must be a non-empty array of non-empty strings'
-
 //MSG_NM_AVG、MSG_NM_STD, nm.avg與nm.std無效時之固定訊息(不含輸入值)
 const MSG_NM_AVG = 'invalid deal.nm.avg: must be a finite number'
 const MSG_NM_STD = 'invalid deal.nm.std: must be a finite number greater than 0'
-
-//MSG_FD_SELF_DATA_NUL, fdSelfData(寫出之目標夾)含NUL字元時之固定訊息(不含輸入值)
-const MSG_FD_SELF_DATA_NUL = 'invalid fdSelfData: must not contain a NUL character'
 
 //MSG_TIME_JSON、MSG_FD_SELF_DATA_WRITE, 寫出序列檔失敗時之固定訊息(不含路徑、輸入值與原錯誤之訊息): 序列(其中之time來自輸入)無法轉成JSON; 建立資料夾、寫暫存檔或改名取代失敗(系統錯誤碼設於err.code)
 const MSG_TIME_JSON = 'invalid time: must be serializable as JSON'
 const MSG_FD_SELF_DATA_WRITE = 'invalid fdSelfData: must allow writing files'
 
-//MSG_COINTPE_NAME、MSG_KEY_KIND_NAME、MSG_KEY_OUT_NAME, 組成輸出檔名之段不可作為檔名(wsemi之isFileName)時之固定訊息(不含輸入值); opt.keysIn元素、method與period之訊息另帶索引
-const MSG_COINTPE_NAME = 'invalid cointpe: must be a valid file name'
-const MSG_KEY_KIND_NAME = 'invalid keyKind: must be a valid file name'
-const MSG_KEY_OUT_NAME = 'invalid deal.keyOut: must be a valid file name'
+//SEGMENT_OPT, 組成輸出檔名之段之檢核選項(wsemi之chkPath之segment: 單一檔名, 固定套Windows之嚴格規則而不依執行環境, 同一值於各平台之結果相同)
+const SEGMENT_OPT = Object.freeze({ segment: true })
 
 //MSG_OUTPUT_OUTSIDE, 組好之輸出檔完整路徑不在fdSelfData內時之固定訊息(不含路徑)
 const MSG_OUTPUT_OUTSIDE = 'invalid output file: must be inside fdSelfData'
+
+
+//chkPart, 以wsemi之chkPath檢核路徑類之值, 無效即拋固定訊息(chkPath之說明字串: `invalid <name>: must …`, 格式依跨套件規格V19, 不含輸入值; name帶位置與索引); opt為chkPath之選項(未給為整段路徑: 非空字串且不含NUL; segment為單一檔名)
+let chkPart = (v, name, opt) => {
+    let msg = chkPath(v, name, opt)
+    if (msg !== '') {
+        throw new Error(msg)
+    }
+}
+
+
+//chkSegment, 組成輸出檔名之一段(cointpe、keyKind、keysIn元素、method、keyOut、period)不可作為檔名時拋固定訊息(見chkPart)
+let chkSegment = (v, name) => chkPart(v, name, SEGMENT_OPT)
 
 
 //snapNmNum, 讀取並檢核nm.avg或nm.std(只讀取一次, 讀取拋錯視為無效; 檢測之值即使用之值):
@@ -156,7 +161,7 @@ let writeSeries = (fp, vs) => {
  * 呼叫kp[method](arr,keyIn,optMethod)取得rrs(各期{period,len,vs}結果)後，對每個deal依其keyOut取值並以(值-avg)/std正規化，若deal.keyIn有指定則僅處理keyIn相符者，其餘略過
  * deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別標籤(即各期之period)、值為{avg,std}：某期別於byPeriod有自己之鍵(自有且可列舉者，與檢核所走訪之鍵相同)者用其avg與std正規化，否則用nm.avg與nm.std；byPeriod之各鍵與各值於檢核時只讀取一次(讀取拋錯視為無效)，其後正規化用檢核時讀得之值；未給byPeriod時行為與既有相同
  * 除非opt.denyOutput為true，否則會將各期正規化後之序列以檔名`${cointpe}_${keyKind}_${keyIn}_${keyOut}_${method}_${period}.json`寫入fdSelfData資料夾(不存在時建立)
- * 組成檔名之各段(cointpe、keyKind、keysIn之元素、各methods[i].method、會處理之deal之keyOut、各期之period)須可作為檔名之一段(wsemi之isFileName，平台規則依執行環境，取不到平台者如瀏覽器套Windows規則)：非空、非'.'與'..'、不含'/'、反斜線與NUL字元，Windows另拒冒號、`< > " | ? *`與控制字元(空白、中文與'..'起首之一般名稱可用)；period須為非空字串或有限數(含bigint)。period以外各段於任何計算(含opt.funAddKeysIn與calc)與寫檔前檢核；period於該次calc回傳後、寫出其任何檔前檢核(先前之calc已寫出之檔保留)；opt.denyOutput為true時亦檢核。不合即reject `invalid cointpe: must be a valid file name`、`invalid keyKind: must be a valid file name`、`invalid opt.keysIn[i]: must be a valid file name`、`invalid methods[i].method: must be a valid file name`、`invalid deal.keyOut: must be a valid file name`、`invalid methods[i].result[j].period: must be a valid file name`(i、j為索引；訊息不含輸入值)。method、deals、keyOut與period各以檢核時讀得之值使用。寫每檔前另以wsemi之isPathInside確認組好之完整路徑位於fdSelfData內，否則reject `invalid output file: must be inside fdSelfData`
+ * 組成檔名之各段(cointpe、keyKind、keysIn之元素、各methods[i].method、會處理之deal之keyOut、各期之period)須可作為檔名之一段(wsemi之chkPath之segment，固定套Windows之嚴格規則而不依執行環境，同一值於各平台之結果相同)：非空字串、不含NUL字元、不含'/'與反斜線、不為'.'與'..'、不含控制字元(0x00~0x1F)與`< > : " | ? *`(冒號含磁碟機代號，如'D:')、尾端非點或空白、不為Windows保留裝置名(CON、PRN、AUX、NUL、COM0~COM9、LPT0~LPT9等，大小寫不分，含加副檔名者如'nul.txt')(空白、中文、'..'起首之一般名稱可用，如'..a'與'a b')；period須為非空字串或有限數(含bigint，以其字串檢核)。period以外各段於任何計算(含opt.funAddKeysIn與calc)與寫檔前檢核；period於該次calc回傳後、寫出其任何檔前檢核(先前之calc已寫出之檔保留)；opt.denyOutput為true時亦檢核。不合即reject chkPath之說明字串(格式`invalid <名稱>: must …`，名稱依位置為`cointpe`、`keyKind`、`opt.keysIn[i]`、`methods[i].method`、`deal.keyOut`、`methods[i].result[j].period`，i、j為索引；非字串或空字串為`must be a non-empty string`，含NUL為`must not contain a NUL character`，其餘為`must be a single file or folder name (no path separators, not '.' or '..', no control characters or <>:"|?*, no trailing dot or space, not a Windows reserved device name)`；訊息不含輸入值)。method、deals、keyOut與period各以檢核時讀得之值使用。寫每檔前另以wsemi之isPathInside確認組好之完整路徑位於fdSelfData內，否則reject `invalid output file: must be inside fdSelfData`
  * 各檔先寫同資料夾之暫存檔(檔名以`.tmp`結尾)再改名取代目標檔(wsemi之fsWriteTextAtomic)，故同名之既有檔維持原內容或換成完整之新內容，不會出現寫到一半之檔(行程於改名前被強制終止，或失敗後暫存檔本身刪不掉時，可能殘留該暫存檔)；既有之目標須為一般檔或不存在，為資料夾、連結(符號連結、目錄連結〔junction〕)或其他特殊項目時不寫(連結與其指向之物皆不改)，即以下列寫入失敗之訊息reject(無err.code)
  * 暫存檔名比目標檔名多約25個字元，故檔名超過約230個字元者寫不出(檔案系統之檔名上限約255)
  * 每檔各自原子，同一次呼叫寫出之整組檔非原子：任一檔寫入失敗即reject(Error)，不再寫出後續各檔、不再呼叫後續之calc(本次呼叫已寫出之檔保留新內容，其餘維持原內容或仍不存在)：建立資料夾、寫暫存檔或改名失敗，以及目標為資料夾、連結或其他特殊項目，為`invalid fdSelfData: must allow writing files`(系統錯誤者其錯誤碼如EPERM、EBUSY、ENOSPC、EEXIST、ENOENT設於err.code；目標之種類不符者無code)，序列(其中之time)無法轉成JSON為`invalid time: must be serializable as JSON`；訊息皆不含路徑、輸入值與原錯誤之訊息
@@ -165,20 +170,21 @@ let writeSeries = (fp, vs) => {
  * 同一次呼叫內各method之optMethod.intervalSec須相同(未給視為14400，數字字串與數值視為同值)，否則reject `invalid methods[i].optMethod.intervalSec: must be the same in every method`(i為第一個與先前不一致者之索引)，以免不同每根時長之序列靜默寫進同一資料夾；各method之optMethod.intervalSec皆未給時行為與既有相同
  * 最終計算全期攤平後序列(各期以其自己之常數正規化後)之avg、std、min、max，另增n、median、q25、q75與periods(依各期次序之陣列，各元素{period,len,n,avg,std,min,max,median,q25,q75}為該期正規化後序列之統計)，彙整為單筆結果；nm為{avg:0,std:1}且未給byPeriod時，periods即為各期原值之統計
  * 回傳列與periods之全部統計(n、avg、std、min、max、median、q25、q75)只取有限數值：NaN、±Infinity與非數值皆不計入(例如nm.std極小使正規化後溢位為±Infinity者亦不計入)，n為有限值之個數，avg與std用w-statistic之arrAverage與arrStd(取用之母體相同)，min與max為有限值中之極值，median、q25、q75為第7型分位數(排序後h=(n-1)*q，x[floor(h)]+(h-floor(h))*(x[floor(h)+1]-x[floor(h)])，n為1時即該值)；n為0者(無有限值)其餘統計欄皆為null，回傳列之min與max亦然；正規化本身不變，非有限之值仍照常逐值寫出
+ * 必須參數(name、symbol、interval、cointpe、keyKind、methods、arrOhlc、kp、fdSelfData)給錯值即reject，先於任何計算(含opt.funAddKeysIn與calc)與寫檔(含opt.denyOutput為true時)，依此次序檢核、報第一個無效者；訊息依跨套件規格V19(`invalid <名稱>: must <種類>`，固定詞彙、不含輸入值，不以console輸出)：`invalid name: must be a non-empty string`、`invalid symbol: must be a non-empty string`、`invalid interval: must be a non-empty string`、`invalid cointpe: must be a non-empty string`、`invalid keyKind: must be a non-empty string`(cointpe與keyKind另見上之檔名段規則)、`invalid methods: must be a non-empty array`、`invalid arrOhlc: must be a non-empty array`、`invalid kp: must be a non-empty object`、`invalid fdSelfData: must be a non-empty string`與`invalid fdSelfData: must not contain a NUL character`(fdSelfData以wsemi之chkPath判定，判準為非空字串且不含NUL字元)
  *
  * @function
- * @param {String} name 輸入名稱字串
- * @param {String} symbol 輸入交易對代碼字串，例如'BTCUSDT'
- * @param {String} interval 輸入K線週期字串，例如'4hr'
+ * @param {String} name 輸入名稱字串，須為非空字串，否則reject `invalid name: must be a non-empty string`(只檢核、不使用)
+ * @param {String} symbol 輸入交易對代碼字串，例如'BTCUSDT'，須為非空字串，否則reject `invalid symbol: must be a non-empty string`(只檢核、不使用)
+ * @param {String} interval 輸入K線週期字串，例如'4hr'，須為非空字串，否則reject `invalid interval: must be a non-empty string`(只檢核、不使用，也不與opt.intervalSec核對)
  * @param {String} cointpe 輸入幣別類型字串，用於組合輸出檔名，例如'price'；須為非空字串且可作為檔名之一段(見上)
  * @param {String} keyKind 輸入資料種類字串，用於組合輸出檔名，例如'ohlc'；須為非空字串且可作為檔名之一段(見上)
- * @param {Array} methods 輸入指標方法設定陣列，各元素為{method,deals,optMethod}，method需存在於kp，deals為{keyIn,keyOut,nm:{avg,std,byPeriod}}之陣列(byPeriod為選配，見上)，optMethod為傳入calc函式之opt(可選，預設{})
- * @param {Array} arrOhlc 輸入K線陣列
- * @param {Object} kp 輸入method名稱對應calc函式之映射物件，函式簽章為(arr,keyIn,optMethod)=>rrs
- * @param {String} fdSelfData 輸入輸出json檔案所在資料夾路徑字串，須為非空字串(否則reject `invalid fdSelfData`)且不含NUL字元(否則reject `invalid fdSelfData: must not contain a NUL character`)，皆先於任何計算與寫檔(含opt.denyOutput為true時)
- * @param {Object} [opt={}] 輸入設定物件，預設{}；每鍵只讀一次。funAddKeysIn與denyOutput經wsemi之getOptReader宣告(跨套件規格K3、V11)：給了即檢測，非預期之輸入(型別不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn，funLog以(msg, { fn, reason, key })呼叫，fn為'w-data-trade dataConvert')；鍵之讀取拋錯視為未給(opt.debug恰為true時以同一文字警告，reason為'unreadable')；此二鍵與debug、funLog只讀一般物件(原型為Object.prototype或null)之自有屬性，opt非一般物件(陣列、函數、類別實例等)或不可讀時視為未給、不警告。keysIn決定計算之欄位，屬K3之例外：給了而無效即reject(見opt.keysIn)
+ * @param {Array} methods 輸入指標方法設定陣列，須為非空陣列(否則reject `invalid methods: must be a non-empty array`)，各元素為{method,deals,optMethod}，method需存在於kp，deals為{keyIn,keyOut,nm:{avg,std,byPeriod}}之陣列(byPeriod為選配，見上)，optMethod為傳入calc函式之opt(可選，預設{}；須為一般物件，undefined與null視為未給，其餘非一般物件於任何計算與寫檔前reject `invalid opt: must be a readable object`，同calc；其intervalSec之檢核見下)
+ * @param {Array} arrOhlc 輸入K線陣列，須為非空陣列，否則reject `invalid arrOhlc: must be a non-empty array`
+ * @param {Object} kp 輸入method名稱對應calc函式之映射物件，函式簽章為(arr,keyIn,optMethod)=>rrs，須為非空物件，否則reject `invalid kp: must be a non-empty object`
+ * @param {String} fdSelfData 輸入輸出json檔案所在資料夾路徑字串，須為非空字串(否則reject `invalid fdSelfData: must be a non-empty string`)且不含NUL字元(否則reject `invalid fdSelfData: must not contain a NUL character`)，皆先於任何計算與寫檔(含opt.denyOutput為true時)
+ * @param {Object} [opt={}] 輸入設定物件，預設{}；每鍵只讀一次。funAddKeysIn與denyOutput經wsemi之getOptReader宣告(跨套件規格K3、V11)：給了即檢測，非預期之輸入(型別不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn，funLog以(msg, { fn, reason, key })呼叫，fn為'w-data-trade dataConvert')；鍵之讀取拋錯視為未給(opt.debug恰為true時以同一文字警告，reason為'unreadable')；opt須為一般物件(原型為Object.prototype或null)，只讀其自有屬性：keysIn決定計算之欄位，屬K3之例外，經rd.strict嚴格讀取(跨套件規格V4)，故opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)或不可讀即reject `invalid opt: must be a readable object`(undefined與null視為未給)，keysIn給了而無效亦reject(見opt.keysIn)，皆先於任何計算與寫檔
  * @param {Function} [opt.funAddKeysIn] 輸入用於逐筆轉換/擴增arrOhlc之函式，可回傳Promise，非函式視為未給，預設不轉換
- * @param {Array} [opt.keysIn=['none']] 輸入計算所用數值欄位名稱字串陣列，預設['none']；未給(undefined、null)取預設，給了須為非空陣列且元素皆為非空字串，否則reject、不改用預設且不寫出任何檔：非陣列、空陣列、鍵或元素之讀取拋錯為`invalid opt.keysIn: must be a non-empty array of non-empty strings`，元素非非空字串為`invalid opt.keysIn[i]: must be a non-empty string`，元素不可作為檔名之一段為`invalid opt.keysIn[i]: must be a valid file name`(i為元素之索引；訊息皆不含輸入值)
+ * @param {Array} [opt.keysIn=['none']] 輸入計算所用數值欄位名稱字串陣列，預設['none']；未給(undefined、null)取預設，給了須為非空陣列且元素皆為非空字串，否則reject、不改用預設且不寫出任何檔：非陣列、空陣列、鍵或元素之讀取拋錯為`invalid opt.keysIn: must be a non-empty array of non-empty strings`，元素非非空字串為`invalid opt.keysIn[i]: must be a non-empty string`，元素不可作為檔名之一段為chkPath之說明字串(如`invalid opt.keysIn[i]: must be a single file or folder name (…)`，見上；i為元素之索引；訊息皆不含輸入值)
  * @param {Boolean} [opt.denyOutput=false] 輸入是否禁止寫出json檔案布林值，只收true與false(不收1、0、'true'等，視為未給)，為true時不寫檔，預設false(不禁止)
  * @returns {Promise} 回傳Promise，resolve為各method/keyIn/keyOut組合之統計結果陣列，各元素為{method,keyIn,keyOut,avg,std,min,max,n,median,q25,q75,periods}
  * @example
@@ -232,77 +238,60 @@ let writeSeries = (fp, vs) => {
 let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrOhlc, kp, fdSelfData, opt = {}) => {
 
     //check
+    //  必須參數給錯值即拒, 訊息依跨套件規格V19(`invalid <名稱>: must <種類>`, 不含輸入值)
     if (!isestr(name)) {
-        throw new Error(`invalid name`)
+        throw new Error(`invalid name: must be a non-empty string`)
     }
     if (!isestr(symbol)) {
-        throw new Error(`invalid symbol`)
+        throw new Error(`invalid symbol: must be a non-empty string`)
     }
     if (!isestr(interval)) {
-        throw new Error(`invalid interval`)
+        throw new Error(`invalid interval: must be a non-empty string`)
     }
-    if (!isestr(cointpe)) {
-        throw new Error(`invalid cointpe`)
-    }
-    if (!isFileName(cointpe)) { //組成輸出檔名之段(平台規則依執行環境), 先於任何計算與寫檔(含denyOutput)
-        throw new Error(MSG_COINTPE_NAME)
-    }
-    if (!isestr(keyKind)) {
-        throw new Error(`invalid keyKind`)
-    }
-    if (!isFileName(keyKind)) {
-        throw new Error(MSG_KEY_KIND_NAME)
-    }
+    chkSegment(cointpe, 'cointpe') //組成輸出檔名之段(各平台皆依Windows之嚴格規則; 非字串或空字串為must be a non-empty string), 先於任何計算與寫檔(含denyOutput)
+    chkSegment(keyKind, 'keyKind')
     if (!isearr(methods)) {
-        throw new Error(`invalid methods`)
+        throw new Error(`invalid methods: must be a non-empty array`)
     }
     if (!isearr(arrOhlc)) {
-        throw new Error(`invalid arrOhlc`)
+        throw new Error(`invalid arrOhlc: must be a non-empty array`)
     }
     if (!iseobj(kp)) {
-        throw new Error(`invalid kp`)
+        throw new Error(`invalid kp: must be a non-empty object`)
     }
-    if (!isestr(fdSelfData)) {
-        throw new Error(`invalid fdSelfData`)
-    }
-    if (fdSelfData.includes('\0')) { //寫出之目標夾給了而無效即拒(跨套件規格〈寫入或刪除目標之路徑 opt 比照〉), 先於任何計算與寫檔
-        throw new Error(MSG_FD_SELF_DATA_NUL)
-    }
+    chkPart(fdSelfData, 'fdSelfData') //寫出之目標夾給了而無效即拒(跨套件規格〈寫入或刪除目標之路徑 opt 比照〉): 須為非空字串且不含NUL字元(chkPath之二分), 先於任何計算與寫檔
 
     //opt, funAddKeysIn與denyOutput經getOptReader讀取(每鍵只讀一次; 給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告; 跨套件規格K3、V11); keysIn屬K3之例外, 見下
     let rd = getOptReader('w-data-trade dataConvert', opt)
     let funAddKeysIn = rd('funAddKeysIn', null, isfun, 'a function', 'no conversion')
     let denyOutput = rd('denyOutput', false, (v) => typeof v === 'boolean', 'a boolean', 'false')
 
-    //keysIn, 決定計算之欄位, 屬跨套件規格K3之例外(決定資料口徑之opt): 未給(undefined、null)取預設['none']; 給了而無效即拒, 不改用預設(改用預設會得到看似成功之空輸出)
-    //  鍵或元素之讀取拋錯(存取器、陷阱、已撤銷之Proxy)視為給了而無效; 鍵與元素各讀一次並取快照, 其後只用快照(檢測之值即使用之值; isearr對長度1之陣列會另讀v[0], 故不用)
+    //keysIn, 決定計算之欄位, 屬跨套件規格K3之例外(決定資料口徑之opt), 以rd.strict嚴格讀取(跨套件規格V4): 未給(undefined、null)取預設['none']; 給了而無效即拒, 不改用預設(改用預設會得到看似成功之空輸出)
+    //  opt給了而非一般物件(陣列、函數、類別實例、已撤銷之Proxy等)即拒`invalid opt: must be a readable object`; 鍵或元素之讀取拋錯(存取器、陷阱、已撤銷之陣列Proxy)視為給了而無效, 訊息固定(不含拋出之訊息)
+    //  鍵只讀一次、元素於檢測時取快照, 其後只用快照(檢測之值即使用之值; isearr對長度1之陣列會另讀v[0], 故不用); 元素之檢核另帶索引(位置定位), 見下
     let keysIn = ['none']
-    let keysInRaw
     let keysInSnap = null
-    try {
-        keysInRaw = ((typeof opt === 'object' && opt !== null) || typeof opt === 'function') ? opt.keysIn : undefined
-        if (isarr(keysInRaw)) {
-            keysInSnap = Array.from(keysInRaw)
+    rd.strict('keysIn', null, (v) => {
+        if (!isarr(v)) {
+            return false
         }
-    }
-    catch (err) {
-        throw new Error(MSG_KEYS_IN) //讀取拋錯, 訊息固定(不含拋出之訊息)
-    }
+        let c = Array.from(v)
+        if (c.length === 0) {
+            return false
+        }
+        keysInSnap = c
+        return true
+    }, 'a non-empty array of non-empty strings')
 
     //check, 全部檢核先於任何計算(opt.funAddKeysIn與calc)與寫檔: 任一無效即拒, 輸出夾不留任何檔
     //  訊息與先前於逐method迴圈內檢核時相同; deal.keyIn有指定而不在keysIn內之deal不會被處理, 故不檢核(與先前相同)
     //  各訊息為固定詞彙, 只含位置與期望之種類, 不含輸入值, 亦不以console輸出輸入(跨套件規格V19、V20與〈診斷輸出與遮罩〉)
-    if (keysInRaw !== undefined && keysInRaw !== null) {
-        if (keysInSnap === null || keysInSnap.length === 0) {
-            throw new Error(MSG_KEYS_IN)
-        }
+    if (keysInSnap !== null) {
         each(keysInSnap, (keyIn, i) => {
             if (!isestr(keyIn)) {
                 throw new Error(`invalid opt.keysIn[${i}]: must be a non-empty string`)
             }
-            if (!isFileName(keyIn)) {
-                throw new Error(`invalid opt.keysIn[${i}]: must be a valid file name`)
-            }
+            chkSegment(keyIn, `opt.keysIn[${i}]`)
         })
         keysIn = keysInSnap
     }
@@ -330,9 +319,7 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
         }
 
         //check, method組成輸出檔名之段
-        if (!isFileName(method)) {
-            throw new Error(`invalid methods[${i}].method: must be a valid file name`)
-        }
+        chkSegment(method, `methods[${i}].method`)
 
         //deals
         let deals = get(m, 'deals')
@@ -362,9 +349,7 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
             }
 
             //check, keyOut組成輸出檔名之段
-            if (!isFileName(keyOut)) {
-                throw new Error(MSG_KEY_OUT_NAME)
-            }
+            chkSegment(keyOut, 'deal.keyOut')
 
             //nm
             let nm = get(deal, 'nm')
@@ -493,13 +478,13 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
             // console.log('rrs', rrs)
 
             //check, 各期之period組成輸出檔名之段: 本次calc結果之任何檔寫出之前全部檢核(含denyOutput); 每期只讀一次, 組檔名只用periodNames內檢核時讀得之值
+            //  period為非空字串或有限數(含bigint): 數值型以其字串(即組檔名時之寫法)檢核
             let periodNames = new Map()
             let j = 0
             each(rrs, (v) => {
                 let period = get(v, 'period')
-                if (!isFileName(period)) {
-                    throw new Error(`invalid methods[${i}].result[${j}].period: must be a valid file name`)
-                }
+                let name = (typeof period === 'number' && Number.isFinite(period)) || typeof period === 'bigint' ? String(period) : period
+                chkSegment(name, `methods[${i}].result[${j}].period`)
                 periodNames.set(v, period)
                 j++
             })

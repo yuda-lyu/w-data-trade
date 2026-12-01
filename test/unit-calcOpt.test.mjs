@@ -15,12 +15,13 @@ import { assertOptK3, labelOf } from './unit-setupFeat.mjs'
 //  O3 合法值之輸出不變(R-PER-02 恆等; 另見各 calc 既有測試與 unit-calcPeriods 之 1.0.33 快照)
 //  O4 站點全集: 各 calc 讀取 opt 之鍵 ⊆ { kp, intervalSec, debug, funLog } ∪ 其宣告之選項, 且宣告之選項皆被讀取(以記錄讀取之 Proxy 驗證, 不依原始碼掃描;
 //     wsemi 1.9.91 起 getOptReader 只以 getOwnPropertyDescriptor 讀自有屬性, 故記錄 get、getOwnPropertyDescriptor、has 三種陷阱)
-//  O5 opt 之敵意輸入: opt.intervalSec(K3 之例外, 決定資料口徑)給了而無效即 reject, 讀取拋錯亦然(固定訊息、不洩漏拋出之訊息); 其餘鍵(含 opt.kp)讀取拋錯視為未給
+//  O5 opt 之敵意輸入: opt.intervalSec(K3 之例外, 決定資料口徑)給了而無效即 reject, 讀取拋錯亦然(固定訊息、不洩漏拋出之訊息); opt 為已撤銷之 Proxy 即 reject `invalid opt: must be a readable object`(第 795 項,跨套件規格 V4, rd.strict; 非一般物件之 opt 之全套見 unit-optStrict); 其餘鍵(含 opt.kp)讀取拋錯視為未給
 
 
 let arr = genOhlc(120)
 
 let MSG_ISEC = 'invalid opt.intervalSec: must be a positive integer multiple of 60 up to 31536000'
+let MSG_OPT_READABLE = 'invalid opt: must be a readable object'
 
 //recProxy, 記錄讀取之鍵之空物件 Proxy(屬性皆不存在): 記錄 get(屬性存取)、getOwnPropertyDescriptor(wsemi 1.9.91 之 getOptReader 之讀法)、has(in)三種陷阱之字串鍵
 let recProxy = (reads) => {
@@ -360,7 +361,7 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
 
         withOpt.forEach((c) => {
 
-            it(`${c}: opt.intervalSec 之存取器拋錯 ⇒ reject 固定訊息(不洩漏拋出之訊息); opt 為已撤銷之 Proxy 亦然`, async function() {
+            it(`${c}: opt.intervalSec 之存取器拋錯 ⇒ reject 固定訊息(不洩漏拋出之訊息); opt 為已撤銷之 Proxy ⇒ reject 'invalid opt: must be a readable object'(跨套件規格 V4: 讀 K3 例外之鍵者拒不可讀之 opt)`, async function() {
                 let o = {}
                 Object.defineProperty(o, 'intervalSec', {
                     enumerable: true,
@@ -371,7 +372,7 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
                 await assert.rejects(wdt[c](arr, 'Close', o), (e) => e.message === MSG_ISEC)
                 let rv = Proxy.revocable({}, {})
                 rv.revoke()
-                await assert.rejects(wdt[c](arr, 'Close', rv.proxy), (e) => e.message === MSG_ISEC)
+                await assert.rejects(wdt[c](arr, 'Close', rv.proxy), (e) => e.message === MSG_OPT_READABLE)
             })
 
             it(`${c}: opt.kp 或 opt.debug、opt.funLog 之存取器拋錯 ⇒ 視為未給(同未給之結果、不 reject、不洩漏)`, async function() {

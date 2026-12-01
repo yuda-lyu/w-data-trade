@@ -216,12 +216,15 @@ describe('resolvePeriods', function() {
             })
         })
 
-        it('opt非物件視為未給(不throw)', function() {
+        it('opt給了而非一般物件throw `invalid opt: must be a readable object`(第795項, 跨套件規格V4: 讀K3例外之鍵者拒非一般物件之opt); undefined與null視為未給', function() {
             let kp = { '1day': 6 }
             let bads = [5, 'abc', true, [], () => {}, 24n]
             bads.forEach((bad, i) => {
-                assert.deepStrictEqual(resolvePeriods(kp, bad), kp, `bads[${i}]`)
+                assert.throws(() => resolvePeriods(kp, bad), { message: 'invalid opt: must be a readable object' }, `bads[${i}]`)
             })
+            for (let ok of [undefined, null]) {
+                assert.deepStrictEqual(resolvePeriods(kp, ok), kp)
+            }
         })
 
         it('不改寫呼叫端之輸入(kp與opt凍結後仍可執行)', function() {
@@ -415,9 +418,24 @@ describe('resolvePeriods', function() {
 
         let MSG_ISEC = 'invalid opt.intervalSec: must be a positive integer multiple of 60 up to 31536000'
 
-        it('未給: opt非物件與非函數、鍵之值為undefined或null ⇒ null', function() {
-            for (let o of [undefined, null, 5, 'x', true, {}, { intervalSec: undefined }, { intervalSec: null }, { kp: 1 }]) {
+        let MSG_OPT = 'invalid opt: must be a readable object'
+
+        it('未給: opt為undefined或null、鍵之值為undefined或null ⇒ null', function() {
+            for (let o of [undefined, null, {}, { intervalSec: undefined }, { intervalSec: null }, { kp: 1 }]) {
                 assert.strictEqual(rp.readIntervalSec(o), null, String(o))
+            }
+        })
+
+        it('opt給了而非一般物件(數字、字串、布林、函數、陣列、類別實例) ⇒ throw固定訊息(第795項, 跨套件規格V4: rd.strict), 函數與類別實例即使帶有效之intervalSec亦拒', function() {
+            let f = () => {}
+            f.intervalSec = 900
+            class K {
+                constructor() {
+                    this.intervalSec = 900
+                }
+            }
+            for (let o of [5, 'x', true, 0, '', f, [], [60], new K()]) {
+                assert.throws(() => rp.readIntervalSec(o), (e) => e.message === MSG_OPT)
             }
         })
 
@@ -425,10 +443,6 @@ describe('resolvePeriods', function() {
             for (let [v, exp] of [[60, 60], ['60', 60], [' 3600 ', 3600], ['+86400', 86400], [14400, 14400], ['1.44e4', 14400], [31536000, 31536000]]) {
                 assert.strictEqual(rp.readIntervalSec({ intervalSec: v }), exp, String(v))
             }
-            //opt為函數(帶屬性)亦可讀
-            let f = () => {}
-            f.intervalSec = 900
-            assert.strictEqual(rp.readIntervalSec(f), 900)
         })
 
         it('給了而無效 ⇒ throw固定訊息(不含傳入之值)', function() {
@@ -438,16 +452,27 @@ describe('resolvePeriods', function() {
             }
         })
 
-        it('讀取拋錯(存取器、Proxy陷阱、已撤銷之Proxy) ⇒ 視為給了而無效, throw固定訊息(不洩漏拋出之訊息)', function() {
+        it('鍵之讀取拋錯(存取器、getOwnPropertyDescriptor之Proxy陷阱) ⇒ 視為給了而無效, throw該鍵之固定訊息(不洩漏拋出之訊息)', function() {
             let thrower = () => {
                 throw new Error('boom-secret')
             }
             let o = {}
             Object.defineProperty(o, 'intervalSec', { enumerable: true, get: thrower })
+            for (let x of [o, new Proxy({}, { getOwnPropertyDescriptor: thrower })]) {
+                assert.throws(() => rp.readIntervalSec(x), (e) => e.message === MSG_ISEC && !e.message.includes('boom'))
+            }
+        })
+
+        it('opt不可讀(已撤銷之Proxy、getPrototypeOf陷阱拋錯之Proxy) ⇒ throw `invalid opt: must be a readable object`(不洩漏拋出之訊息)', function() {
             let rv = Proxy.revocable({}, {})
             rv.revoke()
-            for (let x of [o, new Proxy({}, { get: thrower }), rv.proxy]) {
-                assert.throws(() => rp.readIntervalSec(x), (e) => e.message === MSG_ISEC && !e.message.includes('boom'))
+            let trap = new Proxy({}, {
+                getPrototypeOf() {
+                    throw new Error('boom-secret')
+                },
+            })
+            for (let x of [rv.proxy, trap]) {
+                assert.throws(() => rp.readIntervalSec(x), (e) => e.message === MSG_OPT && !e.message.includes('boom'))
             }
         })
 

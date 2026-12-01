@@ -20,8 +20,11 @@ let UNIT_SEC = { day: 86400, hr: 3600, m: 60 }
 //RE_LABEL, 期別標籤之格式: 正整數(無前導零)接單位day、hr或m
 let RE_LABEL = /^([1-9][0-9]*)(day|hr|m)$/
 
-//MSG_INTERVAL_SEC, opt.intervalSec無效時之固定訊息(不含輸入值)
-const MSG_INTERVAL_SEC = `invalid opt.intervalSec: must be a positive integer multiple of 60 up to ${INTERVAL_SEC_MAX}`
+//DESC_INTERVAL_SEC, opt.intervalSec之種類描述(嚴格讀取rd.strict與chkIntervalSec之訊息共用)
+const DESC_INTERVAL_SEC = `a positive integer multiple of 60 up to ${INTERVAL_SEC_MAX}`
+
+//MSG_INTERVAL_SEC, opt.intervalSec無效時之固定訊息(不含輸入值; 與rd.strict之訊息逐字相同)
+const MSG_INTERVAL_SEC = `invalid opt.intervalSec: must be ${DESC_INTERVAL_SEC}`
 
 
 /**
@@ -90,6 +93,10 @@ let spanSecOf = (label) => {
 }
 
 
+//okIntervalSec, opt.intervalSec之檢測函數(60之正整數倍且至多INTERVAL_SEC_MAX之整數, 數值或數字字串; chkIntervalSec與rd.strict共用)
+let okIntervalSec = (v) => iseint(v, { min: 60, max: INTERVAL_SEC_MAX }) && Number(v) % 60 === 0
+
+
 /**
  * 檢核opt.intervalSec(每根K線之秒數)並轉為數值
  *
@@ -106,7 +113,7 @@ let spanSecOf = (label) => {
  *
  */
 let chkIntervalSec = (v) => {
-    if (!iseint(v, { min: 60, max: INTERVAL_SEC_MAX }) || Number(v) % 60 !== 0) {
+    if (!okIntervalSec(v)) {
         throw new Error(MSG_INTERVAL_SEC)
     }
     return Number(v)
@@ -117,12 +124,14 @@ let chkIntervalSec = (v) => {
  * 讀取opt.intervalSec並檢核(各處讀取opt.intervalSec之單一入口)
  *
  * opt.intervalSec為決定資料口徑之選項，屬跨套件規格K3之例外：給了而無效即throw，不改用預設(錯誤之每根秒數若改用預設4hr，期別標籤即參數鍵名會靜默錯置)
- * 未給(opt非物件與非函數、鍵之值為undefined或null)回傳null；有效回傳轉為數值之秒數(檢測之值即使用之值)；無效回傳前throw(訊息固定、不含傳入之值)
- * 鍵之讀取拋錯(存取器、陷阱、已撤銷之Proxy)視為給了而無效，同樣throw固定訊息，不洩漏拋出之訊息；opt只讀取一次該鍵
+ * 以wsemi之getOptReader之rd.strict嚴格讀取(跨套件規格V4)：opt須為一般物件(原型為Object.prototype或null)，只讀其自有屬性，鍵只取一次，檢測之值即使用之值
+ * 未給(opt為undefined或null、鍵之值為undefined或null)回傳null；有效回傳轉為數值之秒數；無效回傳前throw(訊息固定、不含傳入之值)
+ * opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、原型非Object.prototype與null者、Map、已撤銷之Proxy等)或判型即拋錯者throw `invalid opt: must be a readable object`；鍵之讀取拋錯(存取器、陷阱)視為給了而無效，throw `invalid opt.intervalSec: …`，不洩漏拋出之訊息
  *
  * @function
- * @param {Object} [opt] 輸入設定物件，讀其intervalSec，非物件與非函數視為未給
+ * @param {Object} [opt] 輸入設定物件，讀其自有屬性intervalSec，須為一般物件，undefined與null視為未給，其餘非一般物件throw
  * @param {Number|String} [opt.intervalSec] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)
+ * @param {Function} [rd] 輸入同一個opt之getOptReader讀取器，供呼叫端共用(opt之每個鍵單次呼叫只取一次，不為此另建讀取器)，未給則自建
  * @returns {Number|null} 回傳秒數，未給回傳null
  * @example
  *
@@ -130,18 +139,10 @@ let chkIntervalSec = (v) => {
  * // => 3600 null null
  *
  */
-let readIntervalSec = (opt) => {
-    let v
-    try {
-        v = ((typeof opt === 'object' && opt !== null) || typeof opt === 'function') ? opt.intervalSec : undefined
-    }
-    catch (err) {
-        throw new Error(MSG_INTERVAL_SEC) //讀取拋錯視為無效, 訊息固定
-    }
-    if (v === undefined || v === null) {
-        return null
-    }
-    return chkIntervalSec(v)
+let readIntervalSec = (opt, rd = null) => {
+    let r = rd !== null ? rd : getOptReader('w-data-trade readIntervalSec', opt)
+    let v = r.strict('intervalSec', null, okIntervalSec, DESC_INTERVAL_SEC)
+    return v === null ? null : Number(v)
 }
 
 
@@ -214,12 +215,12 @@ let chkKp = (kpOpt) => {
  * opt.kp給予時直接採用該表(標籤與值皆原樣，同時給opt.intervalSec亦不換算標籤)，優先於opt.intervalSec之換算；自訂週期表之標籤由呼叫端自負其義，不保證等於根數×每根時長(periodInfo不適用)
  * opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
  *
- * 輸入檢核：kp為必須參數，無效時throw；opt.intervalSec給了而無效時throw(見readIntervalSec，錯誤之每根秒數會使標籤即鍵名靜默錯置，故不改用預設，且先於其他處理)；opt.kp為opt類參數(經wsemi之getOptReader讀取)，給了非預期之輸入(含任一值無效、讀取拋錯)視為未給、改用內建表不拋錯，opt.debug為true時另輸出警告
+ * 輸入檢核：kp為必須參數，無效時throw；opt.intervalSec給了而無效時throw(見readIntervalSec，錯誤之每根秒數會使標籤即鍵名靜默錯置，故不改用預設，且先於其他處理)；opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)亦throw `invalid opt: must be a readable object`(跨套件規格V4：讀K3例外之鍵者拒非一般物件之opt)；opt.kp為opt類參數(經wsemi之getOptReader讀取)，給了非預期之輸入(含任一值無效、讀取拋錯)視為未給、改用內建表不拋錯，opt.debug為true時另輸出警告
  * 根數為本時(給opt.intervalSec，含14400)kp之標籤須為4hr之整數倍之標準標籤(各calc之內建表皆是)，否則throw；未給opt.intervalSec時不檢核標籤、原樣回傳(訊息皆不含傳入之值)
  *
  * @function
  * @param {Object} kp 輸入內建週期表物件，鍵為週期標籤(以每根4hr寫定)，值為根數或參數物件，須為非空物件，無效時throw
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，只讀其自有屬性，每鍵只取一次；undefined與null視為未給，其餘非一般物件throw
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，4hr為14400、1hr為3600、15m為900、1day為86400，給予時根數不變、標籤依根數×每根秒數換算，預設14400(與內建表相同)，給了而無效時throw
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件(根數類欄位須為正整數)，給予時標籤與值皆原樣採用，預設採內建週期表，非預期之輸入(含任一值無效)視為未給
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp出現非預期輸入時輸出警告布林值，須恰為true才生效(非布林視為false)，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
@@ -260,11 +261,13 @@ let resolvePeriods = (kp, opt = {}) => {
         }
     })
 
-    //opt.intervalSec, 給了即檢核, 無效即拋(先於其他處理; K3之例外); 檢測之值即使用之值, 讀取一次
-    let intervalSec = readIntervalSec(opt)
+    //rd, opt之讀取器(opt.intervalSec與opt.kp共用同一個, opt之每個鍵單次呼叫只取一次)
+    let rd = getOptReader('w-data-trade resolvePeriods', opt)
+
+    //opt.intervalSec, 給了即檢核, 無效即拋(先於其他處理; K3之例外, rd.strict嚴格讀取: opt給了而非一般物件亦拋); 檢測之值即使用之值, 讀取一次
+    let intervalSec = readIntervalSec(opt, rd)
 
     //opt.kp, 經getOptReader讀取: 給了即檢測(只檢測一次, 結果存於kpRes, 檢測之值即使用之值), 非預期之輸入視為未給而改用內建表, opt.debug為true時警告
-    let rd = getOptReader('w-data-trade resolvePeriods', opt)
     let kpRes = null
     let kpOpt = rd('kp', null, (v) => {
         kpRes = chkKp(v)

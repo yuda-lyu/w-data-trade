@@ -24,7 +24,7 @@ import resolvePeriods from './resolvePeriods.mjs'
  * @function
  * @param {Array} arr 輸入K線陣列，各元素需含time、Volumn與key指定之欄位，key欄位須為正之有限數、Volumn須為不小於0之有限數，否則reject(任一根無效即整批reject；訊息不含輸入值)；null、undefined、{}(以lodash size計為0根)視為無資料，各期vs為空陣列
  * @param {String} key 輸入計算所用數值欄位名稱字串，如'Close'，須為非空字串，否則reject
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.volLen=30] 輸入計算σ所用之根數，至少為2之整數(數值或數字字串，數字字串轉為數值使用)，預設30，非預期之輸入(含小於2、非整數、非數值)視為未給而改用預設
  * @param {Number|String} [opt.crashK=1.5] 輸入暴跌之門檻倍數，有限且大於0之數值(數值或數字字串，數字字串轉為數值使用)，預設1.5，非預期之輸入(含0、負數、非有限數、非數值)視為未給而改用預設
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject

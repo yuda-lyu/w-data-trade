@@ -170,8 +170,8 @@ describe('calcEma', function() {
     })
 
     it('輸入非有效陣列或 key 非有效字串時拋錯', async function() {
-        await assert.rejects(calcEma([], 'Close'), /invalid arr/)
-        await assert.rejects(calcEma(genOhlc(10), ''), /invalid key/)
+        await assert.rejects(calcEma([], 'Close'), { message: 'invalid arr: must be a non-empty array' }) //V19(第 795 項最末輪起逐字)
+        await assert.rejects(calcEma(genOhlc(10), ''), { message: 'invalid key: must be a non-empty string' })
     })
 
 })
