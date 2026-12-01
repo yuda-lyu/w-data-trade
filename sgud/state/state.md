@@ -1,7 +1,7 @@
 # 現況(w-data-trade)
 
 > 當前已開發功能之最新狀態;只記現況,不寫過程(過程見 `sgud/exp/experience.md`).規則見 `sgud/rule/rulebook.md`.
-> 基準版本:1.0.68(`package.json`);Gitea #228(`dataConvert` 之 `deal.nm.byPeriod` 與回傳列統計)為 1.0.67 之後之變更(已入 HEAD,版本 1.0.68),其統計口徑再於 1.0.68 之後(主控 2026-11-28 改定:w-statistic 1.0.84 之 `arrAverage`、`arrStd` 不計 `±Infinity` 後之下游一致化)改為只取有限數值,為尚未提交、尚未發布之破壞性變更(驗證紀錄見下);Gitea #227(特徵族 `calcMomz`、`calcVolx`、`calcDown`、`calcFlow`)已含於 1.0.67(其驗證紀錄見下,當時之基準為 1.0.66);Gitea #209(方向改變法 `calcDirChange`、`periodInfo` 認 `${N}pct`)已含於 1.0.66;Gitea #180(週期表改為根數為本、移除 `opt.barsPerDay`、`dataConvert` 入口檢核、`calcAts` 首筆)之驗證紀錄見下(其對照基準為當時之 1.0.49).排程第 688 項(選項與輸入檢核之統一:既有 calc 之選項以 `getOptReader` 宣告、`readIntervalSec`、`dataConvert` 之固定訊息與 `nm.avg`/`nm.std` 檢核)為 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,行為改變表見下〈最近一次驗證(第 688 項)〉)已入 HEAD(4308512).排程第 694 項(固定訊息:各 calc 逐根欄位檢核、`pickValue`、`dataCalibrate` 之 pairs 不回顯輸入值;`calcMacd` 除錯輸出移除;`dataConvert`/`dataCalibrate` 之 opt 以 `getOptReader` 宣告)為 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,行為改變表見下〈最近一次驗證(第 694 項)〉).排程第 753 項(`dataConvert` 寫檔失敗不靜默、暫存檔改名、`fdSelfData` 含 NUL 拒收、組成檔名之段與完整路徑之檢核;`wsemi` 下限 1.9.88)為版本 1.0.75 之 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,見下〈最近一次驗證(第 753 項)〉兩節).
+> 基準版本:1.0.68(`package.json`);Gitea #228(`dataConvert` 之 `deal.nm.byPeriod` 與回傳列統計)為 1.0.67 之後之變更(已入 HEAD,版本 1.0.68),其統計口徑再於 1.0.68 之後(主控 2026-11-28 改定:w-statistic 1.0.84 之 `arrAverage`、`arrStd` 不計 `±Infinity` 後之下游一致化)改為只取有限數值,為尚未提交、尚未發布之破壞性變更(驗證紀錄見下);Gitea #227(特徵族 `calcMomz`、`calcVolx`、`calcDown`、`calcFlow`)已含於 1.0.67(其驗證紀錄見下,當時之基準為 1.0.66);Gitea #209(方向改變法 `calcDirChange`、`periodInfo` 認 `${N}pct`)已含於 1.0.66;Gitea #180(週期表改為根數為本、移除 `opt.barsPerDay`、`dataConvert` 入口檢核、`calcAts` 首筆)之驗證紀錄見下(其對照基準為當時之 1.0.49).排程第 688 項(選項與輸入檢核之統一:既有 calc 之選項以 `getOptReader` 宣告、`readIntervalSec`、`dataConvert` 之固定訊息與 `nm.avg`/`nm.std` 檢核)為 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,行為改變表見下〈最近一次驗證(第 688 項)〉)已入 HEAD(4308512).排程第 694 項(固定訊息:各 calc 逐根欄位檢核、`pickValue`、`dataCalibrate` 之 pairs 不回顯輸入值;`calcMacd` 除錯輸出移除;`dataConvert`/`dataCalibrate` 之 opt 以 `getOptReader` 宣告)為 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,行為改變表見下〈最近一次驗證(第 694 項)〉).排程第 753 項(`dataConvert` 寫檔失敗不靜默、暫存檔改名、`fdSelfData` 含 NUL 拒收、組成檔名之段與完整路徑之檢核;`wsemi` 下限 1.9.88)為版本 1.0.75 之 HEAD 之後尚未提交、尚未發布之變更(含破壞性變更,見下〈最近一次驗證(第 753 項)〉兩節).排程第 789 項(`wsemi` 下限 1.9.91;整數類選項改 `rd.int`;隨 1.9.91 之讀法與原子寫入之行為改變)為版本 1.0.78 之 HEAD 之後尚未提交、尚未發布之變更(見下〈最近一次驗證(第 789 項)〉).
 
 ## 功能
 
@@ -169,7 +169,22 @@
 - 探測:`isPathInside` 對 195 種(輸出夾寫法 × 合法檔名,含相對、磁碟根、UNC、`\\?\`)皆判在內,上層、同層他夾、夾本身、他磁碟、未 resolve 之相對基準皆判不在內.
 - 工具:eslint 0 問題;JSDoc(輸出至暫存夾)無 ERROR/WARN;L0e 掃描 44 檔必修 0、待判讀 0;private-guard CLEAN;rollup 建置至暫存夾成功,產物於 CJS 與無 `process` 之沙箱實跑(合法名稱可寫、不可作檔名之段拒收)(`dist/` 未動).
 
+## 最近一次驗證(2026-12-01,第 789 項:改用 wsemi 1.9.91 之新函數,對版本 1.0.78 之 HEAD)
+
+- 相依:`wsemi` 由 1.9.90 升至 1.9.91(只此一項;`package.json` 之下限同升,npm 另補檔尾換行).其他自有套件(w-statistic 1.0.91、w-optimization 1.0.88、w-package-tools 1.1.33)版本不變、共用頂層 wsemi;其所用之 wsemi 函數 1.9.90→1.9.91 無程式改動.本套件實際用到之 wsemi 封閉集 75 檔中有程式改動者:`getOptReader`、`fsWriteTextAtomic`(含 Core、`_fsSafe`、`_fsLink`;另新增內部檔 3 個).
+- 改動:整數類選項 8 站改 `rd.int`(R-OPT-09:`calcDown`/`calcMomz` 之 `volLen`、`calcFlow` 之 `scaleWin`/`scaleMin`、`calcVolx` 之 `longMult`/`vrLag`/`vovLen`、`dataCalibrate` 之 `nSweep`),移除 5 個成為孤兒之 `iseint` 匯入;JSDoc、README 依 1.9.91 之讀法與原子寫入(目標為資料夾或連結即拒、無 `err.code`)改寫.
+- 全套 `npm test`(`--parallel`)與 `--no-parallel` 各一次:**1170 通過、0 失敗、1 略過**(略過者同前:檔案符號連結案,本機無權限;改由新增之目錄連結案在本機驗證拒收).`unit-dataConvertWrite` 單獨連跑 5 次皆 52 通過、1 略過.
+- 升版後未改碼(HEAD 之 src 與測試配 1.9.91):1110 通過、56 失敗——讀取拋錯於 debug 時改為警告(K3 全套之 (h) 與敵意輸入等 37 案)、站點盤點之 Proxy 只記 `get`(16 案)、讀取次數(2 案)、目標為資料夾之 `err.code`(1 案);皆為 1.9.91 之已知變更,已改斷言並註明.
+- 修前紅(鏡像根,改動之 8 個測試檔 337 案):配 wsemi 1.9.90 與改前 src:42 紅(讀取拋錯於 debug 時之警告 37〔`unit-calcOpt` O1~O3 24、特徵族 4、`unit-optIo` 之 K3 全套與敵意輸入 8、`unit-resolvePeriods` 1〕、V4 之一般物件 2、寫出目標 2〔目錄連結、資料夾之 `err.code`〕、`nSweep` 警告之預設值描述 1);配 1.9.91 與改前 src:4 紅(`nSweep`、`scaleMin` 警告之預設值描述).反向:改前之測試檔配現行 src:56 紅(同上,rd.int 未增差異).
+- 變異 16 項(植入於鏡像根;錨點須恰中 1 次;無摘要者判未判定):殺死 15、存活 1(S14:`nSweep` 0 改 `-0`,等價——L3 中 `-0` 與 `'-0'` 之 dataCalibrate 結果與 0 相同).S12(`nSweep` 加上限 5)初跑存活,為既有測試缺口,補「`nSweep` 7 為 7 輪」後轉紅;S9(`calcMomz` 之預設 31)於完整執行時測試子行程因本機記憶體配給失敗(`Committing semi space failed`)而崩潰,以 `--bail` 判定殺死(第 2 案即紅).
+- 等價對拍(L3;暫存腳本,未入庫):讀取層 14 站 × 76 值 × debug 2 × 讀取拋錯 2 共 4,256 案,回傳值差異僅 `nSweep` 之 `-0`/`'-0'` 由 `-0` 改為 0(8 案),警告則數與 `info` 差異 0,警告文字差異僅 `nSweep`、`scaleMin` 之預設值描述;calc 層(HEAD 之 src 對現行 src)8 站 × 44 值共 352 案差異 0;`dataCalibrate` 之 `nSweep` 44 值 × 2 種 `optMethodInit`(含進度輸出)88 案差異 0.工具以 3 項變異(`scaleMin` 之 `<=` 改 `<`、`calcVolx` 之下限 2 改 3、多參數之預設輪數 2 改 3)自驗皆判為不同(首輪語料缺界值與進度輸出而漏判 2 項,補後判出).
+- 工具:eslint(`.eslintrc.js`)對改動之 12 檔 0 問題;自有套件使用界線掃描(L0e)掃描 44 檔必修 0、待判讀 0;private-guard CLEAN;使用端引用之可解析性 50 個 specifier 全數可匯入.
+- 下游(唯讀):w-trade-strategy(HEAD f1a0168)對本套件之呼叫皆傳一般物件字面值,無字面比對本輪改變之警告文字或 `err.code`.
+
 ## 已知缺口與待辦
+- 第 789 項(需裁示):K3 之例外鍵(`opt.intervalSec` 之 `readIntervalSec`、`dataConvert` 之 `opt.keysIn`、`dataCalibrate` 之 `opt.params`/`opt.keyIn`)仍以自寫之嚴格讀取(物件或函數皆讀、含繼承鍵),未改 wsemi 1.9.91 之 `rd.strict`;跨套件規格 V4 規定此類鍵以 `rd.strict` 讀而拒非一般物件之 `opt`(`invalid opt: must be a readable object`),改即全部 calc、`periodInfo`、`dataConvert`、`dataCalibrate` 拒非一般物件之 `opt`;另同一呼叫內,經 `getOptReader` 之鍵不讀函數型 `opt` 而 K3 例外鍵仍讀,兩種讀法並存.
+- 第 789 項:`dataConvert` 之寫出目標為檔案符號連結之案(拒收)本機無建立權限而略過;同一行為以目錄連結案於本機驗證.
+- 第 789 項:`dataConvert` 之組成檔名之段仍以 `isFileName` 依執行平台判定;改用 wsemi `chkPath(v, name, { segment: true })`(各平台皆依 Windows 嚴格規則,屬收嚴)未做,為主控盤查表之「評估」類,待裁示.
 
 - 第 753 項之限制:①一次呼叫之整組輸出非原子(主控裁定維持):中途失敗時已寫出之檔為新內容、其餘維持舊內容或仍不存在;`period` 不可作檔名者於該次 calc 回傳後才發現,先前 calc 已寫出之檔保留;②超過約 230 字元之輸出檔名寫不出(`fsWriteTextAtomic` 之暫存檔名約長 25 字元;改前可寫);③他程式以不分享刪除之方式開著目標檔時 reject(改前可就地覆寫);④檔名段只用 `isFileName` 預設規則(未開 `win32Strict`):Windows 保留裝置名開頭之組合(如 `cointpe` 為 `nul.x`)不拒;長度不檢(由寫檔時回報).
 

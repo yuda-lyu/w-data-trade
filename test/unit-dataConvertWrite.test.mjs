@@ -216,7 +216,7 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             assert.strictEqual(fs.readFileSync(other, 'utf8'), 'KEEP')
         })
 
-        it('既有目標為符號連結: 連結本身被一般檔取代, 指向之檔不改(無建立檔案符號連結之權限者略過)', async function() {
+        it('既有目標為符號連結: reject(wsemi 1.9.91 起原子寫入拒收連結之目標, 無 code), 連結與指向之檔皆不改、不寫出後續各期(無建立檔案符號連結之權限者略過)', async function() {
             let fd = fresh()
             let other = path.join(fresh(), 'other.txt')
             fs.writeFileSync(other, 'KEEP', 'utf8')
@@ -230,10 +230,40 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
                 }
                 throw err
             }
-            await call(fd)
-            assert.strictEqual(fs.lstatSync(link).isSymbolicLink(), false)
-            assert.strictEqual(read(fd, 'a'), EXPECT.a)
+            let r = await mute(() => call(fd))
+            assertFail(r, MSG_WRITE, null)
+            assert.strictEqual(fs.lstatSync(link).isSymbolicLink(), true)
+            assert.strictEqual(fs.readlinkSync(link), other)
             assert.strictEqual(fs.readFileSync(other, 'utf8'), 'KEEP')
+            assert.deepStrictEqual(ls(fd), [fnOf('a')])
+        })
+
+        it('既有目標為目錄連結(junction; 不需特殊權限): reject(無 code), 連結本身與其指向之夾內容皆不改、不寫出後續各期、無暫存檔', async function() {
+            let fd = fresh()
+            let tdir = fresh()
+            fs.writeFileSync(path.join(tdir, 'inner.txt'), 'KEEP', 'utf8')
+            let link = path.join(fd, fnOf('a'))
+            fs.symlinkSync(tdir, link, 'junction')
+            try {
+                assert.ok(fs.lstatSync(link).isSymbolicLink(), '鑑別前提: 目標為連結')
+                let r = await mute(() => call(fd))
+                assertFail(r, MSG_WRITE, null)
+                assert.ok(fs.lstatSync(link).isSymbolicLink(), '連結本身不改')
+                assert.deepStrictEqual(ls(fd), [fnOf('a')])
+                assert.deepStrictEqual(fs.readdirSync(tdir), ['inner.txt'])
+                assert.strictEqual(fs.readFileSync(path.join(tdir, 'inner.txt'), 'utf8'), 'KEEP')
+            }
+            finally {
+                //先拆連結(只移除連結本身), 再回驗指向之夾完好, 以免其後遞迴刪除測試夾時進入連結
+                try {
+                    fs.unlinkSync(link)
+                }
+                catch (err) {
+                    fs.rmdirSync(link)
+                }
+                assert.ok(!fs.existsSync(link), '連結已拆除')
+                assert.strictEqual(fs.readFileSync(path.join(tdir, 'inner.txt'), 'utf8'), 'KEEP')
+            }
         })
 
         it('denyOutput 為 true 時不寫檔: fdSelfData 是檔、time 無法轉成 JSON 亦照常 resolve', async function() {
@@ -269,13 +299,13 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             assert.strictEqual(fs.readFileSync(f, 'utf8'), 'KEEP')
         })
 
-        it('第二期之目標檔名為既有資料夾: 第一期寫出, 其後 reject, 第三期之舊檔不變、無暫存檔、後續 calc 未呼叫', async function() {
+        it('第二期之目標檔名為既有資料夾: 第一期寫出, 其後 reject(wsemi 1.9.91 起目標之種類於寫暫存檔前即拒, 非系統錯誤故無 code), 第三期之舊檔不變、無暫存檔、後續 calc 未呼叫', async function() {
             let fd = fresh()
             seed(fd, ['a', 'c'])
             fs.mkdirSync(path.join(fd, fnOf('b')))
             let { kp, st } = genKp()
             let r = await mute(() => call(fd, { names: ['fx', 'gx'], kp, opt: { keysIn: ['k1', 'k2'] } }))
-            assertFail(r, MSG_WRITE, ['EPERM', 'EISDIR'])
+            assertFail(r, MSG_WRITE, null)
             assert.deepStrictEqual(ls(fd), [fnOf('a'), fnOf('b'), fnOf('c')])
             assert.deepStrictEqual([read(fd, 'a'), read(fd, 'c')], [EXPECT.a, 'OLD-c'])
             assert.ok(fs.statSync(path.join(fd, fnOf('b'))).isDirectory())

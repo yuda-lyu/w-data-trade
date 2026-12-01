@@ -3,7 +3,6 @@ import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
 import each from 'lodash-es/each.js'
 import isenum from 'wsemi/src/isenum.mjs'
-import iseint from 'wsemi/src/iseint.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import resolvePeriods from './resolvePeriods.mjs'
 
@@ -225,10 +224,9 @@ let calcVolx = (() => {
 
         //longMult、vrLag、vovLen、eps, opt各鍵經getOptReader讀取(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用
         let rd = getOptReader('w-data-trade calcVolx', opt)
-        let isInt2 = (v) => iseint(v, { min: 2 })
-        let longMult = Number(rd('longMult', LONG_MULT_DEF, isInt2, 'an integer >= 2', `${LONG_MULT_DEF}`))
-        let vrLag = Number(rd('vrLag', VR_LAG_DEF, isInt2, 'an integer >= 2', `${VR_LAG_DEF}`))
-        let vovLen = Number(rd('vovLen', VOV_LEN_DEF, isInt2, 'an integer >= 2', `${VOV_LEN_DEF}`))
+        let longMult = rd.int('longMult', LONG_MULT_DEF, { min: 2 }, 'an integer >= 2')
+        let vrLag = rd.int('vrLag', VR_LAG_DEF, { min: 2 }, 'an integer >= 2')
+        let vovLen = rd.int('vovLen', VOV_LEN_DEF, { min: 2 }, 'an integer >= 2')
         let eps = Number(rd('eps', EPS_DEF, (v) => isenum(v) && Number(v) > 0, 'a positive number', `${EPS_DEF}`))
 
         //n

@@ -135,7 +135,7 @@ let statOf = (ps) => {
 
 
 //writeSeries, 寫出一期之序列檔(下游讀取之結果檔): 內容同JSON.stringify(vs); 先寫同資料夾之暫存檔再改名取代目標檔(wsemi之fsWriteTextAtomic), 失敗時目標檔維持原內容(或仍不存在)且不留暫存檔
-//  轉JSON拋錯或寫入失敗(回傳{ error }, 由chkFsResult檢查)即拋固定訊息, 不吞錯; 不啟用fallbackOverwrite(退回直接覆寫即非原子)
+//  轉JSON拋錯或寫入失敗(回傳{ error }, 由chkFsResult檢查)即拋固定訊息, 不吞錯; 改名之重試用盡亦回{ error }、目標維持原內容(wsemi 1.9.91起無退回直接覆寫之選項); 目標為資料夾、連結或其他特殊項目者於寫暫存檔前即被拒(非系統錯誤, 無code)
 let writeSeries = (fp, vs) => {
     let c = ''
     try {
@@ -157,9 +157,9 @@ let writeSeries = (fp, vs) => {
  * deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別標籤(即各期之period)、值為{avg,std}：某期別於byPeriod有自己之鍵(自有且可列舉者，與檢核所走訪之鍵相同)者用其avg與std正規化，否則用nm.avg與nm.std；byPeriod之各鍵與各值於檢核時只讀取一次(讀取拋錯視為無效)，其後正規化用檢核時讀得之值；未給byPeriod時行為與既有相同
  * 除非opt.denyOutput為true，否則會將各期正規化後之序列以檔名`${cointpe}_${keyKind}_${keyIn}_${keyOut}_${method}_${period}.json`寫入fdSelfData資料夾(不存在時建立)
  * 組成檔名之各段(cointpe、keyKind、keysIn之元素、各methods[i].method、會處理之deal之keyOut、各期之period)須可作為檔名之一段(wsemi之isFileName，平台規則依執行環境，取不到平台者如瀏覽器套Windows規則)：非空、非'.'與'..'、不含'/'、反斜線與NUL字元，Windows另拒冒號、`< > " | ? *`與控制字元(空白、中文與'..'起首之一般名稱可用)；period須為非空字串或有限數(含bigint)。period以外各段於任何計算(含opt.funAddKeysIn與calc)與寫檔前檢核；period於該次calc回傳後、寫出其任何檔前檢核(先前之calc已寫出之檔保留)；opt.denyOutput為true時亦檢核。不合即reject `invalid cointpe: must be a valid file name`、`invalid keyKind: must be a valid file name`、`invalid opt.keysIn[i]: must be a valid file name`、`invalid methods[i].method: must be a valid file name`、`invalid deal.keyOut: must be a valid file name`、`invalid methods[i].result[j].period: must be a valid file name`(i、j為索引；訊息不含輸入值)。method、deals、keyOut與period各以檢核時讀得之值使用。寫每檔前另以wsemi之isPathInside確認組好之完整路徑位於fdSelfData內，否則reject `invalid output file: must be inside fdSelfData`
- * 各檔先寫同資料夾之暫存檔(檔名以`.tmp`結尾)再改名取代目標檔(wsemi之fsWriteTextAtomic)，故同名之既有檔維持原內容或換成完整之新內容，不會出現寫到一半之檔(行程於改名前被強制終止，或失敗後暫存檔本身刪不掉時，可能殘留該暫存檔)；既有之目標為符號連結時，連結本身被一般檔取代、其指向之檔不改
+ * 各檔先寫同資料夾之暫存檔(檔名以`.tmp`結尾)再改名取代目標檔(wsemi之fsWriteTextAtomic)，故同名之既有檔維持原內容或換成完整之新內容，不會出現寫到一半之檔(行程於改名前被強制終止，或失敗後暫存檔本身刪不掉時，可能殘留該暫存檔)；既有之目標須為一般檔或不存在，為資料夾、連結(符號連結、目錄連結〔junction〕)或其他特殊項目時不寫(連結與其指向之物皆不改)，即以下列寫入失敗之訊息reject(無err.code)
  * 暫存檔名比目標檔名多約25個字元，故檔名超過約230個字元者寫不出(檔案系統之檔名上限約255)
- * 每檔各自原子，同一次呼叫寫出之整組檔非原子：任一檔寫入失敗即reject(Error)，不再寫出後續各檔、不再呼叫後續之calc(本次呼叫已寫出之檔保留新內容，其餘維持原內容或仍不存在)：建立資料夾、寫暫存檔或改名失敗為`invalid fdSelfData: must allow writing files`(系統錯誤碼如EPERM、EBUSY、ENOSPC、EEXIST、ENOENT設於err.code)，序列(其中之time)無法轉成JSON為`invalid time: must be serializable as JSON`；訊息皆不含路徑、輸入值與原錯誤之訊息
+ * 每檔各自原子，同一次呼叫寫出之整組檔非原子：任一檔寫入失敗即reject(Error)，不再寫出後續各檔、不再呼叫後續之calc(本次呼叫已寫出之檔保留新內容，其餘維持原內容或仍不存在)：建立資料夾、寫暫存檔或改名失敗，以及目標為資料夾、連結或其他特殊項目，為`invalid fdSelfData: must allow writing files`(系統錯誤者其錯誤碼如EPERM、EBUSY、ENOSPC、EEXIST、ENOENT設於err.code；目標之種類不符者無code)，序列(其中之time)無法轉成JSON為`invalid time: must be serializable as JSON`；訊息皆不含路徑、輸入值與原錯誤之訊息
  * 全部檢核先於任何計算(含opt.funAddKeysIn與calc)與寫檔：opt.keysIn(有給時，見opt.keysIn；給了而無效即reject `invalid opt.keysIn: must be a non-empty array of non-empty strings`或`invalid opt.keysIn[i]: must be a non-empty string`)、methods各元素(須為物件，method須為字串且存在於kp，deals須為非空陣列，各deal之keyOut須為字串、nm須為物件、nm.avg與nm.std有給時須為有限數值且std大於0(只收typeof為number者，不收數字字串與BigInt；未給或null為avg 0、std 1)、nm.byPeriod有給時須為一般物件(可為空物件)且各值為物件、avg為有限數值、std為有限數值且大於0(同樣只收數值，不收數字字串)，deal.keyIn有指定而不在keysIn內之deal不會被處理故不檢核)、各methods[i].optMethod之intervalSec(每根秒數，見resolvePeriods)，以及period以外組成檔名之段(見上)；任一無效即reject且不寫出任何檔
  * 檢核失敗之訊息皆為固定詞彙(只含位置與期望之種類，不含輸入值)，亦不以console輸出輸入：`invalid methods[i]: must be a non-empty object`、`invalid methods[i].method: must be a non-empty string`、`invalid methods[i].method: must be a key of kp`、`invalid methods[i].deals: must be a non-empty array`、`invalid deal.keyOut: must be a non-empty string`、`invalid deal.nm: must be a non-empty object`、`invalid deal.nm.avg: must be a finite number`、`invalid deal.nm.std: must be a finite number greater than 0`、`invalid deal.nm.byPeriod: must be an object of { avg, std } with a finite avg and a finite std > 0`；nm.avg、nm.std、nm.byPeriod與其各鍵於檢核時只讀取一次(讀取拋錯視為無效)，其後正規化只用檢核時讀得之值
  * 同一次呼叫內各method之optMethod.intervalSec須相同(未給視為14400，數字字串與數值視為同值)，否則reject `invalid methods[i].optMethod.intervalSec: must be the same in every method`(i為第一個與先前不一致者之索引)，以免不同每根時長之序列靜默寫進同一資料夾；各method之optMethod.intervalSec皆未給時行為與既有相同
@@ -176,7 +176,7 @@ let writeSeries = (fp, vs) => {
  * @param {Array} arrOhlc 輸入K線陣列
  * @param {Object} kp 輸入method名稱對應calc函式之映射物件，函式簽章為(arr,keyIn,optMethod)=>rrs
  * @param {String} fdSelfData 輸入輸出json檔案所在資料夾路徑字串，須為非空字串(否則reject `invalid fdSelfData`)且不含NUL字元(否則reject `invalid fdSelfData: must not contain a NUL character`)，皆先於任何計算與寫檔(含opt.denyOutput為true時)
- * @param {Object} [opt={}] 輸入設定物件，預設{}；每鍵只讀一次。funAddKeysIn與denyOutput經wsemi之getOptReader宣告(跨套件規格K3、V11)：給了即檢測，非預期之輸入(型別不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn，funLog以(msg, { fn, reason, key })呼叫，fn為'w-data-trade dataConvert')；鍵之讀取拋錯視為未給。keysIn決定計算之欄位，屬K3之例外：給了而無效即reject(見opt.keysIn)
+ * @param {Object} [opt={}] 輸入設定物件，預設{}；每鍵只讀一次。funAddKeysIn與denyOutput經wsemi之getOptReader宣告(跨套件規格K3、V11)：給了即檢測，非預期之輸入(型別不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn，funLog以(msg, { fn, reason, key })呼叫，fn為'w-data-trade dataConvert')；鍵之讀取拋錯視為未給(opt.debug恰為true時以同一文字警告，reason為'unreadable')；此二鍵與debug、funLog只讀一般物件(原型為Object.prototype或null)之自有屬性，opt非一般物件(陣列、函數、類別實例等)或不可讀時視為未給、不警告。keysIn決定計算之欄位，屬K3之例外：給了而無效即reject(見opt.keysIn)
  * @param {Function} [opt.funAddKeysIn] 輸入用於逐筆轉換/擴增arrOhlc之函式，可回傳Promise，非函式視為未給，預設不轉換
  * @param {Array} [opt.keysIn=['none']] 輸入計算所用數值欄位名稱字串陣列，預設['none']；未給(undefined、null)取預設，給了須為非空陣列且元素皆為非空字串，否則reject、不改用預設且不寫出任何檔：非陣列、空陣列、鍵或元素之讀取拋錯為`invalid opt.keysIn: must be a non-empty array of non-empty strings`，元素非非空字串為`invalid opt.keysIn[i]: must be a non-empty string`，元素不可作為檔名之一段為`invalid opt.keysIn[i]: must be a valid file name`(i為元素之索引；訊息皆不含輸入值)
  * @param {Boolean} [opt.denyOutput=false] 輸入是否禁止寫出json檔案布林值，只收true與false(不收1、0、'true'等，視為未給)，為true時不寫檔，預設false(不禁止)

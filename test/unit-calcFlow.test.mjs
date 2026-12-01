@@ -330,7 +330,7 @@ describe('calcFlow', function() {
             sames: [30, '30', ' 30 ', '3e1'],
             tag: 'w-data-trade calcFlow',
             desc: 'a positive integer <= opt.scaleWin',
-            defDesc: 'the smaller of 30 and opt.scaleWin',
+            defDesc: '30', //rd.int 以預設之數值描述(scaleWin 100 時為 min(30, 100))
             extra: { ...opt0, scaleWin: 100 },
         })
         //scaleMin 大於 scaleWin ⇒ 視為未給, 改用預設 min(30, scaleWin)(不是 scaleMin 本身、也不是 scaleWin)
@@ -344,11 +344,11 @@ describe('calcFlow', function() {
         //scaleWin 非預期而 scaleMin 合格: scaleMin 對照 scaleWin 之預設 90
         assert.deepStrictEqual(await at({ scaleWin: 'x', scaleMin: 60 }), await at({ scaleMin: 60 }), 'scaleWin 非預期、scaleMin 60')
         assert.deepStrictEqual(await at({ scaleWin: 'x', scaleMin: 95 }), base, 'scaleWin 非預期、scaleMin 95 > 預設 scaleWin 90')
-        //跨鍵之警告: scaleMin 大於 scaleWin 時警告 scaleMin(固定詞彙)
+        //跨鍵之警告: scaleMin 大於 scaleWin 時警告 scaleMin(固定詞彙; 預設值描述為實際採用之預設 min(30, scaleWin), 即 10)
         getOptReader.resetWarned()
         let logs = []
         await at({ scaleWin: 10, scaleMin: 11, debug: true, funLog: (m, info) => logs.push([m, info]) })
-        assert.ok(logs.length === 1 && logs[0][0] === '[w-data-trade calcFlow] invalid opt.scaleMin: must be a positive integer <= opt.scaleWin, using default the smaller of 30 and opt.scaleWin' && logs[0][1].key === 'scaleMin', '跨鍵警告')
+        assert.ok(logs.length === 1 && logs[0][0] === '[w-data-trade calcFlow] invalid opt.scaleMin: must be a positive integer <= opt.scaleWin, using default 10' && logs[0][1].key === 'scaleMin', '跨鍵警告')
         getOptReader.resetWarned()
 
         //只給小於 30 之 scaleWin: scaleMin 之預設取 scaleWin(與明給同值者逐值相同, 且與 scaleMin = 30 之結果不同 —— s0 隨之改變)

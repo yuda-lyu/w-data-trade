@@ -375,17 +375,30 @@ describe('resolvePeriods', function() {
             assert.strictEqual(n, 1)
         })
 
-        it('opt.kp之讀取拋錯(存取器、值內之存取器、已撤銷之Proxy)視為未給: 改用內建表、不拋錯、不洩漏拋出之訊息; opt.debug為true時讀取拋錯不警告(同getOptReader), 值內之存取器拋錯屬給了而非預期、警告一次', function() {
+        it('opt.kp之讀取拋錯(存取器、值內之存取器、已撤銷之Proxy)視為未給: 改用內建表、不拋錯、不洩漏拋出之訊息; opt.debug為true時讀取拋錯以同一文字警告一次(funLog之reason為unreadable, 同wsemi 1.9.91之getOptReader), debug未給時不警告; 值內之存取器拋錯屬給了而非預期、警告一次', function() {
+            getOptReader.resetWarned()
             let kp = { '1day': 6 }
             let thrower = () => {
                 throw new Error('boom-secret')
             }
+            let MSG_KP = '[w-data-trade resolvePeriods] invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers, using default the built-in table'
             let o = { debug: true }
             Object.defineProperty(o, 'kp', { enumerable: true, get: thrower })
             let { logs, funLog } = capture()
             o.funLog = funLog
             assert.deepStrictEqual(resolvePeriods(kp, o), kp, '存取器拋錯')
-            assert.strictEqual(logs.length, 0)
+            assert.strictEqual(logs.length, 1)
+            assert.strictEqual(logs[0].msg, MSG_KP)
+            assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade resolvePeriods', reason: 'unreadable', key: 'kp' })
+            assert.ok(!logs[0].msg.includes('boom-secret'))
+            //opt.debug未給: 讀取拋錯不警告
+            getOptReader.resetWarned()
+            let o2 = { funLog }
+            Object.defineProperty(o2, 'kp', { enumerable: true, get: thrower })
+            assert.deepStrictEqual(resolvePeriods(kp, o2), kp, '存取器拋錯(debug未給)')
+            assert.strictEqual(logs.length, 1)
+            logs.length = 0
+            getOptReader.resetWarned()
             let rv = Proxy.revocable({}, {})
             rv.revoke()
             assert.deepStrictEqual(resolvePeriods(kp, { kp: rv.proxy, debug: true, funLog }), kp, '值為已撤銷之Proxy')

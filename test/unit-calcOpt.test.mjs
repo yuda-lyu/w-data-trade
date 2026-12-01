@@ -10,16 +10,40 @@ import { assertOptK3, labelOf } from './unit-setupFeat.mjs'
 
 //規格來源: 跨套件規格〈輸入參數之檢測機制〉(K3、K4、K5、V5、V11、§7 之 getOptReader)與各 calc 之 JSDoc(第 688 項)
 //  O1 既有 calc 之選項(plusClose、k、subMid、plusMid、powMid、plusBandWidth、plusCloudMid、plusTenkans、plusMiddle、excludeCurrent、norm、eps、seed)皆以 wsemi 之 getOptReader 宣告:
-//     給了而非預期之輸入視為未給、改用預設、不 reject; opt.debug 恰為 true 時警告一次(固定詞彙 `[w-data-trade <calc>] invalid opt.<鍵>: must be <描述>, using default <預設>`、不含傳入之值、同一鍵每個行程一次、funLog 出口、拋錯忽略); 鍵之讀取拋錯視為未給且不警告
+//     給了而非預期之輸入視為未給、改用預設、不 reject; opt.debug 恰為 true 時警告一次(固定詞彙 `[w-data-trade <calc>] invalid opt.<鍵>: must be <描述>, using default <預設>`、不含傳入之值、同一鍵每個行程一次、funLog 出口、拋錯忽略); 鍵之讀取拋錯視為未給, opt.debug 恰為 true 時以同一文字警告一次(funLog 之 reason 為 'unreadable'; wsemi 1.9.91 起)
 //  O2 數值類收有限數值與數字字串(K7), 數字字串轉為數值後使用(K4); 布林類只收 true 與 false(K5: 不收 1、0、'true'、'y'); seed 只收 'sma' 與 'first'
 //  O3 合法值之輸出不變(R-PER-02 恆等; 另見各 calc 既有測試與 unit-calcPeriods 之 1.0.33 快照)
-//  O4 站點全集: 各 calc 讀取 opt 之鍵 ⊆ { kp, intervalSec, debug, funLog } ∪ 其宣告之選項, 且宣告之選項皆被讀取(以記錄讀取之 Proxy 驗證, 不依原始碼掃描)
+//  O4 站點全集: 各 calc 讀取 opt 之鍵 ⊆ { kp, intervalSec, debug, funLog } ∪ 其宣告之選項, 且宣告之選項皆被讀取(以記錄讀取之 Proxy 驗證, 不依原始碼掃描;
+//     wsemi 1.9.91 起 getOptReader 只以 getOwnPropertyDescriptor 讀自有屬性, 故記錄 get、getOwnPropertyDescriptor、has 三種陷阱)
 //  O5 opt 之敵意輸入: opt.intervalSec(K3 之例外, 決定資料口徑)給了而無效即 reject, 讀取拋錯亦然(固定訊息、不洩漏拋出之訊息); 其餘鍵(含 opt.kp)讀取拋錯視為未給
 
 
 let arr = genOhlc(120)
 
 let MSG_ISEC = 'invalid opt.intervalSec: must be a positive integer multiple of 60 up to 31536000'
+
+//recProxy, 記錄讀取之鍵之空物件 Proxy(屬性皆不存在): 記錄 get(屬性存取)、getOwnPropertyDescriptor(wsemi 1.9.91 之 getOptReader 之讀法)、has(in)三種陷阱之字串鍵
+let recProxy = (reads) => {
+    let rec = (k) => {
+        if (typeof k === 'string') {
+            reads.add(k)
+        }
+    }
+    return new Proxy({}, {
+        get(t, k) {
+            rec(k)
+            return undefined
+        },
+        getOwnPropertyDescriptor(t, k) {
+            rec(k)
+            return undefined
+        },
+        has(t, k) {
+            rec(k)
+            return false
+        },
+    })
+}
 
 //各種「非預期之值」(依選項之種類)
 let numAnyBads = () => [NaN, Infinity, -Infinity, '', ' ', 'abc', 'Infinity', '-Infinity', 'NaN', '1e999', '0x10', '1,5', '１２', '-', 'NP', true, false, [], [1], {}, 10n, Object(1), Symbol('s'), () => 1]
@@ -139,14 +163,7 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
         CALCS.forEach((c) => {
             it(`${c}: 讀取 opt 之鍵 ⊆ { kp, intervalSec, debug, funLog } ∪ 宣告之選項(${OTHER_KEYS[c].join('、') || '無'}), 且宣告之選項皆被讀取`, async function() {
                 let reads = new Set()
-                let opt = new Proxy({}, {
-                    get(t, k) {
-                        if (typeof k === 'string') {
-                            reads.add(k)
-                        }
-                        return undefined
-                    },
-                })
+                let opt = recProxy(reads)
                 await wdt[c](arr, 'Close', opt)
                 let allowed = new Set([...BASE_KEYS, ...OTHER_KEYS[c]])
                 let extra = [...reads].filter((k) => !allowed.has(k))
@@ -157,22 +174,23 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
             })
         })
 
-        it('對拍: 記錄讀取之 Proxy 抓得到未宣告之讀取(鑑別力自測)', async function() {
+        it('對拍: 記錄讀取之 Proxy 抓得到未宣告之讀取(鑑別力自測: 屬性存取、取描述子〔getOptReader 之讀法〕、in 三種)', async function() {
             let reads = new Set()
-            let opt = new Proxy({}, {
-                get(t, k) {
-                    if (typeof k === 'string') {
-                        reads.add(k)
-                    }
-                    return undefined
-                },
-            })
+            let opt = recProxy(reads)
             let hit = (o) => {
                 return o.zzz
             }
             hit(opt)
+            Object.getOwnPropertyDescriptor(opt, 'yyy')
+            let has = 'xxx' in opt
             assert.ok(reads.has('zzz'))
-            assert.ok(!BASE_KEYS.includes('zzz'))
+            assert.ok(reads.has('yyy'))
+            assert.ok(reads.has('xxx') && has === false)
+            assert.ok(!BASE_KEYS.includes('zzz') && !BASE_KEYS.includes('yyy') && !BASE_KEYS.includes('xxx'))
+            //經 getOptReader 讀取之鍵亦被記錄(其讀法只觸發 getOwnPropertyDescriptor)
+            let reads2 = new Set()
+            getOptReader('t', recProxy(reads2))('www', 0, () => true, 'x', '0')
+            assert.ok(reads2.has('www'), 'getOptReader 之讀取須被記錄')
         })
 
     })

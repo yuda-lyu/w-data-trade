@@ -12,7 +12,8 @@ import { assertOptK3, labelOf } from './unit-setupFeat.mjs'
 //     合法值生效(數字類之數字字串轉為數值); 非預期之輸入視為未給、改用預設、不 reject; opt.debug 恰為 true 時每個鍵每個行程警告一次(固定詞彙 `[w-data-trade <fn>] invalid opt.<鍵>: must be <描述>, using default <預設>`、不含傳入之值、funLog 出口、拋錯忽略)
 //  I5 K3 之例外(決定資料口徑之 opt): `dataConvert` 之 opt.keysIn 與 `dataCalibrate` 之 opt.params、opt.keyIn 未給(undefined、null)取預設; 給了而無效(含鍵或元素之讀取拋錯、已撤銷之 Proxy)即 reject 固定訊息
 //     (`invalid opt.keysIn: must be a non-empty array of non-empty strings`、`invalid opt.keysIn[i]: must be a non-empty string`、`invalid opt.params: must be a non-empty array of non-empty strings`、`invalid opt.keyIn: must be a non-empty string`), 先於任何計算與寫檔, 不改用預設、不警告、不回顯輸入值
-//  I2 每個鍵每次呼叫只讀一次(含全集盤點: 讀取之鍵恰為宣告之鍵); I1 各鍵之讀取拋錯與 opt 非物件視為未給、不警告
+//  I2 每個鍵每次呼叫只讀一次(含全集盤點: 讀取之鍵恰為宣告之鍵; 以 get、getOwnPropertyDescriptor、has 三種陷阱計次, wsemi 1.9.91 之 getOptReader 只觸發 getOwnPropertyDescriptor)
+//  I1 各鍵(依 K3 之鍵)之讀取拋錯與 opt 非物件視為未給、不 reject; 讀取拋錯於 opt.debug 恰為 true 時以同一文字警告一則(funLog 之 reason 為 'unreadable', wsemi 1.9.91 起), 不含拋出之訊息; opt 非物件時不警告(opt.debug 亦讀不到)
 //  I3 陣列類(keysIn、params、mags)檢測時取一份快照, 其後只用快照(元素之存取器第二次回傳他值、檢測後陣列被改動, 皆不影響使用)
 //  I4 合法輸入之輸出不變(R-PER-02): 既有 unit-dataConvert、unit-dataCalibrate、unit-intervalSec、unit-calcPeriods 原樣通過(除行為改變表所列)
 
@@ -29,6 +30,27 @@ let SENT = 'SENTINEL-7c3e1a'
 let TAG_CONV = 'w-data-trade dataConvert'
 let TAG_CAL = 'w-data-trade dataCalibrate'
 let OWN_FUNLOG = `[${TAG_CAL}] invalid opt.funLog: must be a function, using default none` //dataCalibrate 之 opt.funLog 本身亦被檢測: 非函式者(debug 時)另警告一則
+
+//countProxy, 包住 target 並以 get、getOwnPropertyDescriptor、has 三種陷阱計次(鍵 => 次數); wsemi 1.9.91 之 getOptReader 只以 getOwnPropertyDescriptor 讀取, 自寫之讀取(keysIn、params、keyIn)以屬性存取
+let countProxy = (target, reads) => {
+    let inc = (k) => {
+        reads[String(k)] = (reads[String(k)] || 0) + 1
+    }
+    return new Proxy(target, {
+        get(t, k, r) {
+            inc(k)
+            return Reflect.get(t, k, r)
+        },
+        getOwnPropertyDescriptor(t, k) {
+            inc(k)
+            return Reflect.getOwnPropertyDescriptor(t, k)
+        },
+        has(t, k) {
+            inc(k)
+            return Reflect.has(t, k)
+        },
+    })
+}
 
 
 describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 之例外(排程第 694 項件 3)', function() {
@@ -250,43 +272,84 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
 
         it('每個鍵每次呼叫只讀一次, 讀取之鍵恰為 { debug, funAddKeysIn, keysIn, denyOutput }(debug 為 false 時不讀 funLog)', async function() {
             let reads = {}
-            let opt = new Proxy({ keysIn: ['Close'], denyOutput: true, funAddKeysIn: (v) => v }, {
-                get(t, k, r) {
-                    reads[String(k)] = (reads[String(k)] || 0) + 1
-                    return Reflect.get(t, k, r)
-                },
-            })
+            let opt = countProxy({ keysIn: ['Close'], denyOutput: true, funAddKeysIn: (v) => v }, reads)
             await run(opt)
             assert.deepStrictEqual(reads, { debug: 1, funAddKeysIn: 1, keysIn: 1, denyOutput: 1 })
         })
 
-        it('敵意輸入(依 K3 之鍵): denyOutput、funAddKeysIn 之存取器拋錯、opt 非物件 ⇒ 視為未給(結果同未給)、不 reject、不警告', async function() {
+        it('敵意輸入(依 K3 之鍵): denyOutput、funAddKeysIn 之存取器拋錯、opt 非物件 ⇒ 視為未給(結果同未給)、不 reject; 存取器拋錯於 debug 時警告一則(不含拋出之訊息), debug 未給或 opt 非物件時不警告', async function() {
             let base = JSON.stringify(await call({}))
             let warns = []
             let orgWarn = console.warn
             console.warn = (...a) => warns.push(a)
+            let expMsg = {
+                denyOutput: `[${TAG_CONV}] invalid opt.denyOutput: must be a boolean, using default false`,
+                funAddKeysIn: `[${TAG_CONV}] invalid opt.funAddKeysIn: must be a function, using default no conversion`,
+            }
             try {
                 //keysIn 屬 K3 之例外(讀取拋錯即拒), 見〈keysIn 之讀取拋錯〉
                 for (let key of ['denyOutput', 'funAddKeysIn']) {
-                    let o = { debug: true }
-                    Object.defineProperty(o, key, {
-                        enumerable: true,
-                        get() {
-                            throw new Error(`boom-${SENT}`)
-                        },
-                    })
-                    getOptReader.resetWarned()
-                    assert.ok(JSON.stringify(await call(o)) === base, `${key} 之存取器拋錯應視為未給`)
+                    for (let debug of [true, undefined]) {
+                        let o = { debug }
+                        Object.defineProperty(o, key, {
+                            enumerable: true,
+                            get() {
+                                throw new Error(`boom-${SENT}`)
+                            },
+                        })
+                        getOptReader.resetWarned()
+                        warns.length = 0
+                        assert.ok(JSON.stringify(await call(o)) === base, `${key} 之存取器拋錯應視為未給`)
+                        let exp = debug === true ? [[expMsg[key]]] : []
+                        assert.ok(JSON.stringify(warns) === JSON.stringify(exp), `${key} 之存取器拋錯(debug ${labelOf(debug)})之警告應為 ${exp.length} 則, 實際 ${warns.length} 則`)
+                        assert.ok(!JSON.stringify(warns).includes(SENT), '警告不得含拋出之訊息')
+                    }
                 }
+                warns.length = 0
                 for (let o of [5, 'x', true, null, undefined]) {
                     getOptReader.resetWarned()
                     assert.ok(JSON.stringify(await call(o)) === base, `opt ${labelOf(o)} 應視為未給`)
+                }
+                assert.strictEqual(warns.length, 0, 'opt 非物件不得警告')
+            }
+            finally {
+                console.warn = orgWarn
+            }
+        })
+
+        it('opt 須為一般物件、只讀自有屬性(wsemi 1.9.91 之 getOptReader, 跨套件規格 V4): 繼承之 denyOutput、funAddKeysIn, 以及非一般物件(函數、類別實例、陣列)之同名屬性皆不讀(結果同未給、不警告)', async function() {
+            let base = JSON.stringify(await call({}))
+            let funNever = () => {
+                throw new Error('不應被呼叫')
+            }
+            let given = { denyOutput: true, funAddKeysIn: funNever, debug: true }
+            let warns = []
+            let orgWarn = console.warn
+            console.warn = (...a) => warns.push(a)
+            try {
+                //鑑別前提: 同樣之鍵以一般物件之自有屬性給予時生效(denyOutput 使輸出夾為空)
+                let rOwn = await call({ denyOutput: true })
+                assert.ok(rOwn.files.length === 0 && JSON.parse(base).files.length > 0, '鑑別前提: 自有之 denyOutput 須生效')
+                let inherited = Object.create(given)
+                let fn = () => {}
+                Object.assign(fn, given)
+                class K {
+                    constructor() {
+                        Object.assign(this, given)
+                    }
+                }
+                let ar = []
+                Object.assign(ar, given)
+                for (let [label, o] of [['繼承', inherited], ['函數', fn], ['類別實例', new K()], ['陣列', ar]]) {
+                    getOptReader.resetWarned()
+                    warns.length = 0
+                    assert.ok(JSON.stringify(await call(o)) === base, `opt 為${label}: denyOutput、funAddKeysIn 不應被讀(結果同未給)`)
+                    assert.ok(warns.length === 0, `opt 為${label}: 不得警告(debug 亦不讀)`)
                 }
             }
             finally {
                 console.warn = orgWarn
             }
-            assert.strictEqual(warns.length, 0, '不得警告')
         })
 
         it('keysIn 之快照: 元素之存取器第二次讀取回傳他值、檢測後陣列被改動, 皆不影響使用(檢測之值即使用之值)', async function() {
@@ -570,6 +633,9 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
             }
             assert.strictEqual((await lines({ nSweep: 2 })).logs.length, 2)
             assert.strictEqual((await lines({ nSweep: '2' })).logs.length, 2)
+            //無上限: 大於預設與常見值之輪數亦照給之值(不被截斷)
+            assert.strictEqual((await lines({ nSweep: 7 })).logs.length, 7)
+            assert.strictEqual((await lines({ nSweep: ' 7 ' })).logs.length, 7)
             let z = await lines({ nSweep: 0 })
             assert.strictEqual(z.logs.length, 0)
             assert.strictEqual(z.m.r.nEval, 1, '0 輪只評估起點')
@@ -588,7 +654,21 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
         it('nSweep 之 K3 全套', async function() {
             let invalids = [1.5, '1.5', -1, '-1', NaN, Infinity, 'x', '', ' ', true, false, {}, [], [2], 10n, Object(2), Symbol('s'), () => 2, 1e300, '1e300', '0x10']
             let base = await call(extra)
-            await assertOptK3({ call, base, name: 'nSweep', invalids, sames: [1, '1', ' 1 ', '1.0'], extra, isWarn, ownFunLogMsg: OWN_FUNLOG, tag: TAG_CAL, desc: 'an integer >= 0', defDesc: 'the number of params > 1 ? 2 : 1', probe: -3.5 })
+            await assertOptK3({ call, base, name: 'nSweep', invalids, sames: [1, '1', ' 1 ', '1.0'], extra, isWarn, ownFunLogMsg: OWN_FUNLOG, tag: TAG_CAL, desc: 'an integer >= 0', defDesc: '1', probe: -3.5 }) //rd.int 以預設之數值描述(單參數為 1)
+        })
+
+        it('nSweep 之警告之預設值描述為實際採用之預設輪數(rd.int: 單參數 1、多參數 2); -0 與 \'-0\' 同 0(不搜尋)', async function() {
+            for (let [init, expDef] of [[{ a: 0 }, '1'], [{ a: 0, b: 0 }, '2']]) {
+                getOptReader.resetWarned()
+                let warns = []
+                await run({ optMethodRef: { a: 0.1 }, nSweep: 'x', debug: true, funLog: (m, info) => info !== undefined && warns.push(m) }, init)
+                assert.deepStrictEqual(warns, [`[${TAG_CAL}] invalid opt.nSweep: must be an integer >= 0, using default ${expDef}`], `optMethodInit ${Object.keys(init).length} 鍵`)
+            }
+            getOptReader.resetWarned()
+            let n0 = (await run({ optMethodRef: { a: 0.1 }, nSweep: 0 })).r.nEval
+            for (let v of [-0, '-0']) {
+                assert.strictEqual((await run({ optMethodRef: { a: 0.1 }, nSweep: v })).r.nEval, n0, `nSweep ${labelOf(v)} 同 0`)
+            }
         })
 
         it('funLog 為函式 ⇒ 進度輸出(以 (msg) 呼叫); 非函式視為未給; opt.debug 為 true 時亦為警告之出口', async function() {
@@ -624,50 +704,97 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
 
         it('每個鍵每次呼叫只讀一次, 讀取之鍵恰為 { debug, params, keyIn, optMethodRef, mags, threshold, thresholdAbs, nSweep, funLog }', async function() {
             let reads = {}
-            let opt = new Proxy({ params: ['a'], keyIn: 'Close', optMethodRef: { a: 0.1 }, mags: [0.5], threshold: 0.15, thresholdAbs: 0.01, nSweep: 1, funLog: () => {} }, {
-                get(t, k, r) {
-                    reads[String(k)] = (reads[String(k)] || 0) + 1
-                    return Reflect.get(t, k, r)
-                },
-            })
+            let opt = countProxy({ params: ['a'], keyIn: 'Close', optMethodRef: { a: 0.1 }, mags: [0.5], threshold: 0.15, thresholdAbs: 0.01, nSweep: 1, funLog: () => {} }, reads)
             await run(opt)
             assert.deepStrictEqual(reads, { debug: 1, params: 1, keyIn: 1, optMethodRef: 1, mags: 1, threshold: 1, thresholdAbs: 1, nSweep: 1, funLog: 1 })
         })
 
-        it('敵意輸入(依 K3 之鍵): 各鍵之存取器拋錯、opt 非物件 ⇒ 視為未給(結果同未給)、不 reject、不警告', async function() {
+        it('敵意輸入(依 K3 之鍵): 各鍵之存取器拋錯、opt 非物件 ⇒ 視為未給(結果同未給)、不 reject; 存取器拋錯於 debug 時警告一則(不含拋出之訊息), debug 未給或 opt 非物件時不警告', async function() {
             let base = JSON.stringify(await call(extra))
             let warns = []
             let orgWarn = console.warn
             console.warn = (...a) => warns.push(a)
+            //expMsg, 讀取拋錯時之警告(同非預期之值之文字; 單參數時 nSweep 之預設為 1)
+            let expMsg = {
+                optMethodRef: `[${TAG_CAL}] invalid opt.optMethodRef: must be an object, using default an empty object`,
+                mags: `[${TAG_CAL}] invalid opt.mags: must be an array of valid numbers, using default the built-in steps`,
+                threshold: `[${TAG_CAL}] invalid opt.threshold: must be a valid number, using default 0.15`,
+                thresholdAbs: `[${TAG_CAL}] invalid opt.thresholdAbs: must be a valid number, using default 0.01`,
+                nSweep: `[${TAG_CAL}] invalid opt.nSweep: must be an integer >= 0, using default 1`,
+                funLog: `[${TAG_CAL}] invalid opt.funLog: must be a function, using default none`,
+            }
             try {
                 //params、keyIn 屬 K3 之例外(讀取拋錯即拒), 見〈params、keyIn 給了而無效〉
                 for (let key of ['optMethodRef', 'mags', 'threshold', 'thresholdAbs', 'nSweep', 'funLog']) {
-                    let o = { optMethodRef: { a: 0.1 }, debug: true }
-                    Object.defineProperty(o, key, {
-                        enumerable: true,
-                        get() {
-                            throw new Error(`boom-${SENT}`)
-                        },
-                    })
-                    getOptReader.resetWarned()
-                    let r = key === 'optMethodRef' ? await run(o) : await call(o)
-                    if (key !== 'optMethodRef') {
-                        assert.ok(JSON.stringify(r) === base, `${key} 之存取器拋錯應視為未給`)
-                    }
-                    else {
-                        assert.ok(JSON.stringify(r.calls[0].optMethod) === '{}', 'optMethodRef 之存取器拋錯應視為未給(空物件)')
+                    for (let debug of [true, undefined]) {
+                        let o = { optMethodRef: { a: 0.1 }, debug }
+                        Object.defineProperty(o, key, {
+                            enumerable: true,
+                            get() {
+                                throw new Error(`boom-${SENT}`)
+                            },
+                        })
+                        getOptReader.resetWarned()
+                        warns.length = 0
+                        let r = key === 'optMethodRef' ? await run(o) : await call(o)
+                        if (key !== 'optMethodRef') {
+                            assert.ok(JSON.stringify(r) === base, `${key} 之存取器拋錯應視為未給`)
+                        }
+                        else {
+                            assert.ok(JSON.stringify(r.calls[0].optMethod) === '{}', 'optMethodRef 之存取器拋錯應視為未給(空物件)')
+                        }
+                        let exp = debug === true ? [[expMsg[key]]] : []
+                        assert.ok(JSON.stringify(warns) === JSON.stringify(exp), `${key} 之存取器拋錯(debug ${labelOf(debug)})之警告應為 ${exp.length} 則, 實際 ${warns.length} 則`)
+                        assert.ok(!JSON.stringify(warns).includes(SENT), '警告不得含拋出之訊息')
                     }
                 }
+                warns.length = 0
                 let mDef = await run(undefined)
                 for (let o of [5, 'x', true, null]) {
                     let m = await run(o)
                     assert.ok(JSON.stringify(m.r) === JSON.stringify(mDef.r), `opt ${labelOf(o)} 應視為未給`)
                 }
+                assert.strictEqual(warns.length, 0, 'opt 非物件不得警告')
             }
             finally {
                 console.warn = orgWarn
             }
-            assert.strictEqual(warns.length, 0, '不得警告')
+        })
+
+        it('opt 須為一般物件、只讀自有屬性(wsemi 1.9.91 之 getOptReader, 跨套件規格 V4): 繼承之 optMethodRef、nSweep, 以及非一般物件(函數、類別實例、陣列)之同名屬性皆不讀(結果同未給、不警告)', async function() {
+            let given = { optMethodRef: { a: 0.1 }, nSweep: 0, threshold: 'bad', debug: true }
+            let mDef = await run({})
+            let warns = []
+            let orgWarn = console.warn
+            console.warn = (...a) => warns.push(a)
+            try {
+                //鑑別前提: 同樣之鍵以一般物件之自有屬性給予時生效(參考側 optMethod、不搜尋), 且 threshold 之非預期值警告一則
+                getOptReader.resetWarned()
+                let mOwn = await run({ ...given })
+                assert.ok(JSON.stringify(mOwn.calls[0].optMethod) === '{"a":0.1}' && JSON.stringify(mDef.calls[0].optMethod) === '{}', '鑑別前提: 自有之 optMethodRef 須生效')
+                assert.ok(mOwn.calls.length < mDef.calls.length, '鑑別前提: 自有之 nSweep 0 須使評估次數較少')
+                assert.ok(warns.length === 1, '鑑別前提: 自有之 threshold 非預期值於 debug 須警告')
+                let inherited = Object.create(given)
+                let fn = () => {}
+                Object.assign(fn, given)
+                class K {
+                    constructor() {
+                        Object.assign(this, given)
+                    }
+                }
+                let ar = []
+                Object.assign(ar, given)
+                for (let [label, o] of [['繼承', inherited], ['函數', fn], ['類別實例', new K()], ['陣列', ar]]) {
+                    getOptReader.resetWarned()
+                    warns.length = 0
+                    let m = await run(o)
+                    assert.ok(JSON.stringify(m.r) === JSON.stringify(mDef.r) && JSON.stringify(m.calls) === JSON.stringify(mDef.calls), `opt 為${label}: optMethodRef、nSweep 不應被讀(結果同未給)`)
+                    assert.ok(warns.length === 0, `opt 為${label}: 不得警告(debug 亦不讀)`)
+                }
+            }
+            finally {
+                console.warn = orgWarn
+            }
         })
 
         it('params、mags 之快照: 元素之存取器第二次讀取回傳他值、檢測後陣列被改動, 皆不影響使用', async function() {

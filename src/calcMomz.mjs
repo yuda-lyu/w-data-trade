@@ -3,7 +3,6 @@ import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
 import each from 'lodash-es/each.js'
 import isestr from 'wsemi/src/isestr.mjs'
-import iseint from 'wsemi/src/iseint.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import resolvePeriods from './resolvePeriods.mjs'
 
@@ -197,9 +196,9 @@ let calcMomz = (() => {
             }
         })
 
-        //volLen, opt各鍵經getOptReader讀取(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用
+        //volLen, opt各鍵經getOptReader讀取(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用(整數類經rd.int)
         let rd = getOptReader('w-data-trade calcMomz', opt)
-        let volLen = Number(rd('volLen', VOL_LEN_DEF, (v) => iseint(v, { min: 2 }), 'an integer >= 2', `${VOL_LEN_DEF}`))
+        let volLen = rd.int('volLen', VOL_LEN_DEF, { min: 2 }, 'an integer >= 2')
 
         //n
         let n = size(arr)

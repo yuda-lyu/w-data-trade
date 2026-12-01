@@ -296,12 +296,12 @@ let assertOptK3 = async({ call, base, name, invalids, sames = [], tag, desc, def
     let r2 = await call({ ...extra, [name]: probe, debug: true, funLog: (m, info) => (isWarn(m, info) ? Promise.reject(new Error('boom')) : undefined) })
     assert.ok(JSON.stringify(r2) === JSON.stringify(base), `opt.${name} funLog 回傳 rejection 不影響結果`)
 
-    //(h) 鍵之讀取拋錯(存取器)視為未給, 不 reject、不警告
+    //(h) 鍵之讀取拋錯(存取器)視為未給, 不 reject; opt.debug 為 true 時警告恰一則(wsemi 1.9.91 起: 同一文字, funLog 之 reason 為 'unreadable'), 不含拋出之訊息; debug 未給時不警告
     getOptReader.resetWarned()
     let logs4 = []
-    let o = { ...extra, debug: true, funLog: (m, info) => isWarn(m, info) && logs4.push(m) }
+    let o = { ...extra, debug: true, funLog: (m, info) => isWarn(m, info) && logs4.push([m, info]) }
     let getThrow = () => {
-        throw new Error('boom')
+        throw new Error('boom-SENTINEL-7c3e1a')
     }
     Object.defineProperty(o, name, {
         enumerable: true,
@@ -309,7 +309,19 @@ let assertOptK3 = async({ call, base, name, invalids, sames = [], tag, desc, def
     })
     let r3 = await call(o)
     assert.ok(JSON.stringify(r3) === JSON.stringify(base), `opt.${name} 讀取拋錯視為未給`)
-    assert.ok(logs4.length === 0, `opt.${name} 讀取拋錯不警告`)
+    let okUnreadable = logs4.length === 1 && logs4[0][0] === msgExp && JSON.stringify(logs4[0][1]) === JSON.stringify({ fn: tag, reason: 'unreadable', key: name })
+    assert.ok(okUnreadable, `opt.${name} 讀取拋錯於 debug 應警告恰一則 ${msgExp}(reason 'unreadable'; 實際 ${logs4.length} 則)`)
+    assert.ok(!logs4[0][0].includes('SENTINEL-7c3e1a'), `opt.${name} 讀取拋錯之警告不得含拋出之訊息`)
+    getOptReader.resetWarned()
+    let logs5 = []
+    let o5 = { ...extra, funLog: (m, info) => isWarn(m, info) && logs5.push(m) }
+    Object.defineProperty(o5, name, {
+        enumerable: true,
+        get: getThrow,
+    })
+    let r5 = await call(o5)
+    assert.ok(JSON.stringify(r5) === JSON.stringify(base), `opt.${name} 讀取拋錯視為未給(debug 未給)`)
+    assert.ok(logs5.length === 0, `opt.${name} 讀取拋錯於 debug 未給時不警告`)
     getOptReader.resetWarned()
 }
 

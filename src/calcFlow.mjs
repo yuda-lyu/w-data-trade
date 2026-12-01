@@ -2,7 +2,6 @@ import isNumber from 'lodash-es/isNumber.js'
 import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
 import each from 'lodash-es/each.js'
-import iseint from 'wsemi/src/iseint.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import resolvePeriods from './resolvePeriods.mjs'
 
@@ -149,12 +148,12 @@ let calcFlow = (() => {
             }
         })
 
-        //scaleWin、scaleMin, opt各鍵經getOptReader讀取(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用
+        //scaleWin、scaleMin, opt各鍵經getOptReader讀取(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用(整數類經rd.int)
         let rd = getOptReader('w-data-trade calcFlow', opt)
-        let scaleWin = Number(rd('scaleWin', SCALE_WIN_DEF, (v) => iseint(v, { min: 1 }), 'a positive integer', `${SCALE_WIN_DEF}`))
+        let scaleWin = rd.int('scaleWin', SCALE_WIN_DEF, { min: 1 }, 'a positive integer')
 
-        //scaleMin, 須不大於scaleWin(跨鍵依賴: 大於者視為非預期); 未給時取預設與scaleWin之較小者(只調小scaleWin時不致因預設值而落到scaleWin之外)
-        let scaleMin = Number(rd('scaleMin', Math.min(SCALE_MIN_DEF, scaleWin), (v) => iseint(v, { min: 1 }) && Number(v) <= scaleWin, 'a positive integer <= opt.scaleWin', 'the smaller of 30 and opt.scaleWin'))
+        //scaleMin, 須不大於scaleWin(跨鍵依賴: 大於者視為非預期, 以iseint之max判定); 未給時取預設與scaleWin之較小者(只調小scaleWin時不致因預設值而落到scaleWin之外); 警告之預設值描述為該數值(rd.int)
+        let scaleMin = rd.int('scaleMin', Math.min(SCALE_MIN_DEF, scaleWin), { min: 1, max: scaleWin }, 'a positive integer <= opt.scaleWin')
 
         //n
         let n = size(arr)
