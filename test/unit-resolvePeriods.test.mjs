@@ -60,7 +60,8 @@ describe('resolvePeriods', function() {
             //規格6: 專案原則(自有套件不留相容層與雙重語意)
             let names = Object.keys(rp).sort()
             //行為改變(第688項): 警告之去重改由wsemi之getOptReader擁有, 不再匯出resetWarned; 新增匯出readIntervalSec(各處讀取opt.intervalSec之單一入口)
-            assert.deepStrictEqual(names, ['INTERVAL_SEC_BASE', 'INTERVAL_SEC_MAX', 'SCALE_KEYS', 'chkIntervalSec', 'default', 'readIntervalSec', 'spanLabelOf', 'spanSecOf'])
+            //第872項續: 新增匯出eachPeriod(各處走訪週期表之單一入口, 供各calc; 不入聚合匯出)
+            assert.deepStrictEqual(names, ['INTERVAL_SEC_BASE', 'INTERVAL_SEC_MAX', 'SCALE_KEYS', 'chkIntervalSec', 'default', 'eachPeriod', 'readIntervalSec', 'spanLabelOf', 'spanSecOf'])
         })
 
     })

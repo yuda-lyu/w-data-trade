@@ -29,6 +29,7 @@ let ks = [
     'calcKdj',
     'calcKeltner',
     'calcKlr',
+    'calcLinFit',
     'calcMa',
     'calcMacd',
     'calcMfi',

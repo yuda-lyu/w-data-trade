@@ -1,8 +1,7 @@
-import each from 'lodash-es/each.js'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import pickValue from './pickValue.mjs'
 import caEma from './caEma.mjs'
-import resolvePeriods from './resolvePeriods.mjs'
+import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 
 
 /**
@@ -64,7 +63,7 @@ let calcEma = (() => {
 
         //rrs
         let rrs = []
-        each(kp, (len, period) => {
+        eachPeriod(kp, (len, period) => {
 
             //caEma
             let rs = caEma(vs, len, { norm })

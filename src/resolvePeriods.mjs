@@ -1,6 +1,5 @@
 import each from 'lodash-es/each.js'
 import isPlainObject from 'lodash-es/isPlainObject.js'
-import size from 'lodash-es/size.js'
 import iseint from 'wsemi/src/iseint.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 
@@ -146,16 +145,33 @@ let readIntervalSec = (opt, rd = null) => {
 }
 
 
+//eachPeriod, 週期表之走訪(本套件各處走訪週期表之單一入口): 只走訪自有且可列舉之字串鍵(Object.keys之次序), 以fn(值, 期別標籤)呼叫, fn回傳false即停
+//  不用lodash之each: 表有鍵名'length'而其值為數值時, each把表當類陣列而改走索引, 該表之各期即消失
+let eachPeriod = (kp, fn) => {
+    for (let period of Object.keys(kp)) {
+        if (fn(kp[period], period) === false) {
+            break
+        }
+    }
+}
+
+
+//setPeriod, 週期表加一期: 一律以定義自有屬性寫入(r[period] = v於period為'__proto__'時改的是原型而非建立鍵, 該期即消失)
+let setPeriod = (r, period, v) => {
+    Object.defineProperty(r, period, { value: v, enumerable: true, writable: true, configurable: true })
+}
+
+
 //relabel, 根數為本: 各期之值(根數或參數物件)不變, 期別標籤改為「標籤所代表之根數 × 每根秒數」之時間跨度; 標籤所代表之根數 = 標籤秒數 ÷ 14400(各calc內建表之標籤皆為4hr之整數倍, 與其len一致)
 let relabel = (kp, intervalSec) => {
     let r = {}
-    each(kp, (v, period) => {
+    eachPeriod(kp, (v, period) => {
         let sec = spanSecOf(period)
         if (sec === null || sec % INTERVAL_SEC_BASE !== 0) {
             throw new Error(`invalid kp[${period}]: must be labeled with a time span that is a multiple of 4hr`)
         }
         let label = spanLabelOf((sec / INTERVAL_SEC_BASE) * intervalSec)
-        r[label] = isPlainObject(v) ? { ...v } : v //新物件, 參數物件亦複製
+        setPeriod(r, label, isPlainObject(v) ? { ...v } : v) //新物件, 參數物件亦複製
     })
     return r
 }
@@ -164,18 +180,18 @@ let relabel = (kp, intervalSec) => {
 //chkKp, 檢核並正規化opt.kp, 有效回傳新物件(數字字串轉為數值), 非預期回傳null
 let chkKp = (kpOpt) => {
 
-    //check
-    if (!isPlainObject(kpOpt) || size(kpOpt) === 0) {
+    //check, 以自有且可列舉之字串鍵數判定空表(不用lodash之size: 表有鍵名'length'時回該鍵之值)
+    if (!isPlainObject(kpOpt) || Object.keys(kpOpt).length === 0) {
         return null
     }
 
     let r = {}
     let ok = true
-    each(kpOpt, (v, period) => {
+    eachPeriod(kpOpt, (v, period) => {
 
         //數值: 正整數根數
         if (iseint(v, { min: 1 })) {
-            r[period] = Number(v)
+            setPeriod(r, period, Number(v))
             return true
         }
 
@@ -193,7 +209,7 @@ let chkKp = (kpOpt) => {
                 }
             })
             if (ok) {
-                r[period] = o
+                setPeriod(r, period, o)
             }
             return ok
         }
@@ -212,8 +228,9 @@ let chkKp = (kpOpt) => {
  * 各calc之內建週期表(kp)之值為根數(或內含根數欄位之參數物件)，界定的是線型(幾根)；標籤以每根4hr寫定，其時間跨度 = 根數 × 4hr('4hr'=1根、'12hr'=3根、'1day'=6根、'30day'=180根)
  * 給opt.intervalSec(每根秒數)：各期之值原樣保留，任何每根時長下根數不變、不剔除任何期；期別標籤改為「根數 × 每根秒數」之時間跨度(標籤規則見spanLabelOf)，例：每根1day時'4hr'(1根)為'1day'、'12hr'(3根)為'3day'、'1day'(6根)為'6day'；多參數之表(如{ tenkan, kijun, senkouB })以標籤所代表之根數同比例換算標籤；單根型態之表(僅一期且根數為1)於每根1day時為'1day'
  * opt.intervalSec未給時視為每根4hr(14400)：各期原樣回傳(新物件)；給14400時標籤亦逐一重現內建表之標籤，與未給之輸出完全相同
- * opt.kp給予時直接採用該表(標籤與值皆原樣，同時給opt.intervalSec亦不換算標籤)，優先於opt.intervalSec之換算；自訂週期表之標籤由呼叫端自負其義，不保證等於根數×每根時長(periodInfo不適用)
+ * opt.kp給予時直接採用該表(標籤與值皆原樣，根數之數字字串轉為數值；同時給opt.intervalSec亦不換算標籤)，優先於opt.intervalSec之換算；自訂週期表之標籤由呼叫端自負其義，不保證等於根數×每根時長(periodInfo不適用)
  * opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
+ * 週期表(kp與opt.kp)之期別 = 自有且可列舉之字串鍵(Object.keys之次序)，鍵名不作特別解讀：'__proto__'(以計算屬性名建立者為自有鍵)、'constructor'、'toString'、'hasOwnProperty'、'length'皆為一般期別標籤；Symbol鍵、不可列舉鍵與繼承鍵不屬期別；表本身須為一般物件(以lodash之isPlainObject判定；類別實例、陣列、Map、原型上另有鍵之物件等非一般物件，opt.kp視為未給、kp拋錯)；回傳表之各期一律為其自有屬性(鍵序依一般物件之規則，整數形之鍵名在前)
  *
  * 輸入檢核：kp為必須參數，無效時throw；opt.intervalSec給了而無效時throw(見readIntervalSec，錯誤之每根秒數會使標籤即鍵名靜默錯置，故不改用預設，且先於其他處理)；opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)亦throw `invalid opt: must be a readable object`(跨套件規格V4：讀K3例外之鍵者拒非一般物件之opt)；opt.kp為opt類參數(經wsemi之getOptReader讀取)，給了非預期之輸入(含任一值無效、讀取拋錯)視為未給、改用內建表不拋錯，opt.debug為true時另輸出警告
  * 根數為本時(給opt.intervalSec，含14400)kp之標籤須為4hr之整數倍之標準標籤(各calc之內建表皆是)，否則throw；未給opt.intervalSec時不檢核標籤、原樣回傳(訊息皆不含傳入之值)
@@ -252,10 +269,10 @@ let chkKp = (kpOpt) => {
 let resolvePeriods = (kp, opt = {}) => {
 
     //check, kp為內建週期表(必須參數)
-    if (!isPlainObject(kp) || size(kp) === 0) {
+    if (!isPlainObject(kp) || Object.keys(kp).length === 0) {
         throw new Error(`invalid kp: must be a non-empty object`)
     }
-    each(kp, (v, period) => {
+    eachPeriod(kp, (v, period) => {
         if (!(iseint(v, { min: 1 }) || isPlainObject(v))) {
             throw new Error(`invalid kp[${period}]: must be a positive integer or an object`)
         }
@@ -284,12 +301,12 @@ let resolvePeriods = (kp, opt = {}) => {
 
     //identity, 未給opt.intervalSec: 原樣回傳(新物件, 參數物件亦複製, 避免呼叫端改動結果時牽動內建週期表)
     let r = {}
-    each(kp, (v, period) => {
-        r[period] = isPlainObject(v) ? { ...v } : v
+    eachPeriod(kp, (v, period) => {
+        setPeriod(r, period, isPlainObject(v) ? { ...v } : v)
     })
     return r
 }
 
 
-export { INTERVAL_SEC_BASE, INTERVAL_SEC_MAX, SCALE_KEYS, spanLabelOf, spanSecOf, chkIntervalSec, readIntervalSec }
+export { INTERVAL_SEC_BASE, INTERVAL_SEC_MAX, SCALE_KEYS, spanLabelOf, spanSecOf, chkIntervalSec, readIntervalSec, eachPeriod }
 export default resolvePeriods

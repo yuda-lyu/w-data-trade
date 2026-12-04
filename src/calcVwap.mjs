@@ -1,7 +1,6 @@
 import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
-import each from 'lodash-es/each.js'
-import resolvePeriods from './resolvePeriods.mjs'
+import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 
 
 /**
@@ -206,7 +205,7 @@ let calcVwap = (() => {
 
         //rrs
         let rrs = []
-        each(kp, (len, period) => {
+        eachPeriod(kp, (len, period) => {
 
             //caVwap
             let rs = caVwap(arr, len, opt)

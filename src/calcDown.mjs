@@ -1,11 +1,10 @@
 import isNumber from 'lodash-es/isNumber.js'
 import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
-import each from 'lodash-es/each.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
-import resolvePeriods from './resolvePeriods.mjs'
+import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 
 
 /**
@@ -153,7 +152,7 @@ let calcDown = (() => {
         let kp = resolvePeriods(KP, opt)
 
         //check, 各期之值須為正整數(opt.kp之值為參數物件者於此拒絕)
-        each(kp, (len) => {
+        eachPeriod(kp, (len) => {
             if (!(Number.isInteger(len) && len >= 1)) {
                 throw new Error(`invalid opt.kp: must be an object of positive integers`)
             }
@@ -197,7 +196,7 @@ let calcDown = (() => {
 
         //rrs
         let rrs = []
-        each(kp, (len, period) => {
+        eachPeriod(kp, (len, period) => {
 
             //caDown
             let rs = caDown(arr, r, vol, sig, len, volLen, crashK)

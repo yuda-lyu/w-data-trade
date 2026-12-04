@@ -143,8 +143,8 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
 
     describe('O4 站點全集: 各 calc 讀取 opt 之鍵', function() {
 
-        it('站點表涵蓋之 calc 全為聚合匯出之 calc(27 個); 選項共 33 站(既有 calc 24 站 + 特徵族 9 站), 無重複', function() {
-            assert.strictEqual(CALCS.length, 27)
+        it('站點表涵蓋之 calc 全為聚合匯出之 calc(28 個); 選項共 33 站(既有 calc 24 站 + 特徵族 9 站), 無重複', function() {
+            assert.strictEqual(CALCS.length, 28)
             SITES.forEach((s) => {
                 assert.ok(CALCS.includes(s.calc), `${s.calc} 不在聚合匯出內`)
             })
@@ -155,10 +155,10 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
             assert.strictEqual(SITES_FEAT.length, 9)
             let all = [...SITES.map((s) => `${s.calc}.${s.key}`), ...SITES_FEAT.map((s) => `${s[0]}.${s[1]}`)]
             assert.strictEqual(new Set(all).size, 33)
-            //有宣告選項之 calc 共 16 個(既有 12 個 + 特徵族 4 個); 其餘 11 個(含 calcDirChange、calcOrig)只有 kp、intervalSec、debug、funLog
+            //有宣告選項之 calc 共 16 個(既有 12 個 + 特徵族 4 個); 其餘 12 個(含 calcDirChange、calcLinFit、calcOrig)只有 kp、intervalSec、debug、funLog
             let withOpt = CALCS.filter((c) => OTHER_KEYS[c].length > 0)
             assert.strictEqual(withOpt.length, 16)
-            assert.deepStrictEqual(CALCS.filter((c) => OTHER_KEYS[c].length === 0), ['calcAdx', 'calcAts', 'calcCandle', 'calcCvd', 'calcDirChange', 'calcKdj', 'calcMacd', 'calcObv', 'calcOrig', 'calcVortex', 'calcVwap'])
+            assert.deepStrictEqual(CALCS.filter((c) => OTHER_KEYS[c].length === 0), ['calcAdx', 'calcAts', 'calcCandle', 'calcCvd', 'calcDirChange', 'calcKdj', 'calcLinFit', 'calcMacd', 'calcObv', 'calcOrig', 'calcVortex', 'calcVwap'])
         })
 
         CALCS.forEach((c) => {

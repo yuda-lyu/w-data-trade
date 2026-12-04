@@ -1,10 +1,9 @@
 import isNumber from 'lodash-es/isNumber.js'
 import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
-import each from 'lodash-es/each.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
-import resolvePeriods from './resolvePeriods.mjs'
+import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 
 
 /**
@@ -216,7 +215,7 @@ let calcVolx = (() => {
         let kp = resolvePeriods(KP, opt)
 
         //check, 各期之值須為至少2之整數(chop除以log10(len); opt.kp之值為參數物件或小於2者於此拒絕)
-        each(kp, (len) => {
+        eachPeriod(kp, (len) => {
             if (!(Number.isInteger(len) && len >= 2)) {
                 throw new Error(`invalid opt.kp: must be an object of integers >= 2`)
             }
@@ -297,7 +296,7 @@ let calcVolx = (() => {
 
         //rrs
         let rrs = []
-        each(kp, (len, period) => {
+        eachPeriod(kp, (len, period) => {
 
             //caVolx
             let rs = caVolx(arr, q, len, o)

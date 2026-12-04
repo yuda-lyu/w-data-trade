@@ -20,6 +20,7 @@ import calcIchimoku from './calcIchimoku.mjs'
 import calcKdj from './calcKdj.mjs'
 import calcKeltner from './calcKeltner.mjs'
 import calcKlr from './calcKlr.mjs'
+import calcLinFit from './calcLinFit.mjs'
 import calcMa from './calcMa.mjs'
 import calcMacd from './calcMacd.mjs'
 import calcMfi from './calcMfi.mjs'
@@ -57,6 +58,7 @@ let r = {
     calcKdj,
     calcKeltner,
     calcKlr,
+    calcLinFit,
     calcMa,
     calcMacd,
     calcMfi,

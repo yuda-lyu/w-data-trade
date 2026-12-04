@@ -1,10 +1,9 @@
 import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
-import each from 'lodash-es/each.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import diviProt from './diviProt.mjs'
-import resolvePeriods from './resolvePeriods.mjs'
+import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 
 
 /**
@@ -202,7 +201,7 @@ let calcBbpb = (() => {
 
         //rrs
         let rrs = []
-        each(kp, (len, period) => {
+        eachPeriod(kp, (len, period) => {
 
             //caBbpb
             let rs = caBbpb(arr, len, o)

@@ -2,10 +2,9 @@ import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
 import slice from 'lodash-es/slice.js'
 import sumBy from 'lodash-es/sumBy.js'
-import each from 'lodash-es/each.js'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import pickValue from './pickValue.mjs'
-import resolvePeriods from './resolvePeriods.mjs'
+import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 
 
 /**
@@ -137,7 +136,7 @@ let calcMa = (() => {
 
         //rrs
         let rrs = []
-        each(kp, (len, period) => {
+        eachPeriod(kp, (len, period) => {
 
             //caMa
             let rs = caMa(vs, len, norm)

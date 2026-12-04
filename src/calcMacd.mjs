@@ -1,10 +1,9 @@
 import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
 import get from 'lodash-es/get.js'
-import each from 'lodash-es/each.js'
 import pickValue from './pickValue.mjs'
 import caEma from './caEma.mjs'
-import resolvePeriods from './resolvePeriods.mjs'
+import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 
 
 /**
@@ -210,7 +209,7 @@ let calcMacd = (() => {
 
         //rrs
         let rrs = []
-        each(kp, (len, period) => {
+        eachPeriod(kp, (len, period) => {
 
             //caMacd
             let rs = caMacd(vs, len, opt)

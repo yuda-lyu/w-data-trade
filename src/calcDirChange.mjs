@@ -1,9 +1,8 @@
 import isNumber from 'lodash-es/isNumber.js'
 import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
-import each from 'lodash-es/each.js'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
-import resolvePeriods, { readIntervalSec } from './resolvePeriods.mjs'
+import resolvePeriods, { readIntervalSec, eachPeriod } from './resolvePeriods.mjs'
 
 
 /**
@@ -188,7 +187,7 @@ let calcDirChange = (() => {
 
         //rrs
         let rrs = []
-        each(kp, (pct, period) => {
+        eachPeriod(kp, (pct, period) => {
 
             //caDirChange
             let rs = caDirChange(arr, pct)
