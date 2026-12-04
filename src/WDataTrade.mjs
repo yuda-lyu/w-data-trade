@@ -12,6 +12,7 @@ import calcBbpb from './calcBbpb.mjs'
 import calcCandle from './calcCandle.mjs'
 import calcCvd from './calcCvd.mjs'
 import calcDirChange from './calcDirChange.mjs'
+import calcDirChangeAdp from './calcDirChangeAdp.mjs'
 import calcDonchian from './calcDonchian.mjs'
 import calcDown from './calcDown.mjs'
 import calcEma from './calcEma.mjs'
@@ -50,6 +51,7 @@ let r = {
     calcCandle,
     calcCvd,
     calcDirChange,
+    calcDirChangeAdp,
     calcDonchian,
     calcDown,
     calcEma,

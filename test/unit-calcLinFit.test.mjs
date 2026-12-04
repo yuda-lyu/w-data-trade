@@ -391,7 +391,7 @@ describe('calcLinFit', function() {
         assertSameAsRef(r7.vs, arr, refLinFit(cs, 7), '日線 7 根')
     })
 
-    it('L4 輸入檢核: key 欄位須為正之有限數(視窗內或視窗外任一根無效皆整批 reject, 不輸出 NaN 亦不略過該窗, 訊息不含輸入值); key 缺欄位 ⇒ reject; null、undefined、{} 視為無資料; 非陣列之字串 reject', async function() {
+    it('L4 輸入檢核: key 欄位須為正之有限數(視窗內或視窗外任一根無效皆整批 reject, 不輸出 NaN 亦不略過該窗, 訊息不含輸入值); key 缺欄位 ⇒ reject; [] 為無資料; 非陣列之 arr(null、undefined、{}、字串)reject(先於 key)', async function() {
         for (let bad of [0, -5, NaN, Infinity, -Infinity, '100', null, undefined, true, {}]) {
             //第 0 根、第 10 根(len = 3 ~ 42 之窗皆含或其前後之窗含)與最後一根各一案
             for (let k of [0, 10, 59]) {
@@ -412,15 +412,16 @@ describe('calcLinFit', function() {
         for (let k of [undefined, null, '', 5, true, {}, [], ['Close'], Symbol('s'), () => 'Close', Object('Close'), rv.proxy]) {
             await assert.rejects(calcLinFit(mkBars(60, 2), k), (e) => e.message === msgKey, `key ${labelOf(k)}`)
             await assert.rejects(calcLinFit(mkBars(60, 2), k, { intervalSec: 'abc' }), (e) => e.message === msgKey, `key ${labelOf(k)} 先於 intervalSec`)
-            await assert.rejects(calcLinFit(null, k), (e) => e.message === msgKey, `key ${labelOf(k)} 無資料`)
+            await assert.rejects(calcLinFit([], k), (e) => e.message === msgKey, `key ${labelOf(k)} 無資料`)
+            await assert.rejects(calcLinFit(null, k), (e) => e.message === 'invalid arr: must be an array', `arr 之檢核先於 key ${labelOf(k)}`)
         }
         //元素非物件
         await assert.rejects(calcLinFit([null, ...mkBars(60, 2)], 'Close'), (e) => e.message === msgArr)
-        for (let a of [null, undefined, {}, []]) {
-            let rrs = await calcLinFit(a, 'Close')
-            assert.deepStrictEqual(rrs.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        let rrs0 = await calcLinFit([], 'Close')
+        assert.deepStrictEqual(rrs0.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        for (let a of [null, undefined, {}, 'abc']) {
+            await assert.rejects(calcLinFit(a, 'Close'), (e) => e.message === 'invalid arr: must be an array')
         }
-        await assert.rejects(calcLinFit('abc', 'Close'), (e) => e.message === msgArr)
     })
 
     it('L4 key 決定所讀欄位(讀 Open 之結果同對 Open 序列之暴力計算, 且異於讀 Close); 純函式: 重複呼叫結果一致且不改動輸入', async function() {
@@ -500,14 +501,10 @@ describe('calcLinFit', function() {
         getOptReader.resetWarned()
     })
 
-    it('L4 以 size 計為 0 根之非陣列值(數字、布林、空字串、函數)視為無資料; 其餘非陣列值讀不到有效欄而 reject(兩類皆同既有 calcMomz)', async function() {
-        for (let [nm, a] of [['0', 0], ['5', 5], ['true', true], ['NaN', NaN], ['空字串', ''], ['函數', (x) => x]]) {
-            let rrs = await calcLinFit(a, 'Close')
-            assert.deepStrictEqual(rrs.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]), nm)
-            assert.ok((await wdt.calcMomz(a, 'Close')).every((r) => r.vs.length === 0), `${nm}: calcMomz 同為無資料`)
-        }
-        for (let [nm, a] of [['非空字串', 'abc'], ['Map', new Map([[1, 2]])], ['物件', { a: 1 }]]) {
-            await assert.rejects(calcLinFit(a, 'Close'), (e) => e.message === msgArr, nm)
+    it('L4 非陣列值(數字、布林、空字串、函數、非空字串、Map、物件)一律 reject(排程第 880 項; 原 size 為 0 者回空結果), 同既有 calcMomz', async function() {
+        for (let [nm, a] of [['0', 0], ['5', 5], ['true', true], ['NaN', NaN], ['空字串', ''], ['函數', (x) => x], ['非空字串', 'abc'], ['Map', new Map([[1, 2]])], ['物件', { a: 1 }]]) {
+            await assert.rejects(calcLinFit(a, 'Close'), (e) => e.message === 'invalid arr: must be an array', nm)
+            await assert.rejects(wdt.calcMomz(a, 'Close'), (e) => e.message === 'invalid arr: must be an array', `${nm}: calcMomz 同拒`)
         }
     })
 

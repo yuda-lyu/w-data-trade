@@ -205,10 +205,11 @@ describe('dataCalibrate 與 pickValue 必須參數之檢核: V19 訊息與檢核
         let arr = genOhlc(60)
 
         for (let name of ['calcMa', 'calcEma', 'calcVec']) {
-            it(`${name}: arr 無效 ⇒ \`invalid arr: must be a non-empty array\`; key 無效 ⇒ \`invalid key: must be a non-empty string\`(同 pickValue)`, async function() {
+            it(`${name}: 非陣列之 arr ⇒ \`invalid arr: must be an array\`(各 calc 共通, 排程第 880 項); 空陣列 ⇒ \`invalid arr: must be a non-empty array\`(同 pickValue); key 無效 ⇒ \`invalid key: must be a non-empty string\``, async function() {
                 for (let [label, v] of NOT_ARR) {
+                    let exp = label === '空陣列' ? 'invalid arr: must be a non-empty array' : 'invalid arr: must be an array'
                     let r = await mute(() => wdt[name](v, 'Close'))
-                    assert.ok(r.err instanceof Error && r.err.message === 'invalid arr: must be a non-empty array', `${name} arr ${label}(實際 ${r.err && String(r.err.message).slice(0, 80)})`)
+                    assert.ok(r.err instanceof Error && r.err.message === exp, `${name} arr ${label}(實際 ${r.err && String(r.err.message).slice(0, 80)})`)
                     assert.ok(r.outs.length === 0, `${name} arr ${label}: 不得以 console 輸出`)
                 }
                 for (let [label, v] of NOT_STR) {
@@ -223,12 +224,14 @@ describe('dataCalibrate 與 pickValue 必須參數之檢核: V19 訊息與檢核
             assert.strictEqual((code.match(/throw new Error\(`invalid data`\)/g) || []).length, 1)
         })
 
-        it('calcMacd: 經 pickValue 之無效 arr(字串、非陣列之類陣列物件)⇒ `invalid arr: must be a non-empty array`(其 key 固定取 Close, 不經使用者之 key; 其他無效值於內部以 size 判為無資料而不到 pickValue, 為既有行為、本輪不改)', async function() {
-            for (let [label, v] of NOT_ARR.filter((x) => x[0] === '字串' || x[0] === '物件')) {
+        it('calcMacd: 非陣列之 arr ⇒ `invalid arr: must be an array`(各 calc 共通, 排程第 880 項; 先於 pickValue); 空陣列為無資料(各期 vs 為空, 同以往)', async function() {
+            for (let [label, v] of NOT_ARR.filter((x) => x[0] !== '空陣列')) {
                 let r = await mute(() => wdt.calcMacd(v, 'Close'))
-                assert.ok(r.err instanceof Error && r.err.message === 'invalid arr: must be a non-empty array', `calcMacd arr ${label}(實際 ${r.err && String(r.err.message).slice(0, 80)})`)
+                assert.ok(r.err instanceof Error && r.err.message === 'invalid arr: must be an array', `calcMacd arr ${label}(實際 ${r.err && String(r.err.message).slice(0, 80)})`)
                 assert.ok(r.outs.length === 0, `calcMacd arr ${label}: 不得以 console 輸出`)
             }
+            let rrs = await wdt.calcMacd([], 'Close')
+            assert.ok(rrs.length > 0 && rrs.every((r) => r.vs.length === 0))
         })
 
     })

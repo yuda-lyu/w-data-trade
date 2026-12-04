@@ -4,6 +4,7 @@ import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import diviProt from './diviProt.mjs'
 import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
+import chkArr from './chkArr.mjs'
 
 
 /**
@@ -23,7 +24,7 @@ import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcIchimoku.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列，各元素需含time、High、Low、Close欄位
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位
  * @param {String} key 輸入計算所用數值欄位名稱字串，例如'Close'(僅供介面一致性，本函式實際計算取用High/Low/Close)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
@@ -293,6 +294,9 @@ let calcIchimoku = (() => {
         //   {"time":"2020-01-01T00:00:00","Open":7195,"High":7225.62,"Low":7145.01,"Close":7173.32,...},
         //   ...
         // ]
+
+        //check, arr為必須參數: 須為陣列(先於key與opt)
+        chkArr(arr)
 
         //caIchimokus
         let rs = caIchimokus(arr, opt)

@@ -370,7 +370,7 @@ describe('calcMomz', function() {
         await assert.rejects(calcMomz(bad, 'Close', { intervalSec: 'abc' }), (e) => e.message === msgIv)
     })
 
-    it('M4 輸入檢核: key 欄位須為正之有限數(任一根無效即整批 reject, 訊息不含輸入值); key 缺欄位 ⇒ reject; null、undefined、{} 視為無資料; 非陣列之字串 reject', async function() {
+    it('M4 輸入檢核: key 欄位須為正之有限數(任一根無效即整批 reject, 訊息不含輸入值); key 缺欄位 ⇒ reject; [] 為無資料; 非陣列之 arr(null、undefined、{}、字串)reject(先於 key)', async function() {
         for (let bad of [0, -5, NaN, Infinity, -Infinity, '100', null, undefined, true, {}]) {
             let a = mkBars(60, 2)
             a[10] = { ...a[10], Close: bad }
@@ -388,15 +388,16 @@ describe('calcMomz', function() {
         for (let k of [undefined, null, '', 5, true, {}, [], ['Close'], Symbol('s'), () => 'Close', Object('Close'), rv.proxy]) {
             await assert.rejects(calcMomz(mkBars(60, 2), k), (e) => e.message === msgKey, `key ${labelOf(k)}`)
             await assert.rejects(calcMomz(mkBars(60, 2), k, { intervalSec: 'abc', volLen: 5 }), (e) => e.message === msgKey, `key ${labelOf(k)} 先於 intervalSec`)
-            await assert.rejects(calcMomz(null, k), (e) => e.message === msgKey, `key ${labelOf(k)} 無資料`)
+            await assert.rejects(calcMomz([], k), (e) => e.message === msgKey, `key ${labelOf(k)} 無資料`)
+            await assert.rejects(calcMomz(null, k), (e) => e.message === 'invalid arr: must be an array', `arr 之檢核先於 key ${labelOf(k)}`)
         }
         //元素非物件
         await assert.rejects(calcMomz([null, ...mkBars(60, 2)], 'Close'), (e) => e.message === msgArr)
-        for (let a of [null, undefined, {}, []]) {
-            let rrs = await calcMomz(a, 'Close')
-            assert.deepStrictEqual(rrs.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        let rrs0 = await calcMomz([], 'Close')
+        assert.deepStrictEqual(rrs0.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        for (let a of [null, undefined, {}, 'abc']) {
+            await assert.rejects(calcMomz(a, 'Close'), (e) => e.message === 'invalid arr: must be an array')
         }
-        await assert.rejects(calcMomz('abc', 'Close'), (e) => e.message === msgArr)
     })
 
     it('M4 key 決定所讀欄位(讀 Open 之結果同對 Open 序列之暴力計算, 且異於讀 Close); 純函式: 重複呼叫結果一致且不改動輸入', async function() {

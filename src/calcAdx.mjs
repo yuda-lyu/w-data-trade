@@ -1,6 +1,7 @@
 import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
 import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
+import chkArr from './chkArr.mjs'
 
 
 /**
@@ -12,7 +13,7 @@ import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcAdx.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列，各元素需含time、High、Low、Close欄位
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位
  * @param {String} key 輸入計算所用數值欄位名稱字串，本指標固定讀取High/Low/Close欄位，key目前未被使用，僅為與其他指標介面一致而保留
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`，除下列週期換算相關鍵外本指標無其他可用設定鍵
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
@@ -245,6 +246,9 @@ let calcAdx = (() => {
         //   {"time":"2020-01-01T04:00:00","Open":7173.75,"High":7208.41,"Low":7165.1,"Close":7195.23,...},
         //   ...
         // ]
+
+        //check, arr為必須參數: 須為陣列(先於key與opt)
+        chkArr(arr)
 
         //caAdxs
         let rs = caAdxs(arr, opt)

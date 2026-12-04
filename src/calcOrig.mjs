@@ -1,4 +1,5 @@
 import map from 'lodash-es/map.js'
+import chkArr from './chkArr.mjs'
 
 
 /**
@@ -9,7 +10,7 @@ import map from 'lodash-es/map.js'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcOrig.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列，各元素需含time與計算所用之數值欄位
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time與計算所用之數值欄位
  * @param {String} key 輸入計算所用數值欄位名稱字串，例如'Close'
  * @returns {Promise} 回傳Promise，resolve為單一結果陣列，元素為{period,len,vs}，period固定為'none'，len固定為0，vs內各元素為{time,param}
  * @example
@@ -38,6 +39,9 @@ import map from 'lodash-es/map.js'
 let calcOrig = (() => {
 
     let calcOrig = async(arr, key) => {
+
+        //check, arr為必須參數: 須為陣列(先於key與opt)
+        chkArr(arr)
 
         //rs
         let rs = map(arr, (v) => {

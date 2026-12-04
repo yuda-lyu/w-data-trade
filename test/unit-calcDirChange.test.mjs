@@ -18,7 +18,7 @@ import { genOhlc, genFlat, genUp, ohlcFromCloses, genTimes, valuesOf, pickPeriod
 //  S7 opt.intervalSec 給了而無效 ⇒ reject(訊息同其他 calc), 先於 opt.kp 與資料之檢核
 //  S8 opt.kp: 值為正整數(數字字串轉數值)之物件 ⇒ 標籤與值原樣採用; 非預期之輸入 ⇒ 視為未給(內建表), opt.debug 時經 funLog 警告; 值為物件 ⇒ reject
 //  S9 Close 非正之有限數 ⇒ reject `invalid arr: must have a positive finite Close in every element`(不含輸入值)
-//  S10 資料不足或未曾確認者該門檻之 vs 為空陣列; arr 為 null、undefined、{}(size 0)視為無資料, 其餘非陣列值(字串、非空物件)讀不到有效 Close 而 reject; key 未使用
+//  S10 資料不足或未曾確認者該門檻之 vs 為空陣列; arr 須為陣列(空陣列為無資料), 非陣列值一律 reject `invalid arr: must be an array`(排程第 880 項); key 未使用
 
 
 let KP = { '4pct': 4, '6pct': 6, '8pct': 8, '10pct': 10 }
@@ -390,19 +390,15 @@ describe('calcDirChange', function() {
         await assert.rejects(calcDirChange(arr, 'Close'), (e) => e.message === msgClose)
     })
 
-    it('S10 資料不足或未曾確認 ⇒ 各門檻 vs 為空陣列(空陣列、1 根、定值、漲跌未達門檻); arr 為 null、undefined、{} 視為無資料, 其餘非陣列值(字串、非空物件)reject', async function() {
+    it('S10 資料不足或未曾確認 ⇒ 各門檻 vs 為空陣列(空陣列、1 根、定值、漲跌未達門檻); 非陣列之 arr(null、undefined、{}、字串、非空物件等)reject `invalid arr: must be an array`', async function() {
         let cases = [[], ohlcFromCloses([100]), genFlat(60, 50), ohlcFromCloses([100, 103.9, 100.1, 103.5])]
         for (let [j, arr] of cases.entries()) {
             let rrs = await calcDirChange(arr, 'Close')
             assert.deepStrictEqual(rrs.map((v) => [v.period, v.vs.length]), Object.keys(KP).map((k) => [k, 0]), `案 ${j}`)
         }
-        for (let arr of [null, undefined, {}]) {
-            let rrs = await calcDirChange(arr, 'Close')
-            assert.deepStrictEqual(rrs.map((v) => v.vs.length), [0, 0, 0, 0])
-        }
-        //其餘非陣列值(size 大於 0)讀不到有效 Close ⇒ reject(不是無資料)
-        for (let bad of ['abc', { a: 1 }, new Map([[1, 2]])]) {
-            await assert.rejects(calcDirChange(bad, 'Close'), (e) => e.message === msgClose, `非陣列 ${Object.prototype.toString.call(bad)}`)
+        //非陣列值一律 reject(排程第 880 項)
+        for (let bad of [null, undefined, {}, 0, '', 'abc', { a: 1 }, new Map([[1, 2]])]) {
+            await assert.rejects(calcDirChange(bad, 'Close'), (e) => e.message === 'invalid arr: must be an array', `非陣列 ${Object.prototype.toString.call(bad)}`)
         }
         //單調上升: 只確認一次(漲), 其後不換向
         let r = pickPeriod(await calcDirChange(genUp(100), 'Close'), '4pct')

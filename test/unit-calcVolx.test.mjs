@@ -522,7 +522,7 @@ describe('calcVolx', function() {
         await assert.rejects(calcVolx(bad, 'Close', { intervalSec: 'abc' }), (e) => e.message === msgIv)
     })
 
-    it('V4 輸入檢核: Open、High、Low、Close 須為正之有限數(任一根無效即整批 reject, 訊息不含輸入值); null、undefined、{} 視為無資料; 非陣列之字串 reject; key 不使用', async function() {
+    it('V4 輸入檢核: Open、High、Low、Close 須為正之有限數(任一根無效即整批 reject, 訊息不含輸入值); [] 為無資料; 非陣列之 arr(null、undefined、{}、字串)reject; key 不使用', async function() {
         for (let k of ['Open', 'High', 'Low', 'Close']) {
             for (let bad of [0, -5, NaN, Infinity, -Infinity, '100', null, undefined, true, {}]) {
                 let a = mkBars(60, 2)
@@ -535,11 +535,11 @@ describe('calcVolx', function() {
             await assert.rejects(calcVolx(a1, 'Close'), (e) => e.message === msgArr, `${k} 最後一根`)
         }
         await assert.rejects(calcVolx([null, ...mkBars(60, 2)], 'Close'), (e) => e.message === msgArr)
-        for (let a of [null, undefined, {}, []]) {
-            let rrs = await calcVolx(a, 'Close')
-            assert.deepStrictEqual(rrs.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        let rrs0 = await calcVolx([], 'Close')
+        assert.deepStrictEqual(rrs0.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        for (let a of [null, undefined, {}, 'abc']) {
+            await assert.rejects(calcVolx(a, 'Close'), (e) => e.message === 'invalid arr: must be an array')
         }
-        await assert.rejects(calcVolx('abc', 'Close'), (e) => e.message === msgArr)
         //key 不使用
         let base = await calcVolx(arr, 'Close')
         for (let k of ['Open', 'Nope', undefined, null, '']) {

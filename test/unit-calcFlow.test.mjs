@@ -393,7 +393,7 @@ describe('calcFlow', function() {
         await assert.rejects(calcFlow(bad, 'Close', { intervalSec: 'abc' }), (e) => e.message === msgIv)
     })
 
-    it('F1 輸入檢核: Volumn 須為不小於 0 之有限數, 主動買量須為有限數且 0 ≤ 主動買量 ≤ 量 × (1 + 1e-9)(任一根無效即整批 reject, 訊息不含輸入值); null、undefined、{} 視為無資料; 非陣列之字串 reject; key 不使用', async function() {
+    it('F1 輸入檢核: Volumn 須為不小於 0 之有限數, 主動買量須為有限數且 0 ≤ 主動買量 ≤ 量 × (1 + 1e-9)(任一根無效即整批 reject, 訊息不含輸入值); [] 為無資料; 非陣列之 arr(null、undefined、{}、字串)reject; key 不使用', async function() {
         for (let bad of [-1, -1e-9, NaN, Infinity, -Infinity, '100', null, undefined, true, {}]) {
             let a = mkBars(60, 2)
             a[10] = { ...a[10], Volumn: bad }
@@ -422,11 +422,11 @@ describe('calcFlow', function() {
         a1[59] = { ...a1[59], Volumn: -1 }
         await assert.rejects(calcFlow(a1, 'Close'), (e) => e.message === msgArr)
         await assert.rejects(calcFlow([null, ...mkBars(60, 2)], 'Close'), (e) => e.message === msgArr)
-        for (let a of [null, undefined, {}, []]) {
-            let rrs = await calcFlow(a, 'Close')
-            assert.deepStrictEqual(rrs.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        let rrs0 = await calcFlow([], 'Close')
+        assert.deepStrictEqual(rrs0.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        for (let a of [null, undefined, {}, 'abc']) {
+            await assert.rejects(calcFlow(a, 'Close'), (e) => e.message === 'invalid arr: must be an array')
         }
-        await assert.rejects(calcFlow('abc', 'Close'), (e) => e.message === msgArr)
         //key 不使用
         let base = await calcFlow(arr, 'Close')
         for (let k of ['Open', 'Nope', undefined, null, '']) {

@@ -118,3 +118,18 @@
 88. **鍵名由呼叫端決定之物件不可用 lodash 之 `each`／`size` 走訪或判空**:物件有數值型之 `length` 鍵即被當類陣列(`each` 改走索引、`size` 回該值);以 `r[k] = v` 建表時 `k` 為 `'__proto__'` 改的是原型.改法為 `Object.keys` 走訪、`Object.defineProperty` 建立,且**走訪端(各 calc)與建表端要一起改**(只改建表端,calc 之 `each` 仍把表當類陣列).要點:①參數物件類 calc 之值為物件時 `length` 不是數字,`each` 照樣正確,其走訪點之變異須以「數值型 `length`」之案才分得出;②改前改後之一般鍵對拍語料,以插樁跑既有全套收集實際傳入之值,比手列可靠.
 89. **新增具名匯出前先 Grep 測試內釘住匯出清單之斷言**:`unit-resolvePeriods` 以完整清單比對 `resolvePeriods.mjs` 之匯出,漏查則全套首跑才紅.
 90. **改某一敘述(如證據之等級)時先 Grep 舊敘述之全部落點**:JSDoc、README、帳本之表列與 §定位與條文之外,`state.md` 之功能表列亦載同一句;改文件之 patch 只改到「最近一次驗證」與「已知缺口」而漏功能表列,以舊句之特徵字(「只有」「42 根」「未經檢定」)掃一遍即現.文件內同一事實之 JSDoc、README、帳本三處語意方向(「值低者較常無趨勢」)亦逐處對照;他方回報而本套件無法重驗之事實(如研究端之逐值對拍)須寫明出處,不寫成本套件已核.
+
+## 自適應門檻方向改變法 `calcDirChangeAdp`(2026-12-04)
+
+91. **逐位重現他方經確認之版本:運算次序不可「改良」**:成品(使用端之估計器)為文件定義 + 一份實作;要逐位相同須保持:窗內之和每根自窗首依序重加(不改滾動和)、`mult * sumR / len`(先乘後除,不改 `mult * (sumR / len)`)、翻轉以乘法式 `Close <= ext * (1 - th)` 與 `Close >= ext * (1 + th)`(不改為比值或對數差)、`Math.abs(Math.log(Close / tp)) / Math.log(1 + th)`(不改 `log1p`、不改兩個對數之差)。本庫既有之 `calcDirChange` 為對數對稱、固定 θ、起始同時追蹤最高最低,三點皆與成品不同,**不為「與 `calcDirChange` 一致」而改**(改後為另一個未經確認之估計器,與成品不逐位相同);三點寫入 JSDoc、README、R-ADP-03。逐位以兩層釘住:①測試內之獨立參考解(另一種寫法,容差 1e-9)對 294 格,抓定義錯誤;②成品變體之 sha256 快照(`c`、`rangeWin` 兩個常數換成各組之值,其餘逐字不變),抓運算次序之改動(換成 `log1p` 或比值式翻轉,快照即紅);快照之資料由只用四則運算之產生器產生,不依引擎之 `Math.exp` 等超越函數,快照不得以現行程式碼重產.
+92. **成品之退化輸出與本庫之有限數慣例**:成品於門檻為 0(窗內各根高低相等)時 `dirRun` 為 `Infinity` 或 `NaN`(分母 `ln(1 + 0)` 為 0),且對非有限之振幅和略過該根(不更新狀態);本庫慣例為輸出有限、逐根對齊(`vs` 無缺口),故:狀態機照式更新(th 為 0 時任何未創新高之根即翻轉)、輸出於分母不大於 0 時為 0(比照 R-FEA-01「分母 0 ⇒ 定值」)、非有限之振幅和以 th 為 Infinity 處理(不翻轉、輸出 0,不略過);`Close / tp` 溢位或下溢才改用兩個對數之差(其餘維持成品之式,以逐位相同).**分母之守門以算出之 `ln(1 + th)` 為準,不以 th 為準**:th 為 1e-18 量級而 `1 + th` 為 1 時分母為 0 但 th 大於 0(測試以前提斷言釘住)。提出端對設計段之日線資料之對拍未遇門檻為 0 之窗,故退化情形只由合成資料測。
+93. **週期表之值為參數物件時,`opt.kp` 值為正整數之處置**:`resolvePeriods` 之 `chkKp` 視正整數與參數物件皆有效,故值為整數而本函數需 `{ len, mult }` 者,須由 calc 自行拒(同 `calcKeltner`、`calcSupertrend`,其訊息為 `len is not a number`;本函數用 V19 固定訊息 `invalid opt.kp: must be an object of { len, mult } with …`);`mult` 不在 `SCALE_KEYS`,`chkKp` 不檢,**calc 須自檢**(`isenum` 且大於 0,數字字串轉數值);`len` 之無效(0、負、非整數)則由 `chkKp` 視為整張表非預期而改用內建表(K3),兩種處置並存,與 `calcKeltner` 之 `mult` 無檢核(只有 `mult is not a number`)相比較為嚴.`unit-kpLabels` 之 `PARAM` 須增本函數,其 K4 前提之訊息正規式(` is not a number$`)須依 calc 區分.
+94. **換行之核對須逐位元組計**:以 `grep -c $'\r'` 計 CR 於本機 Git Bash 之引號展開下使樣式為空,每個檔皆回「全行」而誤判全庫為 CRLF;改以 node 逐位元組計 CRLF 與 LF(本庫:`src` 多為 CRLF〔`dataCalibrate.mjs`、`dataConvert.mjs` 為 LF〕、`test` 多為 LF〔工作樹中 `unit-calcPeriods`、`unit-errMsg`、`unit-intervalSec`、`unit-optIo`、`unit-resolvePeriods` 為 CRLF;新測試檔依多數用 LF,Gitea #299 裁示〕、`README.md` 與 `sgud/` 為 CRLF、`package.json`、`g.mjs` 為 LF).`.editorconfig` 為 `end_of_line = crlf`,與既有 `test` 之實況不符,新測試檔之換行由套件主責依其慣例定.
+95. **變異測試之等價變異**:`mult: Number(cfg.mult)` 改為不轉換者輸出不變(乘法時字串自動轉為數值),`!isPlainObject(cfg)` 移除者輸出與訊息皆不變(整數之 `cfg.len` 為 `undefined`,仍被 `Number.isInteger` 拒),皆為等價;K4(檢測之值即使用之值)於此只能以原始碼掃描或型別斷言釘住,輸出測不到.
+
+## 各 calc 之 `arr` 收嚴與套用他方 patch(排程第 880、893 項;2026-12-04)
+
+96. **「非陣列回空結果」是偶然行為,收嚴判準取 `Array.isArray`**:改前各 calc 以 lodash `size` 取根數再與 `len` 比,故 `null`、`{}`、數字、短字串等都「根數不足」回空,不是設計之無資料語意.判準用語言原生 `Array.isArray`(dspec §3.6 A1):wsemi `isarr` 以 `toString` 標籤判定,偽造 `Symbol.toStringTag` 之物件會通過;`isearr` 把 `['']`、`[null]` 當空陣列.檢查放公開入口第一敘述(早於 `pickValue`、`key`、`opt`),否則 `calcMomz` 類於 `arr` 無效時先報 `key`.`[]` 之處置不動(跨 calc 不一致:`calcMa`/`calcEma`/`calcVec` 拒,其餘回空).
+97. **改「無效值」之處置前先盤執行期全集,而非讀碼推論**:以腳本對聚合匯出之全部 calc × 各型輸入實跑,得改前之分布(同一型值在不同 calc 有「回空、拒、內部 TypeError」三種),改後再跑一次比對.既有測試有 12 案釘住舊行為(特徵族四個、`calcLinFit`、`calcDirChange`、`pickValue` 家族),皆須逐案改寫.
+98. **套用他方 patch 後,其附帶之 sgud 敘述須以本庫實況核對**:patch 之經驗稱「`test` 全為 LF」,本庫工作樹實有 5 個 CRLF 檔;其收嚴範圍、訊息、K3 例外是否已登記亦依主控裁示改寫,不照稿.
+

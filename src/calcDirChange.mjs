@@ -3,6 +3,7 @@ import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import resolvePeriods, { readIntervalSec, eachPeriod } from './resolvePeriods.mjs'
+import chkArr from './chkArr.mjs'
 
 
 /**
@@ -22,7 +23,7 @@ import resolvePeriods, { readIntervalSec, eachPeriod } from './resolvePeriods.mj
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcDirChange.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列，各元素需含time、Close欄位，Close須為正之有限數，否則reject(任一根無效即整批reject)；null、undefined、{}(以lodash size計為0根)視為無資料，各門檻vs為空陣列，其餘非陣列值(如字串)讀不到有效Close而reject
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、Close欄位，Close須為正之有限數，否則reject(任一根無效即整批reject)；空陣列為無資料，各門檻vs為空陣列
  * @param {String} key 輸入計算所用數值欄位名稱字串，目前未實際使用(內部固定採用Close)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`(同其他calc)
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，只檢核(無效時reject，同其他calc)，門檻與標籤不隨之改變，預設14400
@@ -212,6 +213,9 @@ let calcDirChange = (() => {
         //   {"time":"2020-01-01T04:00:00","Open":7173.75,"High":7208.41,"Low":7165.1,"Close":7195.23,...},
         //   ...
         // ]
+
+        //check, arr為必須參數: 須為陣列(先於key與opt)
+        chkArr(arr)
 
         //caDirChanges
         let rs = caDirChanges(arr, opt)

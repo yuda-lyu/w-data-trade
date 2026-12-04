@@ -21,6 +21,7 @@ let ks = [
     'calcCandle',
     'calcCvd',
     'calcDirChange',
+    'calcDirChangeAdp',
     'calcDonchian',
     'calcDown',
     'calcEma',

@@ -3,6 +3,7 @@ import size from 'lodash-es/size.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
+import chkArr from './chkArr.mjs'
 
 
 /**
@@ -17,7 +18,7 @@ import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcMfi.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列，各元素需含time、High、Low、Close、Volumn等欄位
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close、Volumn等欄位
  * @param {String} key 輸入計算所用數值欄位名稱字串，目前未實際使用(內部固定採用High、Low、Close、Volumn)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
@@ -236,6 +237,9 @@ let calcMfi = (() => {
         //   {"time":"2020-01-01T04:00:00","Open":7173.75,"High":7208.41,"Low":7165.1,"Close":7195.23,"Volumn":2091.720176,...},
         //   ...
         // ]
+
+        //check, arr為必須參數: 須為陣列(先於key與opt)
+        chkArr(arr)
 
         //caMfis
         let rs = caMfis(arr, opt)

@@ -415,7 +415,7 @@ describe('calcDown', function() {
         await assert.rejects(calcDown(bad, 'Close', { intervalSec: 'abc' }), (e) => e.message === msgIv)
     })
 
-    it('D4 輸入檢核: key 欄位須為正之有限數、Volumn 須為不小於 0 之有限數(量為 0 可; 任一根無效即整批 reject, 訊息不含輸入值); key 缺欄位 ⇒ reject; null、undefined、{} 視為無資料; 非陣列之字串 reject', async function() {
+    it('D4 輸入檢核: key 欄位須為正之有限數、Volumn 須為不小於 0 之有限數(量為 0 可; 任一根無效即整批 reject, 訊息不含輸入值); key 缺欄位 ⇒ reject; [] 為無資料; 非陣列之 arr(null、undefined、{}、字串)reject(先於 key)', async function() {
         for (let bad of [0, -5, NaN, Infinity, -Infinity, '100', null, undefined, true, {}]) {
             let a = mkBars(60, 2)
             a[10] = { ...a[10], Close: bad }
@@ -445,14 +445,15 @@ describe('calcDown', function() {
         for (let k of [undefined, null, '', 5, true, {}, [], ['Close'], Symbol('s'), () => 'Close', Object('Close'), rv.proxy]) {
             await assert.rejects(calcDown(mkBars(60, 2), k), (e) => e.message === msgKey, `key ${labelOf(k)}`)
             await assert.rejects(calcDown(mkBars(60, 2), k, { intervalSec: 'abc', volLen: 5 }), (e) => e.message === msgKey, `key ${labelOf(k)} 先於 intervalSec`)
-            await assert.rejects(calcDown(null, k), (e) => e.message === msgKey, `key ${labelOf(k)} 無資料`)
+            await assert.rejects(calcDown([], k), (e) => e.message === msgKey, `key ${labelOf(k)} 無資料`)
+            await assert.rejects(calcDown(null, k), (e) => e.message === 'invalid arr: must be an array', `arr 之檢核先於 key ${labelOf(k)}`)
         }
         await assert.rejects(calcDown([null, ...mkBars(60, 2)], 'Close'), (e) => e.message === msgArr)
-        for (let a of [null, undefined, {}, []]) {
-            let rrs = await calcDown(a, 'Close')
-            assert.deepStrictEqual(rrs.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        let rrs0 = await calcDown([], 'Close')
+        assert.deepStrictEqual(rrs0.map((r) => [r.period, r.len, r.vs.length]), Object.entries(KP).map(([p, l]) => [p, l, 0]))
+        for (let a of [null, undefined, {}, 'abc']) {
+            await assert.rejects(calcDown(a, 'Close'), (e) => e.message === 'invalid arr: must be an array')
         }
-        await assert.rejects(calcDown('abc', 'Close'), (e) => e.message === msgArr)
     })
 
     it('D3 暖機根數(README 載明): 內建表之 30day 期(len 180)需 210 根、12hr 期(len 3)需 33 根方有第一筆', async function() {
