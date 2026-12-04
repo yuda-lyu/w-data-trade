@@ -7,16 +7,17 @@ import isearr from 'wsemi/src/isearr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
 import cdbl from 'wsemi/src/cdbl.mjs'
+import chkArr from './chkArr.mjs'
 
 
 /**
  * 由K線陣列取出指定欄位之數值序列(各calc轉換輸入資料所用之helper)
  *
  * 逐根取time(須為字串)與key欄之值(須為有效數字，數字字串轉為數值)，time非字串或值非有效數字之根略過；有效值之絕對值超過1e15即throw
- * 必須參數給錯值即throw，依此次序檢核、先檢arr再檢key，訊息依跨套件規格V19(固定詞彙、不含輸入值)：`invalid arr: must be a non-empty array`、`invalid key: must be a non-empty string`、`invalid arr[i][key]: must be a number with an absolute value of at most 1e15`(i為原陣列索引)
+ * 必須參數給錯值即throw，依此次序檢核、先檢arr再檢key，訊息依跨套件規格V19(固定詞彙、不含輸入值)：`invalid arr: must be an array`(arr不是陣列)、`invalid arr: must be a non-empty array`(arr是陣列但為空，含只有一個無效元素之陣列如[null])、`invalid key: must be a non-empty string`、`invalid arr[i][key]: must be a number with an absolute value of at most 1e15`(i為原陣列索引)
  *
  * @function
- * @param {Array} arr 輸入K線陣列，須為非空陣列，否則throw `invalid arr: must be a non-empty array`
+ * @param {Array} arr 輸入K線陣列，須為非空陣列；不是陣列者throw `invalid arr: must be an array`，空陣列(含只有一個無效元素之陣列，如[null]、[''])throw `invalid arr: must be a non-empty array`
  * @param {String} key 輸入取值之欄位名稱，須為非空字串，否則throw `invalid key: must be a non-empty string`
  * @returns {Array} 回傳{time,value}之陣列
  * @example
@@ -28,7 +29,8 @@ import cdbl from 'wsemi/src/cdbl.mjs'
 let pickValue = (arr, key) => {
 
     //check
-    //  必須參數給錯值即拒(先檢arr再檢key), 訊息依跨套件規格V19(`invalid <名稱>: must <種類>`, 固定詞彙、不含輸入值)
+    //  必須參數給錯值即拒(先檢arr再檢key), 訊息依跨套件規格V19(`invalid <名稱>: must <種類>`, 固定詞彙、不含輸入值); 非陣列之判準同各calc(chkArr: Array.isArray)
+    chkArr(arr, 'arr')
     if (!isearr(arr)) {
         throw new Error('invalid arr: must be a non-empty array')
     }

@@ -8,7 +8,7 @@ import dataConvert from '../src/dataConvert.mjs'
 //規格來源: 跨套件規格〈輸入參數之檢測機制〉§6 V19(失敗訊息一律 `invalid <名稱>: must be <種類描述>`, 不含輸入值)、K2(必須參數給錯值即拒)、V17(檢核先於任何計算與寫檔)、§11〈寫入或刪除目標之路徑 opt 比照〉(寫出目標給了而無效即拒), 與第 795 項(主控裁定: dataConvert 之舊格式訊息統一為 V19, fdSelfData 之判定改以 wsemi chkPath 為底, 判準不放寬)
 //  A1 name、symbol、interval 非非空字串 ⇒ `invalid <名稱>: must be a non-empty string`
 //  A2 cointpe、keyKind 非非空字串 ⇒ `invalid <名稱>: must be a non-empty string`(含 NUL ⇒ `must not contain a NUL character`; 檔名段之規則見 unit-dataConvertWrite W8)
-//  A3 methods、arrOhlc 非非空陣列 ⇒ `invalid methods: must be a non-empty array`、`invalid arrOhlc: must be a non-empty array`; kp 非非空物件 ⇒ `invalid kp: must be a non-empty object`
+//  A3 methods、arrOhlc 不是陣列 ⇒ `invalid methods: must be an array`、`invalid arrOhlc: must be an array`(排程第 899 項), 空陣列 ⇒ `invalid methods: must be a non-empty array`、`invalid arrOhlc: must be a non-empty array`; kp 非非空物件 ⇒ `invalid kp: must be a non-empty object`
 //  A4 fdSelfData 非非空字串 ⇒ `invalid fdSelfData: must be a non-empty string`; 含 NUL ⇒ `invalid fdSelfData: must not contain a NUL character`(wsemi chkPath 之二分; 判準與原版相同: 非空字串且不含 NUL)
 //  A5 檢核順序 name、symbol、interval、cointpe、keyKind、methods、arrOhlc、kp、fdSelfData: 多個無效時報第一個
 //  A6 上列檢核皆先於任何計算(calc 與 funAddKeysIn 不被呼叫)與寫檔(含 denyOutput 為 true), 訊息不含輸入值、不以 console 輸出
@@ -160,17 +160,14 @@ describe('dataConvert 必須參數之檢核: V19 訊息與檢核順序(第 795 �
 
     describe('A3 methods、arrOhlc、kp', function() {
 
-        it('methods 非非空陣列 ⇒ reject `invalid methods: must be a non-empty array`', async function() {
-            for (let [label, v] of NOT_ARR) {
-                await expectFail(`methods ${label}`, { methods: v }, 'invalid methods: must be a non-empty array')
-            }
-        })
-
-        it('arrOhlc 非非空陣列 ⇒ reject `invalid arrOhlc: must be a non-empty array`', async function() {
-            for (let [label, v] of NOT_ARR) {
-                await expectFail(`arrOhlc ${label}`, { arrOhlc: v }, 'invalid arrOhlc: must be a non-empty array')
-            }
-        })
+        for (let key of ['methods', 'arrOhlc']) {
+            it(`${key} 不是陣列 ⇒ reject \`invalid ${key}: must be an array\`; 空陣列 ⇒ \`invalid ${key}: must be a non-empty array\``, async function() {
+                for (let [label, v] of NOT_ARR) {
+                    let kind = label === '空陣列' ? 'a non-empty array' : 'an array'
+                    await expectFail(`${key} ${label}`, { [key]: v }, `invalid ${key}: must be ${kind}`)
+                }
+            })
+        }
 
         it('kp 非非空物件 ⇒ reject `invalid kp: must be a non-empty object`', async function() {
             for (let [label, v] of NOT_OBJ) {
@@ -240,8 +237,8 @@ describe('dataConvert 必須參數之檢核: V19 訊息與檢核順序(第 795 �
                 ['interval', 'invalid interval: must be a non-empty string'],
                 ['cointpe', 'invalid cointpe: must be a non-empty string'],
                 ['keyKind', 'invalid keyKind: must be a non-empty string'],
-                ['methods', 'invalid methods: must be a non-empty array'],
-                ['arrOhlc', 'invalid arrOhlc: must be a non-empty array'],
+                ['methods', 'invalid methods: must be an array'],
+                ['arrOhlc', 'invalid arrOhlc: must be an array'],
                 ['kp', 'invalid kp: must be a non-empty object'],
                 ['fdSelfData', 'invalid fdSelfData: must be a non-empty string'],
             ]

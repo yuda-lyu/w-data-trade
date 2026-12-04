@@ -8,9 +8,9 @@ import { genOhlc } from './unit-setup.mjs'
 
 
 //規格來源: 跨套件規格〈輸入參數之檢測機制〉§6 V19(失敗訊息一律 `invalid <名稱>: must be <種類描述>`, 不含輸入值)、K2(必須參數給錯值即拒)、V17(檢核先於任何計算)與第 795 項(主控裁定: dataCalibrate 與 pickValue 之舊格式訊息統一為 V19; 各參數之有效判準不變; calcMacd 之內部不變式 `invalid data` 保留)
-//  C1 dataCalibrate 之必須參數: calcFn 非函式 ⇒ `invalid calcFn: must be a function`; arrSrc、arrRef、pairs 非非空陣列 ⇒ `invalid arrSrc: must be a non-empty array` 等; optMethodInit 非非空物件 ⇒ `invalid optMethodInit: must be a non-empty object`
+//  C1 dataCalibrate 之必須參數: calcFn 非函式 ⇒ `invalid calcFn: must be a function`; arrSrc、arrRef、pairs 不是陣列 ⇒ `invalid arrSrc: must be an array` 等(排程第 899 項), 空陣列 ⇒ `invalid arrSrc: must be a non-empty array` 等; optMethodInit 非非空物件 ⇒ `invalid optMethodInit: must be a non-empty object`
 //  C2 檢核順序 calcFn → arrSrc → arrRef → pairs → optMethodInit, 先於 pairs 元素與 opt 之檢核與任何計算(calcFn 不被呼叫); 訊息不含輸入值、不以 console 輸出
-//  C3 pickValue: arr 非非空陣列 ⇒ `invalid arr: must be a non-empty array`; key 非非空字串 ⇒ `invalid key: must be a non-empty string`; arr 先於 key
+//  C3 pickValue: arr 不是陣列 ⇒ `invalid arr: must be an array`(排程第 899 項), 空陣列 ⇒ `invalid arr: must be a non-empty array`; key 非非空字串 ⇒ `invalid key: must be a non-empty string`; arr 先於 key
 //  C4 經 pickValue 取值之 calc(calcMa、calcEma、calcVec、calcMacd)之 arr 與 key 無效時訊息同 pickValue
 //  C5 有效輸入不受影響
 //  C6 calcMacd 之 `invalid data`(內部不變式)不改(不在本輪範圍): 以原始碼核對該字面仍在
@@ -109,9 +109,10 @@ describe('dataCalibrate 與 pickValue 必須參數之檢核: V19 訊息與檢核
         })
 
         for (let key of ['arrSrc', 'arrRef', 'pairs']) {
-            it(`C1 ${key} 非非空陣列 ⇒ reject \`invalid ${key}: must be a non-empty array\``, async function() {
+            it(`C1 ${key} 不是陣列 ⇒ reject \`invalid ${key}: must be an array\`; 空陣列 ⇒ \`invalid ${key}: must be a non-empty array\``, async function() {
                 for (let [label, v] of NOT_ARR) {
-                    await expectFail(`${key} ${label}`, { [key]: v }, `invalid ${key}: must be a non-empty array`)
+                    let kind = label === '空陣列' ? 'a non-empty array' : 'an array'
+                    await expectFail(`${key} ${label}`, { [key]: v }, `invalid ${key}: must be ${kind}`)
                 }
             })
         }
@@ -125,9 +126,9 @@ describe('dataCalibrate 與 pickValue 必須參數之檢核: V19 訊息與檢核
         it('C2 檢核順序 calcFn → arrSrc → arrRef → pairs → optMethodInit, 先於 pairs 之元素與 opt 之檢核', async function() {
             let order = [
                 ['calcFn', 'invalid calcFn: must be a function'],
-                ['arrSrc', 'invalid arrSrc: must be a non-empty array'],
-                ['arrRef', 'invalid arrRef: must be a non-empty array'],
-                ['pairs', 'invalid pairs: must be a non-empty array'],
+                ['arrSrc', 'invalid arrSrc: must be an array'],
+                ['arrRef', 'invalid arrRef: must be an array'],
+                ['pairs', 'invalid pairs: must be an array'],
                 ['optMethodInit', 'invalid optMethodInit: must be a non-empty object'],
             ]
             let over = { calcFn: 5, arrSrc: 5, arrRef: 5, pairs: 5, optMethodInit: 5 }
@@ -157,8 +158,9 @@ describe('dataCalibrate 與 pickValue 必須參數之檢核: V19 訊息與檢核
 
         let ARR_OK = [{ time: 't1', Close: 10 }, { time: 't2', Close: 20 }]
 
-        it('C3 arr 非非空陣列 ⇒ throw `invalid arr: must be a non-empty array`(先於 key 之檢核)', function() {
+        it('C3 arr 不是陣列 ⇒ throw `invalid arr: must be an array`, 空陣列 ⇒ throw `invalid arr: must be a non-empty array`(皆先於 key 之檢核)', function() {
             for (let [label, v] of NOT_ARR) {
+                let msg = label === '空陣列' ? 'invalid arr: must be a non-empty array' : 'invalid arr: must be an array'
                 let err = null
                 try {
                     pickValue(v, 'Close')
@@ -166,7 +168,7 @@ describe('dataCalibrate 與 pickValue 必須參數之檢核: V19 訊息與檢核
                 catch (e) {
                     err = e
                 }
-                assert.ok(err instanceof Error && err.message === 'invalid arr: must be a non-empty array', `arr ${label}: 訊息(實際 ${err && String(err.message).slice(0, 80)})`)
+                assert.ok(err instanceof Error && err.message === msg, `arr ${label}: 訊息(實際 ${err && String(err.message).slice(0, 80)})`)
                 assert.ok(!err.message.includes(SENT), `arr ${label}: 訊息不得含輸入值`)
                 //arr 與 key 皆無效時報 arr
                 let err2 = null
@@ -176,7 +178,7 @@ describe('dataCalibrate 與 pickValue 必須參數之檢核: V19 訊息與檢核
                 catch (e) {
                     err2 = e
                 }
-                assert.ok(err2 instanceof Error && err2.message === 'invalid arr: must be a non-empty array', `arr ${label} 且 key 無效: 先報 arr`)
+                assert.ok(err2 instanceof Error && err2.message === msg, `arr ${label} 且 key 無效: 先報 arr`)
             }
         })
 

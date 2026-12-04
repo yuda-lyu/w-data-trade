@@ -27,6 +27,7 @@ let LENS = {
     calcBbpb: [3, 4, 5, 6, 12, 24, 42, 90, 180],
     calcCandle: [1],
     calcCvd: [3, 4, 5, 6, 12, 24, 42, 90, 180],
+    calcBreakAge: [42],
     calcDirChangeAdp: [84],
     calcDonchian: [3, 4, 5, 6, 12, 24, 42, 90, 180],
     calcDown: [3, 4, 5, 6, 12, 24, 42, 90, 180],

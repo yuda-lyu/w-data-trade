@@ -120,6 +120,7 @@ describe('週期表之鍵名(resolvePeriods)', function() {
 let CALCS = Object.keys(wdt).filter((k) => /^calc[A-Z]/.test(k) && k !== 'calcOrig').sort()
 let PARAM = {
     calcIchimoku: (n) => ({ tenkan: 3, kijun: 5, senkouB: n }),
+    calcBreakAge: (n) => ({ len: n, cap: 50 }),
     calcDirChangeAdp: (n) => ({ len: n, mult: 1 }),
     calcKeltner: (n) => ({ len: n, mult: 2 }),
     calcSupertrend: (n) => ({ len: n, mult: 2 }),
@@ -141,16 +142,22 @@ describe('週期表之鍵名: 各 calc(經 resolvePeriods)', function() {
 
     let arr = genOhlc(400)
 
-    it('站點全集: 讀週期表之 calc 為 calcOrig 以外之全部(28 個)', function() {
-        assert.strictEqual(CALCS.length, 28)
+    it('站點全集: 讀週期表之 calc 為 calcOrig 以外之全部(29 個)', function() {
+        assert.strictEqual(CALCS.length, 29)
     })
 
     for (let c of Object.keys(PARAM)) {
 
         it(`K4 ${c}: 參數物件類收到數值型期別值時, 特殊鍵名與一般鍵名同一拒絕訊息`, async function() {
             let msg = null
-            //前提: 既有行為(數值型期別值不適用於參數物件類); calcDirChangeAdp 為固定訊息(V19), 其餘為 `len is not a number` 一類
-            let reMsg = c === 'calcDirChangeAdp' ? /^invalid opt\.kp: must be an object of \{ len, mult \}/ : / is not a number$/
+            //前提: 既有行為(數值型期別值不適用於參數物件類); calcDirChangeAdp 與 calcBreakAge 為固定訊息(V19), 其餘為 `len is not a number` 一類
+            let reMsg = / is not a number$/
+            if (c === 'calcDirChangeAdp') {
+                reMsg = /^invalid opt\.kp: must be an object of \{ len, mult \}/
+            }
+            else if (c === 'calcBreakAge') {
+                reMsg = /^invalid opt\.kp: must be an object of \{ len, cap \}/
+            }
             await assert.rejects(wdt[c](arr, 'Close', { kp: { ref: 5 } }), (e) => {
                 msg = e.message
                 return reMsg.test(msg)

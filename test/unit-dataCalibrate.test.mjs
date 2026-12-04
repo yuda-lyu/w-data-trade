@@ -214,8 +214,8 @@ describe('dataCalibrate', function() {
         let m = mkCalcFn()
         //訊息依跨套件規格 V19(第 795 項最末輪起逐字; 原為 invalid calcFn 等, 以正則比對); 全部必須參數之無效值與檢核順序見 unit-argsV19
         await assert.rejects(dataCalibrate(null, arr, arr, ['X'], { a: 0 }), { message: 'invalid calcFn: must be a function' })
-        await assert.rejects(dataCalibrate(m.calcFn, null, arr, ['X'], { a: 0 }), { message: 'invalid arrSrc: must be a non-empty array' })
-        await assert.rejects(dataCalibrate(m.calcFn, arr, null, ['X'], { a: 0 }), { message: 'invalid arrRef: must be a non-empty array' })
+        await assert.rejects(dataCalibrate(m.calcFn, null, arr, ['X'], { a: 0 }), { message: 'invalid arrSrc: must be an array' })
+        await assert.rejects(dataCalibrate(m.calcFn, arr, null, ['X'], { a: 0 }), { message: 'invalid arrRef: must be an array' })
         await assert.rejects(dataCalibrate(m.calcFn, arr, arr, [], { a: 0 }), { message: 'invalid pairs: must be a non-empty array' })
         await assert.rejects(dataCalibrate(m.calcFn, arr, arr, ['X'], {}), { message: 'invalid optMethodInit: must be a non-empty object' })
     })

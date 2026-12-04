@@ -18,6 +18,7 @@ let ks = [
     'calcAtr',
     'calcAts',
     'calcBbpb',
+    'calcBreakAge',
     'calcCandle',
     'calcCvd',
     'calcDirChange',

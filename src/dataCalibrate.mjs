@@ -12,6 +12,7 @@ import uniq from 'lodash-es/uniq.js'
 import isfun from 'wsemi/src/isfun.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
+import chkArr from './chkArr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
@@ -34,14 +35,14 @@ const THRESHOLD_ABS_DEF = 0.01
  * 防churn: 需(score0-scoreBest)/score0 > threshold，且(score0-scoreBest) > thresholdAbs，兩者皆達門檻才採納搜尋結果，否則optMethod維持optMethodInit
  * opt.params與opt.keyIn決定搜尋之參數與傳入calcFn之欄位，屬跨套件規格K3之例外：給了而無效即reject固定訊息(不含輸入值)、不改用預設；其餘opt鍵經wsemi之getOptReader宣告(K3、K4、V11)：非預期之opt輸入視為未給、改用預設
  * optMethodInit與opt.optMethodRef之intervalSec(每根秒數，見resolvePeriods)給了而無效時，於任何計算(calcFn之呼叫)之前即reject(訊息同calc)，兩者須為一般物件(原型為Object.prototype或null；類別實例等非一般物件reject `invalid opt: must be a readable object`，同calc)；未給時行為與既有相同；intervalSec為固定之每根時長，不是校正參數，須以opt.params排除(預設params為optMethodInit全部鍵)
- * 必須參數(calcFn、arrSrc、arrRef、pairs、optMethodInit)給錯值即reject，依此次序檢核、報第一個無效者，先於pairs元素與opt之檢核及任何計算(calcFn不被呼叫)；訊息依跨套件規格V19(`invalid <名稱>: must <種類>`，固定詞彙、不含輸入值)：`invalid calcFn: must be a function`、`invalid arrSrc: must be a non-empty array`、`invalid arrRef: must be a non-empty array`、`invalid pairs: must be a non-empty array`、`invalid optMethodInit: must be a non-empty object`
+ * 必須參數(calcFn、arrSrc、arrRef、pairs、optMethodInit)給錯值即reject，依此次序檢核、報第一個無效者，先於pairs元素與opt之檢核及任何計算(calcFn不被呼叫)；訊息依跨套件規格V19(`invalid <名稱>: must <種類>`，固定詞彙、不含輸入值)：`invalid calcFn: must be a function`、`invalid arrSrc: must be a non-empty array`、`invalid arrRef: must be a non-empty array`、`invalid pairs: must be a non-empty array`、`invalid optMethodInit: must be a non-empty object`(arrSrc、arrRef、pairs不是陣列者之訊息為`invalid <名稱>: must be an array`，上列non-empty之訊息只用於是陣列但為空者, 含只有一個無效元素之陣列如[null])
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-dataCalibrate.test.mjs Github}
  * @function
  * @param {Function} calcFn 輸入指標計算函式，簽章為(arr,keyIn,optMethod)=>rrs(各期{period,vs:[{time,...keyOuts}]}之陣列，可回傳Promise)，須為函式，否則reject `invalid calcFn: must be a function`
- * @param {Array} arrSrc 輸入來源側(src)之K線陣列，須為非空陣列，否則reject `invalid arrSrc: must be a non-empty array`
- * @param {Array} arrRef 輸入參考側(ref)之K線陣列，須為非空陣列，否則reject `invalid arrRef: must be a non-empty array`
- * @param {Array} pairs 輸入兩側keyOut對應表，元素為{keyOutSrc,keyOutRef}物件或字串(代表兩側同名之縮寫)，元素之keyOutSrc、keyOutRef須為非空字串，否則reject固定訊息`invalid pairs[i].keyOutSrc: must be a non-empty string`或`invalid pairs[i].keyOutRef: must be a non-empty string`(i為元素之索引，不含輸入值)
+ * @param {Array} arrSrc 輸入來源側(src)之K線陣列，須為非空陣列；不是陣列者reject `invalid arrSrc: must be an array`，空陣列reject `invalid arrSrc: must be a non-empty array`
+ * @param {Array} arrRef 輸入參考側(ref)之K線陣列，須為非空陣列；不是陣列者reject `invalid arrRef: must be an array`，空陣列reject `invalid arrRef: must be a non-empty array`
+ * @param {Array} pairs 輸入兩側keyOut對應表，須為非空陣列(不是陣列者reject `invalid pairs: must be an array`，空陣列reject `invalid pairs: must be a non-empty array`)，元素為{keyOutSrc,keyOutRef}物件或字串(代表兩側同名之縮寫)，元素之keyOutSrc、keyOutRef須為非空字串，否則reject固定訊息`invalid pairs[i].keyOutSrc: must be a non-empty string`或`invalid pairs[i].keyOutRef: must be a non-empty string`(i為元素之索引，不含輸入值)
  * @param {Object} optMethodInit 輸入現行optMethod(搜尋起點與防churn比較基準)，params中不存在之鍵搜尋時以0起算
  * @param {Object} [opt={}] 輸入設定物件，預設{}；每鍵只讀一次、給了即檢測。params與keyIn外之各鍵：非預期之輸入(型別或範圍不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn)，鍵之讀取拋錯視為未給(opt.debug恰為true時以同一文字警告，reason為'unreadable')，數字類檢測通過之數字字串轉為數值後使用；opt須為一般物件(原型為Object.prototype或null)，只讀其自有屬性：params與keyIn屬K3之例外，經rd.strict嚴格讀取(跨套件規格V4)，故opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)或不可讀即reject `invalid opt: must be a readable object`(undefined與null視為未給)，params與keyIn給了而無效亦reject(見各鍵)，皆先於任何計算
  * @param {Array} [opt.params=keys(optMethodInit)] 輸入要校正之參數名陣列，預設為optMethodInit全部鍵；未給(undefined、null)取預設，給了須為非空陣列且元素皆為非空字串，否則(含鍵或元素之讀取拋錯)於任何計算之前reject `invalid opt.params: must be a non-empty array of non-empty strings`
@@ -97,12 +98,15 @@ let dataCalibrate = async (calcFn, arrSrc, arrRef, pairs, optMethodInit, opt = {
     if (!isfun(calcFn)) {
         throw new Error(`invalid calcFn: must be a function`)
     }
+    chkArr(arrSrc, 'arrSrc') //非陣列之判準同各calc(chkArr: Array.isArray), 訊息`invalid <名稱>: must be an array`; 空陣列之訊息見下
     if (!isearr(arrSrc)) {
         throw new Error(`invalid arrSrc: must be a non-empty array`)
     }
+    chkArr(arrRef, 'arrRef')
     if (!isearr(arrRef)) {
         throw new Error(`invalid arrRef: must be a non-empty array`)
     }
+    chkArr(pairs, 'pairs')
     if (!isearr(pairs)) {
         throw new Error(`invalid pairs: must be a non-empty array`)
     }

@@ -9,6 +9,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
+import chkArr from './chkArr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import pmSeries from 'wsemi/src/pmSeries.mjs'
@@ -170,7 +171,7 @@ let writeSeries = (fp, vs) => {
  * 同一次呼叫內各method之optMethod.intervalSec須相同(未給視為14400，數字字串與數值視為同值)，否則reject `invalid methods[i].optMethod.intervalSec: must be the same in every method`(i為第一個與先前不一致者之索引)，以免不同每根時長之序列靜默寫進同一資料夾；各method之optMethod.intervalSec皆未給時行為與既有相同
  * 最終計算全期攤平後序列(各期以其自己之常數正規化後)之avg、std、min、max，另增n、median、q25、q75與periods(依各期次序之陣列，各元素{period,len,n,avg,std,min,max,median,q25,q75}為該期正規化後序列之統計)，彙整為單筆結果；nm為{avg:0,std:1}且未給byPeriod時，periods即為各期原值之統計
  * 回傳列與periods之全部統計(n、avg、std、min、max、median、q25、q75)只取有限數值：NaN、±Infinity與非數值皆不計入(例如nm.std極小使正規化後溢位為±Infinity者亦不計入)，n為有限值之個數，avg與std用w-statistic之arrAverage與arrStd(取用之母體相同)，min與max為有限值中之極值，median、q25、q75為第7型分位數(排序後h=(n-1)*q，x[floor(h)]+(h-floor(h))*(x[floor(h)+1]-x[floor(h)])，n為1時即該值)；n為0者(無有限值)其餘統計欄皆為null，回傳列之min與max亦然；正規化本身不變，非有限之值仍照常逐值寫出
- * 必須參數(name、symbol、interval、cointpe、keyKind、methods、arrOhlc、kp、fdSelfData)給錯值即reject，先於任何計算(含opt.funAddKeysIn與calc)與寫檔(含opt.denyOutput為true時)，依此次序檢核、報第一個無效者；訊息依跨套件規格V19(`invalid <名稱>: must <種類>`，固定詞彙、不含輸入值，不以console輸出)：`invalid name: must be a non-empty string`、`invalid symbol: must be a non-empty string`、`invalid interval: must be a non-empty string`、`invalid cointpe: must be a non-empty string`、`invalid keyKind: must be a non-empty string`(cointpe與keyKind另見上之檔名段規則)、`invalid methods: must be a non-empty array`、`invalid arrOhlc: must be a non-empty array`、`invalid kp: must be a non-empty object`、`invalid fdSelfData: must be a non-empty string`與`invalid fdSelfData: must not contain a NUL character`(fdSelfData以wsemi之chkPath判定，判準為非空字串且不含NUL字元)
+ * 必須參數(name、symbol、interval、cointpe、keyKind、methods、arrOhlc、kp、fdSelfData)給錯值即reject，先於任何計算(含opt.funAddKeysIn與calc)與寫檔(含opt.denyOutput為true時)，依此次序檢核、報第一個無效者；訊息依跨套件規格V19(`invalid <名稱>: must <種類>`，固定詞彙、不含輸入值，不以console輸出)：`invalid name: must be a non-empty string`、`invalid symbol: must be a non-empty string`、`invalid interval: must be a non-empty string`、`invalid cointpe: must be a non-empty string`、`invalid keyKind: must be a non-empty string`(cointpe與keyKind另見上之檔名段規則)、`invalid methods: must be a non-empty array`、`invalid arrOhlc: must be a non-empty array`(此二者為陣列但為空; 不是陣列者為`invalid methods: must be an array`、`invalid arrOhlc: must be an array`)、`invalid kp: must be a non-empty object`、`invalid fdSelfData: must be a non-empty string`與`invalid fdSelfData: must not contain a NUL character`(fdSelfData以wsemi之chkPath判定，判準為非空字串且不含NUL字元)
  *
  * @function
  * @param {String} name 輸入名稱字串，須為非空字串，否則reject `invalid name: must be a non-empty string`(只檢核、不使用)
@@ -178,8 +179,8 @@ let writeSeries = (fp, vs) => {
  * @param {String} interval 輸入K線週期字串，例如'4hr'，須為非空字串，否則reject `invalid interval: must be a non-empty string`(只檢核、不使用，也不與opt.intervalSec核對)
  * @param {String} cointpe 輸入幣別類型字串，用於組合輸出檔名，例如'price'；須為非空字串且可作為檔名之一段(見上)
  * @param {String} keyKind 輸入資料種類字串，用於組合輸出檔名，例如'ohlc'；須為非空字串且可作為檔名之一段(見上)
- * @param {Array} methods 輸入指標方法設定陣列，須為非空陣列(否則reject `invalid methods: must be a non-empty array`)，各元素為{method,deals,optMethod}，method需存在於kp，deals為{keyIn,keyOut,nm:{avg,std,byPeriod}}之陣列(byPeriod為選配，見上)，optMethod為傳入calc函式之opt(可選，預設{}；須為一般物件，undefined與null視為未給，其餘非一般物件於任何計算與寫檔前reject `invalid opt: must be a readable object`，同calc；其intervalSec之檢核見下)
- * @param {Array} arrOhlc 輸入K線陣列，須為非空陣列，否則reject `invalid arrOhlc: must be a non-empty array`
+ * @param {Array} methods 輸入指標方法設定陣列，須為非空陣列(不是陣列者reject `invalid methods: must be an array`，空陣列reject `invalid methods: must be a non-empty array`)，各元素為{method,deals,optMethod}，method需存在於kp，deals為{keyIn,keyOut,nm:{avg,std,byPeriod}}之陣列(byPeriod為選配，見上)，optMethod為傳入calc函式之opt(可選，預設{}；須為一般物件，undefined與null視為未給，其餘非一般物件於任何計算與寫檔前reject `invalid opt: must be a readable object`，同calc；其intervalSec之檢核見下)
+ * @param {Array} arrOhlc 輸入K線陣列，須為非空陣列；不是陣列者reject `invalid arrOhlc: must be an array`，空陣列reject `invalid arrOhlc: must be a non-empty array`
  * @param {Object} kp 輸入method名稱對應calc函式之映射物件，函式簽章為(arr,keyIn,optMethod)=>rrs，須為非空物件，否則reject `invalid kp: must be a non-empty object`
  * @param {String} fdSelfData 輸入輸出json檔案所在資料夾路徑字串，須為非空字串(否則reject `invalid fdSelfData: must be a non-empty string`)且不含NUL字元(否則reject `invalid fdSelfData: must not contain a NUL character`)，皆先於任何計算與寫檔(含opt.denyOutput為true時)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；每鍵只讀一次。funAddKeysIn與denyOutput經wsemi之getOptReader宣告(跨套件規格K3、V11)：給了即檢測，非預期之輸入(型別不符)視為未給而改用預設、不reject，opt.debug恰為true時每個鍵每個行程警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn，funLog以(msg, { fn, reason, key })呼叫，fn為'w-data-trade dataConvert')；鍵之讀取拋錯視為未給(opt.debug恰為true時以同一文字警告，reason為'unreadable')；opt須為一般物件(原型為Object.prototype或null)，只讀其自有屬性：keysIn決定計算之欄位，屬K3之例外，經rd.strict嚴格讀取(跨套件規格V4)，故opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)或不可讀即reject `invalid opt: must be a readable object`(undefined與null視為未給)，keysIn給了而無效亦reject(見opt.keysIn)，皆先於任何計算與寫檔
@@ -250,9 +251,11 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
     }
     chkSegment(cointpe, 'cointpe') //組成輸出檔名之段(各平台皆依Windows之嚴格規則; 非字串或空字串為must be a non-empty string), 先於任何計算與寫檔(含denyOutput)
     chkSegment(keyKind, 'keyKind')
+    chkArr(methods, 'methods') //非陣列之判準同各calc(chkArr: Array.isArray), 訊息`invalid methods: must be an array`; 空陣列之訊息見下
     if (!isearr(methods)) {
         throw new Error(`invalid methods: must be a non-empty array`)
     }
+    chkArr(arrOhlc, 'arrOhlc')
     if (!isearr(arrOhlc)) {
         throw new Error(`invalid arrOhlc: must be a non-empty array`)
     }

@@ -220,6 +220,7 @@ let scanCode = (code) => {
     let errArgs = [] //{ kind, exprs }
     let consoles = 0
     let throws = [] //{ kind }
+    let chkArrs = [] //[第 1 引數之原文, 第 2 引數(字串字面值或 <種類> 或 null)]
     let walk = (node, parent, key) => {
         if (node === null || typeof node !== 'object') {
             return
@@ -259,6 +260,10 @@ let scanCode = (code) => {
         if (node.type === 'ThrowStatement') {
             throws.push({ kind: node.argument.type === 'NewExpression' ? 'New' : `Other:${node.argument.type}` })
         }
+        if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'chkArr') {
+            let [a, b] = node.arguments
+            chkArrs.push([a ? code.slice(a.start, a.end) : null, b === undefined ? null : (b.type === 'Literal' && typeof b.value === 'string' ? b.value : `<${b.type}>`)])
+        }
         for (let k of Object.keys(node)) {
             if (k === 'type' || k === 'start' || k === 'end' || k === 'loc' || k === 'range') {
                 continue
@@ -267,7 +272,7 @@ let scanCode = (code) => {
         }
     }
     walk(ast, null, null)
-    return { errArgs, consoles, throws }
+    return { errArgs, consoles, throws, chkArrs }
 }
 
 
@@ -289,6 +294,7 @@ let EXPRS = {
     'calcSupertrend.mjs': ['i', 'i', 'i - 1', 'i'],
     'calcVortex.mjs': ['i', 'i', 'i - 1', 'i - 1', 'i - 1'],
     'calcVwap.mjs': ['i', 'i', 'i - 1', 'i', 'i', 'i', 'i'],
+    'chkArr.mjs': ['name'], //name: 參數名, 呼叫端一律傳字串字面值(下方〈chkArr 之呼叫站〉逐檔釘住), 不是輸入值(第 899 項)
     'dataCalibrate.mjs': ['i', 'i'],
     'dataConvert.mjs': ['i', 'i', 'i', 'i', 'i', 'i'], //i: keysIn元素與methods之索引(第795項: 檔名段之檢核改為 wsemi 之 chkPath 之說明字串〔見 ALLOW_ID〕, 原 4 站〔keysIn 元素、method、period 之索引 i、j〕之樣板隨之移除)
     'pickValue.mjs': ['i'],
@@ -344,6 +350,18 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
             assert.strictEqual(s.consoles, 4)
         })
 
+        it('chkArr 呼叫: 第 2 引數之字面值照記, 變數、樣板、呼叫記為其種類(盲點寫法)', function() {
+            let s = scanCode([
+                `chkArr(arr)`,
+                `chkArr(vs, 'vs')`,
+                `chkArr(a, name)`,
+                `chkArr(b, \`\${x}\`)`,
+                `chkArr(c, f())`,
+                `obj.chkArr(d, e)`,
+            ].join('\n'))
+            assert.deepStrictEqual(s.chkArrs, [['arr', null], ['vs', 'vs'], ['a', '<Identifier>'], ['b', '<TemplateLiteral>'], ['c', '<CallExpression>']])
+        })
+
         it('throw: new 以外之對象(變數、呼叫、成員)被分類', function() {
             let s = scanCode('function f() { throw new Error("a") }\nfunction g(e) { throw e }\nfunction h(e) { throw wrap(e) }\nfunction k(e) { throw e.cause }')
             assert.deepStrictEqual(s.throws.map((v) => v.kind), ['New', 'Other:Identifier', 'Other:CallExpression', 'Other:MemberExpression'])
@@ -351,12 +369,33 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
 
     })
 
-    it('掃描範圍: src 內 .mjs 檔 38 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
-        assert.strictEqual(files.length, 38, `掃描檔數(實際 ${files.length})`)
+    it('掃描範圍: src 內 .mjs 檔 39 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
+        assert.strictEqual(files.length, 39, `掃描檔數(實際 ${files.length})`)
         assert.ok(scans['chkArr.mjs'].errArgs.length === 1, 'chkArr 應掃到 Error 站點(arr 之固定訊息)')
         assert.ok(scans['calcAtr.mjs'].errArgs.length >= 4, 'calcAtr 應掃到 Error 站點')
         assert.deepStrictEqual(scans['calcAtr.mjs'].errArgs.filter((v) => v.kind === 'Template' && v.exprs.length > 0).map((v) => v.exprs[0]), ['i', 'i', 'i - 1'])
         assert.ok(scans['dataConvert.mjs'].errArgs.length >= 10)
+    })
+
+    it('E5 chkArr 之呼叫站逐檔釘住: 各 calc 為 chkArr(arr)(參數名預設 arr); helper 之第 2 引數為與第 1 引數同名之字串字面值(訊息之參數名不得為變數或輸入值; 第 899 項)', function() {
+        let got = {}
+        files.forEach((f) => {
+            if (scans[f].chkArrs.length > 0) {
+                got[f] = scans[f].chkArrs
+            }
+        })
+        let exp = {}
+        files.filter((f) => /^calc[A-Z]/.test(f)).forEach((f) => {
+            if (f !== 'chkArr.mjs') {
+                exp[f] = [['arr', null]]
+            }
+        })
+        exp['caEma.mjs'] = [['vs', 'vs']]
+        exp['pickValue.mjs'] = [['arr', 'arr']]
+        exp['dataConvert.mjs'] = [['methods', 'methods'], ['arrOhlc', 'arrOhlc']]
+        exp['dataCalibrate.mjs'] = [['arrSrc', 'arrSrc'], ['arrRef', 'arrRef'], ['pairs', 'pairs']]
+        assert.strictEqual(Object.keys(exp).length, 34, 'calc 30 個 + helper 4 檔')
+        assert.deepStrictEqual(got, exp)
     })
 
     it('E4 src 內無 console 之使用(含別名、解構、括號存取; 註解與 JSDoc 範例不計)', function() {

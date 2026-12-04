@@ -9,6 +9,7 @@ import calcAdx from './calcAdx.mjs'
 import calcAtr from './calcAtr.mjs'
 import calcAts from './calcAts.mjs'
 import calcBbpb from './calcBbpb.mjs'
+import calcBreakAge from './calcBreakAge.mjs'
 import calcCandle from './calcCandle.mjs'
 import calcCvd from './calcCvd.mjs'
 import calcDirChange from './calcDirChange.mjs'
@@ -48,6 +49,7 @@ let r = {
     calcAtr,
     calcAts,
     calcBbpb,
+    calcBreakAge,
     calcCandle,
     calcCvd,
     calcDirChange,

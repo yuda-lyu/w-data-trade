@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#caEma">caEma</a></li><li><a href="global.html#calcAdx">calcAdx</a></li><li><a href="global.html#calcAtr">calcAtr</a></li><li><a href="global.html#calcAts">calcAts</a></li><li><a href="global.html#calcBbpb">calcBbpb</a></li><li><a href="global.html#calcCandle">calcCandle</a></li><li><a href="global.html#calcCvd">calcCvd</a></li><li><a href="global.html#calcDirChange">calcDirChange</a></li><li><a href="global.html#calcDirChangeAdp">calcDirChangeAdp</a></li><li><a href="global.html#calcDonchian">calcDonchian</a></li><li><a href="global.html#calcDown">calcDown</a></li><li><a href="global.html#calcEma">calcEma</a></li><li><a href="global.html#calcFlow">calcFlow</a></li><li><a href="global.html#calcIchimoku">calcIchimoku</a></li><li><a href="global.html#calcKdj">calcKdj</a></li><li><a href="global.html#calcKeltner">calcKeltner</a></li><li><a href="global.html#calcKlr">calcKlr</a></li><li><a href="global.html#calcLinFit">calcLinFit</a></li><li><a href="global.html#calcMa">calcMa</a></li><li><a href="global.html#calcMacd">calcMacd</a></li><li><a href="global.html#calcMfi">calcMfi</a></li><li><a href="global.html#calcMomz">calcMomz</a></li><li><a href="global.html#calcObv">calcObv</a></li><li><a href="global.html#calcOrig">calcOrig</a></li><li><a href="global.html#calcRsi">calcRsi</a></li><li><a href="global.html#calcSupertrend">calcSupertrend</a></li><li><a href="global.html#calcVec">calcVec</a></li><li><a href="global.html#calcVolx">calcVolx</a></li><li><a href="global.html#calcVortex">calcVortex</a></li><li><a href="global.html#calcVwap">calcVwap</a></li><li><a href="global.html#chkIntervalSec">chkIntervalSec</a></li><li><a href="global.html#dataCalibrate">dataCalibrate</a></li><li><a href="global.html#dataConvert">dataConvert</a></li><li><a href="global.html#periodInfo">periodInfo</a></li><li><a href="global.html#pickValue">pickValue</a></li><li><a href="global.html#readIntervalSec">readIntervalSec</a></li><li><a href="global.html#resolvePeriods">resolvePeriods</a></li><li><a href="global.html#spanLabelOf">spanLabelOf</a></li><li><a href="global.html#spanSecOf">spanSecOf</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#caEma">caEma</a></li><li><a href="global.html#calcAdx">calcAdx</a></li><li><a href="global.html#calcAtr">calcAtr</a></li><li><a href="global.html#calcAts">calcAts</a></li><li><a href="global.html#calcBbpb">calcBbpb</a></li><li><a href="global.html#calcBreakAge">calcBreakAge</a></li><li><a href="global.html#calcCandle">calcCandle</a></li><li><a href="global.html#calcCvd">calcCvd</a></li><li><a href="global.html#calcDirChange">calcDirChange</a></li><li><a href="global.html#calcDirChangeAdp">calcDirChangeAdp</a></li><li><a href="global.html#calcDonchian">calcDonchian</a></li><li><a href="global.html#calcDown">calcDown</a></li><li><a href="global.html#calcEma">calcEma</a></li><li><a href="global.html#calcFlow">calcFlow</a></li><li><a href="global.html#calcIchimoku">calcIchimoku</a></li><li><a href="global.html#calcKdj">calcKdj</a></li><li><a href="global.html#calcKeltner">calcKeltner</a></li><li><a href="global.html#calcKlr">calcKlr</a></li><li><a href="global.html#calcLinFit">calcLinFit</a></li><li><a href="global.html#calcMa">calcMa</a></li><li><a href="global.html#calcMacd">calcMacd</a></li><li><a href="global.html#calcMfi">calcMfi</a></li><li><a href="global.html#calcMomz">calcMomz</a></li><li><a href="global.html#calcObv">calcObv</a></li><li><a href="global.html#calcOrig">calcOrig</a></li><li><a href="global.html#calcRsi">calcRsi</a></li><li><a href="global.html#calcSupertrend">calcSupertrend</a></li><li><a href="global.html#calcVec">calcVec</a></li><li><a href="global.html#calcVolx">calcVolx</a></li><li><a href="global.html#calcVortex">calcVortex</a></li><li><a href="global.html#calcVwap">calcVwap</a></li><li><a href="global.html#chkIntervalSec">chkIntervalSec</a></li><li><a href="global.html#dataCalibrate">dataCalibrate</a></li><li><a href="global.html#dataConvert">dataConvert</a></li><li><a href="global.html#periodInfo">periodInfo</a></li><li><a href="global.html#pickValue">pickValue</a></li><li><a href="global.html#readIntervalSec">readIntervalSec</a></li><li><a href="global.html#resolvePeriods">resolvePeriods</a></li><li><a href="global.html#spanLabelOf">spanLabelOf</a></li><li><a href="global.html#spanSecOf">spanSecOf</a></li></ul>
     
 </nav>
 
@@ -143,14 +143,14 @@
     <dd class="tag-description"><ul class="dummy"><li><p>計算指數移動平均EMA(Exponential Moving Average)序列</p>
 <p>平滑係數alpha=2/(len+1)；種子ema0為輸入前len筆value之簡單算術平均，對應輸出第0筆，其time為vs[len-1].time
 第0筆物件僅有{time,param}(無value/diff/ratio，為既有現象)；第1筆起(對應輸入索引len起)物件為{time,value,diff,ratio,param}，diff為ema減現值，ratio為diff除以現值(現值為0時給0)
-輸入vs筆數不足len時回傳空陣列；len非數值時拋出例外</p>
+vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array</code>，含未給、null、{}、數字、字串、類陣列物件與TypedArray等，先於len與opt之檢核)；輸入vs筆數不足len(含空陣列)時回傳空陣列；len非數值時拋出例外</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-caEma.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="caEma.mjs.html">caEma.mjs</a>, <a href="caEma.mjs.html#line41">line 41</a>
+        <a href="caEma.mjs.html">caEma.mjs</a>, <a href="caEma.mjs.html#line42">line 42</a>
     </li></ul></dd>
     
 
@@ -260,7 +260,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入數值序列，各元素為{time,value}</p></td>
+            <td class="description last"><p>輸入數值序列(必須參數，須為陣列，否則throw <code>invalid vs: must be an array</code>；空陣列為無資料，回傳空陣列)，各元素為{time,value}</p></td>
         </tr>
 
     
@@ -2562,6 +2562,468 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
         
 <div class="param-desc">
     <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,BBpctB,BBwidth,BBwidthChange,BBwidthMod,BBwidthChangeMod}</p>
+</div>
+
+
+
+<dl class="param-type">
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">Promise</span>
+
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+        
+            
+
+    
+
+    <h4 class="name" id="calcBreakAge"><span class="type-signature"></span>calcBreakAge<span class="signature">(arr, key, opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Promise}</span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>計算各期別之距上次收盤突破前段區間之根數breakAge(Break Age，不帶正負號，含上限)</p>
+<p>只用High、Low、Close，逐根且只看到當根(含)以前之資料(因果)。記號：各期之len為前段區間之根數、cap為根數之上限，皆以根數計
+前段區間為當根之前len根(第k-len至k-1根，不含當根)，其最高High記為up(k)、最低Low記為dn(k)，即calcDonchian於opt.excludeCurrent為true時之視窗；第k根(k至少為len)判定為突破：Close(k)&gt;up(k)或Close(k)&lt;dn(k)，嚴格不等(等於不算突破)，上破與下破不分
+欄位breakAge(第k根)=min(k-j, cap)：j為不大於k之最近一根突破根(當根突破則j=k，值為0)，k-j為距上次突破之根數，超過cap者取cap；不帶正負號(上破與下破同)
+各期第一筆為第一次突破之根(輸入索引至少為len，值為0)，其前無值(該期vs自第一次突破之根起)，其後逐根對齊至最後一根(自此起每根皆有值，不會再中斷)；資料筆數n不大於len或未曾突破者，該期vs回空陣列
+與calcDonchian之關係：視窗同calcDonchian之opt.excludeCurrent為true，但calcDonchian不輸出突破判定與其新近程度(其dcPctB於視窗內高低全相同、寬度為0時定為0.5，無法表示突破)，且為單點之視窗統計、無「上次突破」之狀態，故另立本函數，不改calcDonchian之任何輸出
+輸出皆為0至cap之整數；檢核通過之輸入下不輸出NaN或Infinity
+成品之對照：本函數依使用端經確認之版本逐位重現(日線成品之窗為7根、cap為60，4小時線成品之窗為42根、cap為360)。兩個成品對非有限值之處理互異(日線成品以比較略過非數，窗內全為非數時視為突破，High為Infinity時另判下緣；4小時線成品之單調佇列遇非數時清空其前之值，窗之最大或最小為非有限時該根不判突破)，本函數則對High、Low、Close要求為正之有限數並於不符時整批reject，故不重現其非有限值之行為，二者於有效輸入下逐位相同
+計算以單調佇列取滑動窗之最大High與最小Low(逐根只作比較、不作算術，故與價格之量級無關，亦不受浮點捨入影響)，各期之時間與空間皆為O(n)，不委由外部套件(查核見規則帳本R-BRK-07、R-BRK-08)</p>
+<p>證據之等級(供參考之實例，非對任何標的皆成立；換標的、週期、期間或真值之標註方法與參數，結果可能不同甚至相反，使用方須以自己之資料與真值之定義重驗)：
+使用端之研究以加密貨幣(USDT計價現貨K線)之數十個標的，經設計段、時間上不重疊之確認段(含未參與設計之標的)與更早之前段共三段之檢定，確認breakAge較大者較常處於「7日尺度之無趨勢」之狀態(breakAge為趨勢存在與否之線索，方向為根數越多越可能無趨勢)，兩個週期皆經確認：(1)日線(台北時間日界)之len=7、cap=60(須以opt.kp: { '7day': { len: 7, cap: 60 } }自訂，不在內建表)；(2)每根4小時之len=42、cap=360(內建表之'7day'；兩者皆為7日與60日之等時長)
+真值之標註為w-trade-trend之trendSegments(對日線對數收盤，尺度為7日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬7日尺度之無趨勢」(trendStates為0)；4小時線以其所屬之日對位；breakAge先換成同標的、前180日之滾動位階再判定
+評估之方法：扣除簡單基準(-|ln(收盤÷7日均收盤)|)之分層AUC增量、對參照指標之增量、循環位移與合成資料之對照，三段皆通過
+對參數之依賴(方向性之描述)：前段區間之窗(len)等於目標之尺度(7日)時區隔最強，窗為尺度之約一半或兩倍時減弱；上限(cap)不小於尺度時保留突破後停留之久暫，上限過小(如1)則退化為當根是否突破；其他窗、其他上限未經逐一檢定
+上限於驗證之資料上未生效：兩個經確認之設定(上限60、360)於驗證之各段資料上皆無任何值達到上限，經確認者實際上等於未封頂之齡，上限之值本身未經檢定；上限只在更長之無突破段(如停滯、流動性低之標的)才生效
+已知限制：增量集中於收盤接近同尺度均線之根；未曾突破前無值；路徑相依程度低(每根之窗只看其前len根，每根之值只取決於當根與其前cap+len根之資料與「是否曾有突破」：更早之資料只決定長期無突破時之值為cap或無值；起點較晚之序列只是較晚才有值，有值之處與完整序列逐位相同)
+換標的或換真值時須重驗之項目：標的之類型與流動性；K線週期(內建表為每根4小時之42根、cap 360，日線之7根、cap 60須以opt.kp自訂)；資料期間；真值之標註方法與參數(趨勢之尺度、q、minSlope、minR2)與目標；位階之處理(滾動窗長、是否分相位)；簡單基準之選擇；對參照指標之增量；len與cap之選擇(窗與目標尺度之比、上限與尺度之比)；增量是否仍集中於收盤接近均線之根
+本套件只提供計算，不保證於其他資料或用途仍成立，亦不宣稱為有效之因子或預測量</p>
+<p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcBreakAge.test.mjs">Github</a></p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="calcBreakAge.mjs.html">calcBreakAge.mjs</a>, <a href="calcBreakAge.mjs.html#line74">line 74</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-examples">Example</h5>
+    
+    <pre class="prettyprint"><code>let arr = [    { time: '2020-01-01T00:00:00', High: 10, Low: 8, Close: 9 },    { time: '2020-01-02T00:00:00', High: 10, Low: 8, Close: 9 },    { time: '2020-01-03T00:00:00', High: 12, Low: 9, Close: 11.5 },    { time: '2020-01-04T00:00:00', High: 12.5, Low: 11, Close: 12 },    { time: '2020-01-05T00:00:00', High: 12, Low: 10.5, Close: 11 },    { time: '2020-01-06T00:00:00', High: 11.5, Low: 10, Close: 10.2 },    { time: '2020-01-07T00:00:00', High: 10.5, Low: 10, Close: 10.1 },    { time: '2020-01-08T00:00:00', High: 10.5, Low: 10, Close: 10.2 },    { time: '2020-01-09T00:00:00', High: 10.5, Low: 10, Close: 10.3 },]calcBreakAge(arr, 'Close', { kp: { '2day': { len: 2, cap: 2 } } })    .then((rs) => {        console.log(rs[0])        // => {        //   period: '2day',        //   len: 2,        //   vs: [        //     { time: '2020-01-03T00:00:00', breakAge: 0 },        //     { time: '2020-01-04T00:00:00', breakAge: 1 },        //     { time: '2020-01-05T00:00:00', breakAge: 2 },        //     { time: '2020-01-06T00:00:00', breakAge: 0 },        //     { time: '2020-01-07T00:00:00', breakAge: 1 },        //     { time: '2020-01-08T00:00:00', breakAge: 2 },        //     { time: '2020-01-09T00:00:00', breakAge: 2 }        //   ]        // }    })</code></pre>
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>arr</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>，含未給、null、{}、數字、字串等；空陣列為無資料，各期vs為空陣列)，各元素需含time、High、Low、Close欄位(time原樣帶至輸出、不檢核)，High、Low、Close皆須為正之有限數(數字字串不收)且Low&lt;=Close&lt;=High，否則reject(任一根無效即整批reject，含最後一次突破之後者；訊息不含輸入值)</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>key</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入計算所用數值欄位名稱字串，目前未實際使用(內部固定採用High、Low、Close)，不檢核</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>opt</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Object</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>{}</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject <code>invalid opt: must be a readable object</code>，除下列週期換算相關鍵外本指標無其他可用設定鍵</p>
+                <h6>Properties</h6>
+                
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>intervalSec</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Number</span>
+|
+
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>14400</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數與上限不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時42根之期為'42day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>kp</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Object</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為{ len, cap }參數物件(len為至少1之整數根數，數字字串轉為數值；cap為根數之上限，須為至少1之整數(數值或數字字串)，數字字串轉為數值，不可缺，可小於len)，給予時不換算，預設採內建週期表{ '7day': { len: 42, cap: 360 } }，非預期之輸入(非物件、空物件、任一值非正整數且非根數欄有效之參數物件)視為未給；值為正整數(無cap)、或參數物件之len缺漏、cap缺漏或無效者reject(給了而不適用於本指標之週期表若改用內建表，期別與標籤將與呼叫端所要不同，故不依非預期視為未給)；整張表先判是否非預期，通過後才檢各值</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>debug</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Boolean</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>false</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>funLog</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">function</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+            </td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-returns">Returns:</h5>
+
+        
+<div class="param-desc">
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,breakAge}</p>
 </div>
 
 
@@ -14963,14 +15425,14 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
 防churn: 需(score0-scoreBest)/score0 &gt; threshold，且(score0-scoreBest) &gt; thresholdAbs，兩者皆達門檻才採納搜尋結果，否則optMethod維持optMethodInit
 opt.params與opt.keyIn決定搜尋之參數與傳入calcFn之欄位，屬跨套件規格K3之例外：給了而無效即reject固定訊息(不含輸入值)、不改用預設；其餘opt鍵經wsemi之getOptReader宣告(K3、K4、V11)：非預期之opt輸入視為未給、改用預設
 optMethodInit與opt.optMethodRef之intervalSec(每根秒數，見resolvePeriods)給了而無效時，於任何計算(calcFn之呼叫)之前即reject(訊息同calc)，兩者須為一般物件(原型為Object.prototype或null；類別實例等非一般物件reject <code>invalid opt: must be a readable object</code>，同calc)；未給時行為與既有相同；intervalSec為固定之每根時長，不是校正參數，須以opt.params排除(預設params為optMethodInit全部鍵)
-必須參數(calcFn、arrSrc、arrRef、pairs、optMethodInit)給錯值即reject，依此次序檢核、報第一個無效者，先於pairs元素與opt之檢核及任何計算(calcFn不被呼叫)；訊息依跨套件規格V19(<code>invalid &lt;名稱&gt;: must &lt;種類&gt;</code>，固定詞彙、不含輸入值)：<code>invalid calcFn: must be a function</code>、<code>invalid arrSrc: must be a non-empty array</code>、<code>invalid arrRef: must be a non-empty array</code>、<code>invalid pairs: must be a non-empty array</code>、<code>invalid optMethodInit: must be a non-empty object</code></p>
+必須參數(calcFn、arrSrc、arrRef、pairs、optMethodInit)給錯值即reject，依此次序檢核、報第一個無效者，先於pairs元素與opt之檢核及任何計算(calcFn不被呼叫)；訊息依跨套件規格V19(<code>invalid &lt;名稱&gt;: must &lt;種類&gt;</code>，固定詞彙、不含輸入值)：<code>invalid calcFn: must be a function</code>、<code>invalid arrSrc: must be a non-empty array</code>、<code>invalid arrRef: must be a non-empty array</code>、<code>invalid pairs: must be a non-empty array</code>、<code>invalid optMethodInit: must be a non-empty object</code>(arrSrc、arrRef、pairs不是陣列者之訊息為<code>invalid &lt;名稱&gt;: must be an array</code>，上列non-empty之訊息只用於是陣列但為空者, 含只有一個無效元素之陣列如[null])</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-dataCalibrate.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dataCalibrate.mjs.html">dataCalibrate.mjs</a>, <a href="dataCalibrate.mjs.html#line94">line 94</a>
+        <a href="dataCalibrate.mjs.html">dataCalibrate.mjs</a>, <a href="dataCalibrate.mjs.html#line95">line 95</a>
     </li></ul></dd>
     
 
@@ -15149,7 +15611,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
                 </td>
             
 
-            <td class="description last"><p>輸入來源側(src)之K線陣列，須為非空陣列，否則reject <code>invalid arrSrc: must be a non-empty array</code></p></td>
+            <td class="description last"><p>輸入來源側(src)之K線陣列，須為非空陣列；不是陣列者reject <code>invalid arrSrc: must be an array</code>，空陣列reject <code>invalid arrSrc: must be a non-empty array</code></p></td>
         </tr>
 
     
@@ -15185,7 +15647,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
                 </td>
             
 
-            <td class="description last"><p>輸入參考側(ref)之K線陣列，須為非空陣列，否則reject <code>invalid arrRef: must be a non-empty array</code></p></td>
+            <td class="description last"><p>輸入參考側(ref)之K線陣列，須為非空陣列；不是陣列者reject <code>invalid arrRef: must be an array</code>，空陣列reject <code>invalid arrRef: must be a non-empty array</code></p></td>
         </tr>
 
     
@@ -15221,7 +15683,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
                 </td>
             
 
-            <td class="description last"><p>輸入兩側keyOut對應表，元素為{keyOutSrc,keyOutRef}物件或字串(代表兩側同名之縮寫)，元素之keyOutSrc、keyOutRef須為非空字串，否則reject固定訊息<code>invalid pairs[i].keyOutSrc: must be a non-empty string</code>或<code>invalid pairs[i].keyOutRef: must be a non-empty string</code>(i為元素之索引，不含輸入值)</p></td>
+            <td class="description last"><p>輸入兩側keyOut對應表，須為非空陣列(不是陣列者reject <code>invalid pairs: must be an array</code>，空陣列reject <code>invalid pairs: must be a non-empty array</code>)，元素為{keyOutSrc,keyOutRef}物件或字串(代表兩側同名之縮寫)，元素之keyOutSrc、keyOutRef須為非空字串，否則reject固定訊息<code>invalid pairs[i].keyOutSrc: must be a non-empty string</code>或<code>invalid pairs[i].keyOutRef: must be a non-empty string</code>(i為元素之索引，不含輸入值)</p></td>
         </tr>
 
     
@@ -15730,13 +16192,13 @@ deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別�
 同一次呼叫內各method之optMethod.intervalSec須相同(未給視為14400，數字字串與數值視為同值)，否則reject <code>invalid methods[i].optMethod.intervalSec: must be the same in every method</code>(i為第一個與先前不一致者之索引)，以免不同每根時長之序列靜默寫進同一資料夾；各method之optMethod.intervalSec皆未給時行為與既有相同
 最終計算全期攤平後序列(各期以其自己之常數正規化後)之avg、std、min、max，另增n、median、q25、q75與periods(依各期次序之陣列，各元素{period,len,n,avg,std,min,max,median,q25,q75}為該期正規化後序列之統計)，彙整為單筆結果；nm為{avg:0,std:1}且未給byPeriod時，periods即為各期原值之統計
 回傳列與periods之全部統計(n、avg、std、min、max、median、q25、q75)只取有限數值：NaN、±Infinity與非數值皆不計入(例如nm.std極小使正規化後溢位為±Infinity者亦不計入)，n為有限值之個數，avg與std用w-statistic之arrAverage與arrStd(取用之母體相同)，min與max為有限值中之極值，median、q25、q75為第7型分位數(排序後h=(n-1)<em>q，x[floor(h)]+(h-floor(h))</em>(x[floor(h)+1]-x[floor(h)])，n為1時即該值)；n為0者(無有限值)其餘統計欄皆為null，回傳列之min與max亦然；正規化本身不變，非有限之值仍照常逐值寫出
-必須參數(name、symbol、interval、cointpe、keyKind、methods、arrOhlc、kp、fdSelfData)給錯值即reject，先於任何計算(含opt.funAddKeysIn與calc)與寫檔(含opt.denyOutput為true時)，依此次序檢核、報第一個無效者；訊息依跨套件規格V19(<code>invalid &lt;名稱&gt;: must &lt;種類&gt;</code>，固定詞彙、不含輸入值，不以console輸出)：<code>invalid name: must be a non-empty string</code>、<code>invalid symbol: must be a non-empty string</code>、<code>invalid interval: must be a non-empty string</code>、<code>invalid cointpe: must be a non-empty string</code>、<code>invalid keyKind: must be a non-empty string</code>(cointpe與keyKind另見上之檔名段規則)、<code>invalid methods: must be a non-empty array</code>、<code>invalid arrOhlc: must be a non-empty array</code>、<code>invalid kp: must be a non-empty object</code>、<code>invalid fdSelfData: must be a non-empty string</code>與<code>invalid fdSelfData: must not contain a NUL character</code>(fdSelfData以wsemi之chkPath判定，判準為非空字串且不含NUL字元)</p></li></ul></dd>
+必須參數(name、symbol、interval、cointpe、keyKind、methods、arrOhlc、kp、fdSelfData)給錯值即reject，先於任何計算(含opt.funAddKeysIn與calc)與寫檔(含opt.denyOutput為true時)，依此次序檢核、報第一個無效者；訊息依跨套件規格V19(<code>invalid &lt;名稱&gt;: must &lt;種類&gt;</code>，固定詞彙、不含輸入值，不以console輸出)：<code>invalid name: must be a non-empty string</code>、<code>invalid symbol: must be a non-empty string</code>、<code>invalid interval: must be a non-empty string</code>、<code>invalid cointpe: must be a non-empty string</code>、<code>invalid keyKind: must be a non-empty string</code>(cointpe與keyKind另見上之檔名段規則)、<code>invalid methods: must be a non-empty array</code>、<code>invalid arrOhlc: must be a non-empty array</code>(此二者為陣列但為空; 不是陣列者為<code>invalid methods: must be an array</code>、<code>invalid arrOhlc: must be an array</code>)、<code>invalid kp: must be a non-empty object</code>、<code>invalid fdSelfData: must be a non-empty string</code>與<code>invalid fdSelfData: must not contain a NUL character</code>(fdSelfData以wsemi之chkPath判定，判準為非空字串且不含NUL字元)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dataConvert.mjs.html">dataConvert.mjs</a>, <a href="dataConvert.mjs.html#line238">line 238</a>
+        <a href="dataConvert.mjs.html">dataConvert.mjs</a>, <a href="dataConvert.mjs.html#line239">line 239</a>
     </li></ul></dd>
     
 
@@ -16069,7 +16531,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入指標方法設定陣列，須為非空陣列(否則reject <code>invalid methods: must be a non-empty array</code>)，各元素為{method,deals,optMethod}，method需存在於kp，deals為{keyIn,keyOut,nm:{avg,std,byPeriod}}之陣列(byPeriod為選配，見上)，optMethod為傳入calc函式之opt(可選，預設{}；須為一般物件，undefined與null視為未給，其餘非一般物件於任何計算與寫檔前reject <code>invalid opt: must be a readable object</code>，同calc；其intervalSec之檢核見下)</p></td>
+            <td class="description last"><p>輸入指標方法設定陣列，須為非空陣列(不是陣列者reject <code>invalid methods: must be an array</code>，空陣列reject <code>invalid methods: must be a non-empty array</code>)，各元素為{method,deals,optMethod}，method需存在於kp，deals為{keyIn,keyOut,nm:{avg,std,byPeriod}}之陣列(byPeriod為選配，見上)，optMethod為傳入calc函式之opt(可選，預設{}；須為一般物件，undefined與null視為未給，其餘非一般物件於任何計算與寫檔前reject <code>invalid opt: must be a readable object</code>，同calc；其intervalSec之檢核見下)</p></td>
         </tr>
 
     
@@ -16105,7 +16567,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列，須為非空陣列，否則reject <code>invalid arrOhlc: must be a non-empty array</code></p></td>
+            <td class="description last"><p>輸入K線陣列，須為非空陣列；不是陣列者reject <code>invalid arrOhlc: must be an array</code>，空陣列reject <code>invalid arrOhlc: must be a non-empty array</code></p></td>
         </tr>
 
     
@@ -16730,13 +17192,13 @@ opt.intervalSec未給時視為每根4hr：每根1day之標籤須給opt.intervalS
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>由K線陣列取出指定欄位之數值序列(各calc轉換輸入資料所用之helper)</p>
 <p>逐根取time(須為字串)與key欄之值(須為有效數字，數字字串轉為數值)，time非字串或值非有效數字之根略過；有效值之絕對值超過1e15即throw
-必須參數給錯值即throw，依此次序檢核、先檢arr再檢key，訊息依跨套件規格V19(固定詞彙、不含輸入值)：<code>invalid arr: must be a non-empty array</code>、<code>invalid key: must be a non-empty string</code>、<code>invalid arr[i][key]: must be a number with an absolute value of at most 1e15</code>(i為原陣列索引)</p></li></ul></dd>
+必須參數給錯值即throw，依此次序檢核、先檢arr再檢key，訊息依跨套件規格V19(固定詞彙、不含輸入值)：<code>invalid arr: must be an array</code>(arr不是陣列)、<code>invalid arr: must be a non-empty array</code>(arr是陣列但為空，含只有一個無效元素之陣列如[null])、<code>invalid key: must be a non-empty string</code>、<code>invalid arr[i][key]: must be a number with an absolute value of at most 1e15</code>(i為原陣列索引)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="pickValue.mjs.html">pickValue.mjs</a>, <a href="pickValue.mjs.html#line28">line 28</a>
+        <a href="pickValue.mjs.html">pickValue.mjs</a>, <a href="pickValue.mjs.html#line29">line 29</a>
     </li></ul></dd>
     
 
@@ -16830,7 +17292,7 @@ opt.intervalSec未給時視為每根4hr：每根1day之標籤須給opt.intervalS
 
             
 
-            <td class="description last"><p>輸入K線陣列，須為非空陣列，否則throw <code>invalid arr: must be a non-empty array</code></p></td>
+            <td class="description last"><p>輸入K線陣列，須為非空陣列；不是陣列者throw <code>invalid arr: must be an array</code>，空陣列(含只有一個無效元素之陣列，如[null]、[''])throw <code>invalid arr: must be a non-empty array</code></p></td>
         </tr>
 
     
@@ -17952,7 +18414,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 04 2026 19:21:31 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Dec 04 2026 21:29:16 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

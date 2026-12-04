@@ -2,6 +2,7 @@ import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
 import meanBy from 'lodash-es/meanBy.js'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
+import chkArr from './chkArr.mjs'
 
 
 /**
@@ -9,11 +10,11 @@ import getOptReader from 'wsemi/src/getOptReader.mjs'
  *
  * 平滑係數alpha=2/(len+1)；種子ema0為輸入前len筆value之簡單算術平均，對應輸出第0筆，其time為vs[len-1].time
  * 第0筆物件僅有{time,param}(無value/diff/ratio，為既有現象)；第1筆起(對應輸入索引len起)物件為{time,value,diff,ratio,param}，diff為ema減現值，ratio為diff除以現值(現值為0時給0)
- * 輸入vs筆數不足len時回傳空陣列；len非數值時拋出例外
+ * vs為必須參數且須為陣列(否則throw `invalid vs: must be an array`，含未給、null、{}、數字、字串、類陣列物件與TypedArray等，先於len與opt之檢核)；輸入vs筆數不足len(含空陣列)時回傳空陣列；len非數值時拋出例外
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-caEma.test.mjs Github}
  * @function
- * @param {Array} vs 輸入數值序列，各元素為{time,value}
+ * @param {Array} vs 輸入數值序列(必須參數，須為陣列，否則throw `invalid vs: must be an array`；空陣列為無資料，回傳空陣列)，各元素為{time,value}
  * @param {Number} len 輸入計算所用之期數(K線根數)
  * @param {Object} [opt={}] 輸入設定物件，預設{}
  * @param {Boolean} [opt.norm=false] 輸入是否將param改為(EMA-現值)/現值布林值，預設false；只收true與false(不收1、0、'true'、'y'等)，非預期之輸入視為未給而改用預設，opt.debug恰為true時警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn)
@@ -39,6 +40,9 @@ import getOptReader from 'wsemi/src/getOptReader.mjs'
  *
  */
 let caEma = (vs, len, opt = {}) => {
+
+    //check, vs為必須參數: 須為陣列(先於len與opt)
+    chkArr(vs, 'vs')
 
     //check
     if (!isNumber(len)) {

@@ -170,13 +170,13 @@ describe('pickValue', function() {
     })
 
     it('arr 非陣列時 throw', function() {
-        //訊息依跨套件規格 V19(第 795 項最末輪起逐字; 原為 invalid arr、invalid key, 以正則比對); 全部無效值見 unit-argsV19
+        //訊息依跨套件規格 V19(第 795 項最末輪起逐字; 原為 invalid arr、invalid key, 以正則比對); 非陣列之訊息自排程第 899 項起同各 calc; 全部無效值見 unit-argsV19、unit-argsArr
         assert.throws(() => {
             pickValue('not-an-array', 'Close')
-        }, { message: 'invalid arr: must be a non-empty array' })
+        }, { message: 'invalid arr: must be an array' })
         assert.throws(() => {
             pickValue(undefined, 'Close')
-        }, { message: 'invalid arr: must be a non-empty array' })
+        }, { message: 'invalid arr: must be an array' })
     })
 
     it('arr 為空陣列時 throw (wsemi isearr 判定空陣列為無效)', function() {
