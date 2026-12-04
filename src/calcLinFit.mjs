@@ -14,7 +14,9 @@ import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
  * 計算委由w-statistic之rollingCorr(x為各根之序號0至n-1、y為lc、視窗len，每個視窗各減去首值並以2之冪縮放後經simple-statistics之sampleCorrelation計算，不用滾動和)，本函數只做輸入檢測、期別表、輸出形狀與全同視窗之處置，與rollingCorr之平方之差異只在視窗內y全相同時(rollingCorr為NaN)回0
  * 各期第一筆對應輸入索引len-1，其後逐根對齊至最後一根，資料筆數n小於len時該期vs回空陣列
  * len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject)，rsq於資料充足時為有限數值(不輸出NaN或Infinity)
- * 證據之等級：使用端之研究(多標的、多段期間之檢定)確認，每根4hr、len為42根(期別'7day')時，rsq較低者較常處於「無趨勢」之狀態(rsq為趨勢存在與否之線索，方向為越低越可能無趨勢)；其他期別之rsq未經檢定，本套件只提供計算，不保證於其他資料或用途仍成立
+ * 證據之等級(供參考之實例，不是對任何標的皆成立之結論)：使用端之研究以加密貨幣(USDT計價現貨K線)之數十個標的，經設計段、時間上不重疊之確認段(含未參與設計之標的)與更早之前段共三段之檢定，確認rsq較低者較常處於「無趨勢」之狀態(rsq為趨勢存在與否之線索，方向為越低越可能無趨勢)，情境有二：(1)每根4hr、len為42根(期別'7day')；(2)每根1day、7根(以opt.kp: { '7day': 7 }自訂)
+ * 兩個情境之真值之標註皆為w-trade-trend之trendSegments(對日線收盤(台北日界)之對數分段，尺度為7日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬7日尺度之無趨勢」(trendStates為0)；rsq先換成同標的、同日內相位、前180日之滾動位階再判定；兩個情境之區隔力於三段皆另勝過calcMomz之er欄(效率比)：情境(1)對期別'7day'之er(同為42根，與rsq同窗長)，rsq對er以前180日之滾動線性迴歸之殘差，殘差較低者仍較常處於無趨勢；情境(2)對6日之er，在er之位階之同一層內及對其滾動迴歸之殘差，rsq較低者皆仍較常處於無趨勢
+ * 其他期別之rsq未經檢定；標的(市場、資產類別、流動性)、週期、資料期間，或真值之標註方法與參數不同時，結果可能不同甚至相反，使用方須以自己之資料與真值之定義重新檢驗；本套件只提供計算，不保證於其他資料或用途仍成立
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcLinFit.test.mjs Github}
  * @function
