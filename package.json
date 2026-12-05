@@ -1,9 +1,9 @@
 {
   "name": "w-data-trade",
-  "version": "1.0.93",
+  "version": "1.0.94",
   "main": "dist/w-data-trade.umd.js",
   "dependencies": {
-    "w-statistic": "^1.0.100",
+    "w-statistic": "^1.0.101",
     "wsemi": "^1.9.104"
   },
   "devDependencies": {
