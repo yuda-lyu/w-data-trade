@@ -369,8 +369,8 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
 
     })
 
-    it('掃描範圍: src 內 .mjs 檔 39 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
-        assert.strictEqual(files.length, 39, `掃描檔數(實際 ${files.length})`)
+    it('掃描範圍: src 內 .mjs 檔 40 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
+        assert.strictEqual(files.length, 40, `掃描檔數(實際 ${files.length})`)
         assert.ok(scans['chkArr.mjs'].errArgs.length === 1, 'chkArr 應掃到 Error 站點(arr 之固定訊息)')
         assert.ok(scans['calcAtr.mjs'].errArgs.length >= 4, 'calcAtr 應掃到 Error 站點')
         assert.deepStrictEqual(scans['calcAtr.mjs'].errArgs.filter((v) => v.kind === 'Template' && v.exprs.length > 0).map((v) => v.exprs[0]), ['i', 'i', 'i - 1'])
@@ -394,7 +394,7 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
         exp['pickValue.mjs'] = [['arr', 'arr']]
         exp['dataConvert.mjs'] = [['methods', 'methods'], ['arrOhlc', 'arrOhlc']]
         exp['dataCalibrate.mjs'] = [['arrSrc', 'arrSrc'], ['arrRef', 'arrRef'], ['pairs', 'pairs']]
-        assert.strictEqual(Object.keys(exp).length, 34, 'calc 30 個 + helper 4 檔')
+        assert.strictEqual(Object.keys(exp).length, 35, 'calc 31 個 + helper 4 檔')
         assert.deepStrictEqual(got, exp)
     })
 

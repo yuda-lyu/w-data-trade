@@ -38,6 +38,7 @@ let ks = [
     'calcMomz',
     'calcObv',
     'calcOrig',
+    'calcRangeCover',
     'calcRsi',
     'calcSupertrend',
     'calcVec',

@@ -134,6 +134,7 @@ let PRECHECK = [
     ['calcFlow', { len: 3 }, 'invalid opt.kp: must be an object of positive integers'],
     ['calcLinFit', 1, 'invalid opt.kp: must be an object of integers >= 2'],
     ['calcMomz', 1, 'invalid opt.kp: must be an object of integers >= 2'],
+    ['calcRangeCover', { len: 3 }, 'invalid opt.kp: must be an object of positive integers'],
     ['calcVolx', 1, 'invalid opt.kp: must be an object of integers >= 2'],
 ]
 
@@ -142,8 +143,8 @@ describe('週期表之鍵名: 各 calc(經 resolvePeriods)', function() {
 
     let arr = genOhlc(400)
 
-    it('站點全集: 讀週期表之 calc 為 calcOrig 以外之全部(29 個)', function() {
-        assert.strictEqual(CALCS.length, 29)
+    it('站點全集: 讀週期表之 calc 為 calcOrig 以外之全部(30 個)', function() {
+        assert.strictEqual(CALCS.length, 30)
     })
 
     for (let c of Object.keys(PARAM)) {

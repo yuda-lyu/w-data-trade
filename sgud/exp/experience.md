@@ -148,3 +148,11 @@
 106. **「差 1 ulp」之測試值須以相鄰浮點數構造並回驗**:`105 * (1 + Number.EPSILON)` 於 [64, 128) 之上半段是差 2 ulp,容許 1 ulp 違反之實作因此通過(外審抓出);用 `Float64Array`/`BigUint64Array` 之 `nextUp`,並斷言 `nextDown(x) === 基準`。反向:變異寫 `(1 + Number.EPSILON / 2)` 恰等於 1,是等價變異而非鑑別失敗,須改寫為加法 `x + x * Number.EPSILON / 2`。
 107. **同步函數之「拋 vs 回 rejected promise」**:以 `await fn()` 收集錯誤之輔助函數分不出兩者;同步 helper 用 `assert.throws`。
 108. **文件敘述之陷阱**:`opt.kp` 之 `len` 無效(0、負、非整數)是整張表非預期而改用內建表(`resolvePeriods` 之 `chkKp`),只有 `len` 缺漏與 `cap` 缺漏或無效才 reject——寫成「len 缺漏或無效即拒」即與行為不符;`tenkan` 等 `SCALE_KEYS` 由共用解析器檢查,不屬「其他鍵忽略」。
+
+## 兩案同版合併:`calcBreakAge` 之 `opt.rangeSrc` 與 `calcRangeCover`(2026-12-05)
+
+109. **兩份同基準之 patch 於共用檔衝突時,以 `git merge-file -p ours base theirs` 三方合併於暫存區**(base = 改前原檔,theirs = 乾淨原檔套第二份 patch 之結果),衝突段依兩案語意以腳本組裝,再逐行核對兩 patch 之增行皆在、刪行皆不在(例外逐一判讀);`git apply --3way` 會改動索引,不用.
+110. **兩案各自正確,合併後之交叉敘述仍可能錯**:以「他函數之行為」表述本函數性質者(「`calcBreakAge` 之 `breakAge` 為 0 者 `coverFrac` 必為 0」),在另一案給他函數加了選項(`'close'` 來源,只高於前段各收盤)後即不成立.同版合併時,Grep 兩函數名互相出現之句子,逐句對照對方之新選項,並以反例測試釘住條件(`unit-calcRangeCover` 之 C1 末段).
+111. **帳本之盤點指令寫入後從未實跑者會恆回 0 而舊值照抄**:未跳脫之 `(`、`?`(`Math.log(1 + th)`、`age > cap ? cap : age`)、改寫後已不存在之寫法、配到全部 calc 之寬樣式.合併改計數時以腳本解析帳本之 `Grep "…"` 指令逐條實跑(本輪一次更正 7 條),不要只改自己那一案之數字.
+112. **共用解析器層之「每鍵只讀一次」不能代表各 calc**:`calcRangeCover` 只經 `resolvePeriods`,植入「呼叫兩次」時全套照綠,須在 calc 自己之測試檔以 Proxy 計次;另有宣告選項之 calc 皆另建 `getOptReader`,`opt.debug`、`opt.funLog` 實讀兩次(量法:以 `getOwnPropertyDescriptor`、`get` 兩陷阱計次).
+113. **`npm install --offline` 之乾淨目錄安裝可能因快取缺某相依之 tarball 而 `ENOTCACHED`**(本輪為 `hash-wasm`):先以 `--prefer-offline` 於另一目錄安裝一次預熱快取,再對全新目錄 `--offline`.

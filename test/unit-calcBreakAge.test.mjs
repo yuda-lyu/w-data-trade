@@ -16,8 +16,9 @@ import { mkBars, mkRand, labelOf, assertFiniteRrs, assertCausal } from './unit-s
 //  B3 退化與極端: 平坦序列(永不嚴格突破)為 []; 高低收全同; 單根、筆數不足; len 為 1; cap 為 1(二元)、cap 小於 len、cap 極大(不封頂)
 //  B4 比較之精確性: 只作比較、不作算術, 故與價格之量級及相鄰兩值之相對差(至 1 ulp)無關
 //  B5 週期表 { len, cap }: 內建 { '7day': { len: 42, cap: 360 } }; opt.intervalSec 根數與上限不變、標籤換算; opt.kp 直接採用(值須為 { len, cap })
-//  B6 輸入: arr 須為陣列(否則 reject `invalid arr: must be an array`; 空陣列為無資料); High、Low、Close 須為正之有限數且 Low <= Close <= High, 任一根無效即整批 reject; 無其他選項
+//  B6 輸入: arr 須為陣列(否則 reject `invalid arr: must be an array`; 空陣列為無資料); High、Low、Close 須為正之有限數且 Low <= Close <= High, 任一根無效即整批 reject; 除 opt.rangeSrc(B8)外無其他選項
 //  B7 因果: 只用當根與其前之資料
+//  B8 區間之來源 opt.rangeSrc: 'hl'(預設, 即 B1 之定義)或 'close'(up(k) 取前 len 根之最高 Close、dn(k) 取最低 Close, 其餘皆同); 給了而不是此二值者 reject `invalid opt.rangeSrc: must be one of 'hl', 'close'`(K3 之例外, 決定突破之定義; 不改用預設、訊息不含傳入之值; undefined 與 null 為未給); 預設與未有此選項之版本逐位相同; close 之區間含於 hl 之區間 ⇒ hl 之突破必為 close 之突破, 反之不然
 
 
 let msgArr = 'invalid arr: must have a positive finite High, Low and Close in every element'
@@ -86,6 +87,22 @@ let refAge = (flags, cap) => {
 }
 let refBreak = (arr, len, cap) => refAge(refFlags(arr, len), cap)
 
+//refFlagsSrc, 參考解之一(B8; 依定義式逐根判定, 不用滑動窗之技巧): src 為 'hl'(前 len 根之 High 最大與 Low 最小)或 'close'(前 len 根之 Close 最大與最小); 前 len 根以 slice 取出再逐一比較
+let refFlagsSrc = (arr, len, src) => {
+    let hiOf = (x) => (src === 'close' ? x.Close : x.High)
+    let loOf = (x) => (src === 'close' ? x.Close : x.Low)
+    return arr.map((b, j) => {
+        if (j < len) {
+            return false
+        }
+        let w = arr.slice(j - len, j)
+        let up = w.reduce((a, x) => (hiOf(x) > a ? hiOf(x) : a), -Infinity)
+        let dn = w.reduce((a, x) => (loOf(x) < a ? loOf(x) : a), Infinity)
+        return b.Close > up || b.Close < dn
+    })
+}
+let refBreakSrc = (arr, len, cap, src) => refAge(refFlagsSrc(arr, len, src), cap)
+
 //assertSameAsRef, 某期之 vs 與參考解逐位置相同(NaN 之位置即 vs 無值之位置; vs 須自第一個有值之位置起連續, time 對位)
 let assertSameAsRef = (vs, arr, ref, msg) => {
     let n = arr.length
@@ -114,6 +131,12 @@ let vsOf = async(arr, len, cap) => (await calcBreakAge(arr, 'Close', kpOf(len, c
 
 //agesOf, 某期 vs 之 breakAge 序列
 let agesOf = (vs) => vs.map((v) => v.breakAge)
+
+//vsOfSrc, 單一期別(kpOf)並指定 opt.rangeSrc 之 vs(B8)
+let vsOfSrc = async(arr, len, cap, src) => (await calcBreakAge(arr, 'Close', { ...kpOf(len, cap), rangeSrc: src }))[0].vs
+
+//MSG_SRC, opt.rangeSrc 無效時之固定訊息(B8)
+let msgSrc = `invalid opt.rangeSrc: must be one of 'hl', 'close'`
 
 //snapBars, 快照用之確定性資料(只用四則運算、Math.floor、Math.max、Math.min 與整數線性同餘亂數, 不用超越函數; 與產生快照之腳本逐字相同): 隨機漫步, 分段切換低波動與高波動、向上與向下之漂移, 另有凍結段(與前一根逐值相同, 永不嚴格突破)
 let snapBars = (n, seed) => {
@@ -160,6 +183,48 @@ let SNAPS = [
     { len: 5, cap: 2, n: 800, seed: 7, nVal: 795, first: 5, nZero: 336, nCap: 447, head: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sha: 'f94bfe3b210027a69fef3d3c04ee545c20270c158440d8bc96abc409c06f15b4' },
     { len: 20, cap: 1000000, n: 2500, seed: 8, nVal: 2466, first: 34, nZero: 754, nCap: 0, head: [0, 1, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8], sha: '691710cf70480d9e4f75aa177e3caa7d8d6e9c7baed713685024cc166e8e99c7' },
 ]
+
+//SNAPS_CLOSE, 逐位對拍快照(B8, opt.rangeSrc 為 'close'): 以使用端經確認之日線成品(收盤區間版: 以前段之最高與最低收盤為界, 其窗與上限之參數改為各組之值, 其餘逐字不變)於 snapBars 所產之輸出, 取各根之值(無值以 n、其餘為 String(值))以逗號串接之 sha256; 快照不得以現行程式碼重產
+let SNAPS_CLOSE = [
+    { len: 7, cap: 60, n: 3000, seed: 2, nVal: 2993, first: 7, nZero: 978, nCap: 1351, head: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sha: '710aed2feca0b423b684eccfac6942a038c7a924cf78f425bc592b71d9b3cf89' },
+    { len: 42, cap: 360, n: 3000, seed: 2, nVal: 2958, first: 42, nZero: 711, nCap: 635, head: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sha: '313990d30270c08081fb6698ba094d1370f7f044a803c8d6ff85afc2751ce731' },
+    { len: 1, cap: 1, n: 1000, seed: 3, nVal: 999, first: 1, nZero: 691, nCap: 308, head: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sha: 'cb5d552ae487c53255de549b3e9cc492cc43fa0214321561b09c57e73e6371e6' },
+    { len: 3, cap: 5, n: 1200, seed: 4, nVal: 1197, first: 3, nZero: 200, nCap: 926, head: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sha: '5d8cceed8b885720d0319a20f907abe02e951163b5dee5ad8472a3dd2804b933' },
+    { len: 14, cap: 30, n: 2000, seed: 5, nVal: 1986, first: 14, nZero: 1332, nCap: 315, head: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sha: '4961a588180a42cdc7ffbfd9cd4f1ee8d85a3a43b6ba6ffd039d734acf6b47da' },
+    { len: 84, cap: 300, n: 3000, seed: 6, nVal: 2916, first: 84, nZero: 455, nCap: 980, head: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sha: '4bc9a103a3f9aece231b376bb44a73040b1fac6229bb648f50dea5bb8709b97b' },
+    { len: 5, cap: 2, n: 800, seed: 7, nVal: 795, first: 5, nZero: 363, nCap: 411, head: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sha: 'dec31e9c00ec6c9c93f24c5ac927ccea8d824d95d0544871da684786d5c2582e' },
+    { len: 20, cap: 1000000, n: 2500, seed: 8, nVal: 2479, first: 21, nZero: 842, nCap: 0, head: [0, 1, 2, 3, 4, 5, 0, 1, 0, 1, 2, 3], sha: '7232e9eadd5708b7f2ba5e486d1eeccb57728817a49a30be7aefcf0dd78d7e2b' },
+]
+
+//snapOf, 某組快照規格於指定來源之輸出摘要(筆數、首筆之索引、前 12 筆、值為 0 與達上限之筆數、sha256)
+let snapOf = async(s, src) => {
+    let a = snapBars(s.n, s.seed)
+    let vs = await vsOfSrc(a, s.len, s.cap, src)
+    let full = new Array(s.n).fill(NaN)
+    vs.forEach((v) => {
+        full[Number(v.time.slice(1))] = v.breakAge
+    })
+    return {
+        nVal: vs.length,
+        first: Number(vs[0].time.slice(1)),
+        head: agesOf(vs).slice(0, 12),
+        nZero: vs.filter((v) => v.breakAge === 0).length,
+        nCap: vs.filter((v) => v.breakAge === s.cap).length,
+        sha: crypto.createHash('sha256').update(full.map((v) => (Number.isNaN(v) ? 'n' : String(v))).join(',')).digest('hex'),
+    }
+}
+
+//mkWick, 長影線之隨機漫步(收盤逐根小幅變動、上下影線長而不對稱, 故前段之 High 與 Low 常遠在收盤之外; 高低皆涵蓋收盤且為正)
+let mkWick = (n, seed) => {
+    let rnd = mkRand(seed)
+    let arr = []
+    let c = 100
+    for (let i = 0; i < n; i++) {
+        c = Math.max(20, c + (rnd() - 0.5) * 4)
+        arr.push({ time: `t${i}`, High: c + rnd() * rnd() * 12, Low: c - rnd() * rnd() * 12, Close: c })
+    }
+    return arr
+}
 
 //mkTied, 整數格點之資料: 高低收皆為整數且變動小, 故收盤常恰等於前段之最高或最低(鑑別嚴格不等)
 let mkTied = (n, seed) => {
@@ -235,6 +300,9 @@ let SETS = {
 let LENS = [1, 2, 3, 5, 7, 14, 42]
 let CAPS = [1, 2, 5, 10, 60, 1000]
 
+//SETS_B8, B8 之資料集: SETS 另加長影線之隨機漫步(前段之 High 與 Low 常遠在收盤之外, 兩種來源之結果相差大)
+let SETS_B8 = { ...SETS, 長影線: mkWick(600, 21) }
+
 //countSides, 某資料集於某 len 之上破、下破、收盤恰等於前段最高、收盤恰等於前段最低之根數
 let countSides = (arr, len) => {
     let r = { up: 0, dn: 0, eqUp: 0, eqDn: 0 }
@@ -242,6 +310,31 @@ let countSides = (arr, len) => {
         let w = arr.slice(j - len, j)
         let up = Math.max(...w.map((x) => x.High))
         let dn = Math.min(...w.map((x) => x.Low))
+        let c = arr[j].Close
+        if (c > up) {
+            r.up++
+        }
+        if (c < dn) {
+            r.dn++
+        }
+        if (c === up) {
+            r.eqUp++
+        }
+        if (c === dn) {
+            r.eqDn++
+        }
+    }
+    return r
+}
+
+
+//countSidesSrc, 某資料集於某 len 與某來源('hl' 或 'close')之上破、下破、收盤恰等於前段上界、收盤恰等於前段下界之根數
+let countSidesSrc = (arr, len, src) => {
+    let r = { up: 0, dn: 0, eqUp: 0, eqDn: 0 }
+    for (let j = len; j < arr.length; j++) {
+        let w = arr.slice(j - len, j)
+        let up = Math.max(...w.map((x) => (src === 'close' ? x.Close : x.High)))
+        let dn = Math.min(...w.map((x) => (src === 'close' ? x.Close : x.Low)))
         let c = arr[j].Close
         if (c > up) {
             r.up++
@@ -923,6 +1016,401 @@ describe('calcBreakAge', function() {
             assert.strictEqual(rs[0].period, key)
             assert.deepStrictEqual({ ...rs[0], period: 'x' }, ref, key)
         }
+    })
+
+    it('B8 手算例: 前段之影線使 hl 之區間較寬 ⇒ close 突破而 hl 未突破(上緣與下緣各一); len 2、cap 10 時 hl 為 0、1、2、0、1、2, close 為 0、1、0、0、1、0; len 1 時 close 來源為「收盤異於前一根之收盤」', async function() {
+        let a = mkB([
+            [10, 8, 9],
+            [10, 8, 9],
+            [14, 9, 11], //第 2 根: 前段 [0, 1]; hl 為 [8, 10], close 為 [9, 9]; 收盤 11 ⇒ 兩者皆上破
+            [12, 10, 10.5], //第 3 根: 前段 [1, 2]; hl 為 [8, 14], close 為 [9, 11]; 10.5 皆在內
+            [12.5, 10.5, 12], //第 4 根: 前段 [2, 3]; hl 為 [9, 14](第 2 根之影線 High 14), close 為 [10.5, 11]; 收盤 12 ⇒ hl 在內、close 上破
+            [12, 9, 9.5], //第 5 根: 前段 [3, 4]; hl 為 [10, 12.5], close 為 [10.5, 12]; 收盤 9.5 ⇒ 兩者皆下破
+            [10, 9.2, 9.8], //第 6 根: 前段 [4, 5]; hl 為 [9, 12.5], close 為 [9.5, 12]; 9.8 皆在內
+            [9.9, 9, 9.4], //第 7 根: 前段 [5, 6]; hl 為 [9, 12](第 5 根之影線 Low 9), close 為 [9.5, 9.8]; 收盤 9.4 ⇒ hl 在內、close 下破
+        ])
+        let times = ['t0002', 't0003', 't0004', 't0005', 't0006', 't0007']
+        let hl = await vsOfSrc(a, 2, 10, 'hl')
+        let cl = await vsOfSrc(a, 2, 10, 'close')
+        assert.deepStrictEqual(hl.map((v) => v.time), times)
+        assert.deepStrictEqual(cl.map((v) => v.time), times)
+        assert.deepStrictEqual(agesOf(hl), [0, 1, 2, 0, 1, 2])
+        assert.deepStrictEqual(agesOf(cl), [0, 1, 0, 0, 1, 0])
+        //不給 opt.rangeSrc 同 hl
+        assert.deepStrictEqual(await vsOf(a, 2, 10), hl)
+        //手算與參考解一致
+        assertSameAsRef(hl, a, refBreakSrc(a, 2, 10, 'hl'), '手算例 hl')
+        assertSameAsRef(cl, a, refBreakSrc(a, 2, 10, 'close'), '手算例 close')
+        //len 1: 前段為前一根; hl 來源為「收盤越過前一根之高低」, close 來源為「收盤異於前一根之收盤」(等於不算突破)
+        let b = mkB([[10, 8, 9], [10, 8, 9.5], [10, 8, 9.5], [10, 8, 9], [11, 8, 10.5]])
+        assert.deepStrictEqual(await vsOfSrc(b, 1, 10, 'hl'), [{ time: 't0004', breakAge: 0 }])
+        assert.deepStrictEqual(await vsOfSrc(b, 1, 10, 'close'), [{ time: 't0001', breakAge: 0 }, { time: 't0002', breakAge: 1 }, { time: 't0003', breakAge: 0 }, { time: 't0004', breakAge: 0 }])
+    })
+
+    it('B8 資料集之鑑別力(前提): 隨機、震盪、整數格點、快照式、長影線有「close 突破而 hl 未突破」之根, 反向(hl 突破而 close 未突破)於各資料集皆為 0; 單線(高低收全同)兩來源全同; 整數格點與單線之 close 來源有收盤恰等於前段上界與下界者(嚴格不等之案); 長影線與快照式之 close 來源有上破與下破', function() {
+        for (let nm of ['隨機', '震盪', '整數格點', '快照式', '長影線']) {
+            let fh = refFlagsSrc(SETS_B8[nm], 7, 'hl')
+            let fc = refFlagsSrc(SETS_B8[nm], 7, 'close')
+            let onlyClose = fc.filter((f, i) => f && !fh[i]).length
+            let onlyHl = fh.filter((f, i) => f && !fc[i]).length
+            assert.ok(onlyClose > 0, `${nm}: 只有 close 突破之根 ${onlyClose}`)
+            assert.strictEqual(onlyHl, 0, `${nm}: 只有 hl 突破之根 ${onlyHl}`)
+        }
+        assert.deepStrictEqual(refFlagsSrc(SETS_B8.單線, 7, 'hl'), refFlagsSrc(SETS_B8.單線, 7, 'close'))
+        for (let nm of ['整數格點', '單線']) {
+            let c = countSidesSrc(SETS_B8[nm], 3, 'close')
+            assert.ok(c.eqUp > 0 && c.eqDn > 0, `${nm}: close 來源恰等於上界 ${c.eqUp}、恰等於下界 ${c.eqDn}`)
+        }
+        for (let nm of ['長影線', '快照式']) {
+            let c = countSidesSrc(SETS_B8[nm], 7, 'close')
+            assert.ok(c.up > 0 && c.dn > 0, `${nm}: close 來源上破 ${c.up}、下破 ${c.dn}`)
+        }
+    })
+
+    it('B8 與獨立參考解逐位置相同(定義式, 不用滑動窗): 10 組資料 × 2 種來源 × len 7 種 × cap 6 種 = 840 格(hl 為明給)', async function() {
+        let nCells = 0
+        let nVals = { hl: 0, close: 0 }
+        for (let [nm, a] of Object.entries(SETS_B8)) {
+            for (let len of LENS) {
+                for (let src of ['hl', 'close']) {
+                    let flags = refFlagsSrc(a, len, src)
+                    for (let cap of CAPS) {
+                        let vs = await vsOfSrc(a, len, cap, src)
+                        assertSameAsRef(vs, a, refAge(flags, cap), `${nm} ${src} len ${len} cap ${cap}`)
+                        nCells++
+                        nVals[src] += vs.length
+                    }
+                }
+            }
+        }
+        assert.strictEqual(nCells, 840)
+        assert.ok(nVals.close > 80000 && nVals.hl > 80000, `比對之筆數 ${JSON.stringify(nVals)}`)
+    })
+
+    it('B8 預設不變: 不給、undefined、null、明給 hl 之輸出(含各期之 period 與 len)逐位相同; 明給 hl 於改前即有之 8 組快照(sha256)逐位相同', async function() {
+        let nCells = 0
+        for (let [nm, a] of Object.entries(SETS_B8)) {
+            for (let [len, cap] of [[7, 60], [42, 360], [1, 1], [3, 2], [14, 1000]]) {
+                let base = await calcBreakAge(a, 'Close', kpOf(len, cap))
+                for (let v of [undefined, null, 'hl']) {
+                    assert.deepStrictEqual(await calcBreakAge(a, 'Close', { ...kpOf(len, cap), rangeSrc: v }), base, `${nm} len ${len} cap ${cap} rangeSrc ${labelOf(v)}`)
+                    nCells++
+                }
+            }
+            //內建表
+            assert.deepStrictEqual(await calcBreakAge(a, 'Close', { rangeSrc: 'hl' }), await calcBreakAge(a, 'Close'), `${nm} 內建表`)
+        }
+        assert.strictEqual(nCells, 150)
+        for (let s of SNAPS) {
+            assert.deepStrictEqual(await snapOf(s, 'hl'), { nVal: s.nVal, first: s.first, head: s.head, nZero: s.nZero, nCap: s.nCap, sha: s.sha }, `hl len ${s.len} cap ${s.cap} 快照`)
+        }
+    })
+
+    it('B8 逐位對拍快照(close): 與使用端經確認之日線成品(收盤區間版)於確定性合成資料所產之輸出逐位相同(8 組, 共 16,323 筆); 與 hl 之快照相異(鑑別)', async function() {
+        let tot = 0
+        SNAPS_CLOSE.forEach((s, i) => {
+            assert.notStrictEqual(s.sha, SNAPS[i].sha, `前提: close 與 hl 於第 ${i} 組之輸出相異`)
+        })
+        for (let s of SNAPS_CLOSE) {
+            let r = await snapOf(s, 'close')
+            assert.deepStrictEqual(r, { nVal: s.nVal, first: s.first, head: s.head, nZero: s.nZero, nCap: s.nCap, sha: s.sha }, `close len ${s.len} cap ${s.cap} 快照`)
+            tot += r.nVal
+        }
+        assert.strictEqual(tot, 16323, '快照筆數')
+    })
+
+    it('B8 關係式: close 區間含於 hl 區間 ⇒ close 有值之位置為 hl 之超集、兩者皆有值處 close 之值不大於 hl 之值、hl 為 0 之根 close 亦為 0; 把 High 與 Low 代換為 Close 後 hl 同原資料之 close(以 hl 之路徑對拍 close); 2 之冪縮放輸出不變', async function() {
+        let nPos = 0
+        let nStrict = 0
+        for (let [nm, a] of Object.entries(SETS_B8)) {
+            let flat = a.map((b) => ({ ...b, High: b.Close, Low: b.Close }))
+            for (let [len, cap] of [[1, 1000], [3, 60], [7, 60], [14, 5], [42, 360]]) {
+                let h = await vsOfSrc(a, len, cap, 'hl')
+                let c = await vsOfSrc(a, len, cap, 'close')
+                assert.ok(c.length >= h.length, `${nm} len ${len}: close 之筆數 ${c.length} 不得少於 hl 之 ${h.length}`)
+                let off = c.length - h.length
+                h.forEach((v, k) => {
+                    assert.strictEqual(c[off + k].time, v.time, `${nm} len ${len} 第 ${k} 筆 time 對位`)
+                    assert.ok(c[off + k].breakAge <= v.breakAge, `${nm} len ${len} ${v.time}: close ${c[off + k].breakAge} 不得大於 hl ${v.breakAge}`)
+                    if (v.breakAge === 0) {
+                        assert.strictEqual(c[off + k].breakAge, 0, `${nm} len ${len} ${v.time}: hl 突破者 close 亦突破`)
+                    }
+                    if (c[off + k].breakAge < v.breakAge) {
+                        nStrict++
+                    }
+                })
+                nPos += h.length
+                //代換: 無影線之資料, 兩來源皆同原資料之 close
+                assert.deepStrictEqual(await vsOfSrc(flat, len, cap, 'hl'), c, `${nm} len ${len} 代換後 hl`)
+                assert.deepStrictEqual(await vsOfSrc(flat, len, cap, 'close'), c, `${nm} len ${len} 代換後 close`)
+            }
+        }
+        assert.ok(nPos > 20000 && nStrict > 1000, `比對之位置 ${nPos}、close 較小之位置 ${nStrict}`)
+        //2 之冪縮放(精確): close 之輸出不變
+        let p = SETS_B8.長影線
+        let base = agesOf(await vsOfSrc(p, 7, 60, 'close'))
+        for (let s of [2 ** -40, 2 ** 40, 1]) {
+            let q = p.map((b) => ({ ...b, High: b.High * s, Low: b.Low * s, Close: b.Close * s }))
+            assert.deepStrictEqual(agesOf(await vsOfSrc(q, 7, 60, 'close')), base, `縮放 ${s}`)
+        }
+    })
+
+    it('B8 對抗①大偏移而小變異(close 來源): 收盤僅差 1 ulp 而影線極寬(hl 全無突破)⇒ 價格 5e-324、1e-9、100、1e12、1e15、1e300 附近之 close 突破判定同手算; ulp 隨機漫步與參考解逐位置相同; 1e12 附近與 100 附近之半單位格點(皆精確)輸出逐位相同', async function() {
+        for (let base of [5e-324, 1e-9, 100, 1e12, 1e15, 1e300]) {
+            let u = (k) => upBy(base, k)
+            //收盤之階為 1、2、2、2、3、2、1、1 個 ulp; 影線恆為 [base, u(10)] ⇒ 收盤皆在 hl 區間內
+            let a = mkB([1, 2, 2, 2, 3, 2, 1, 1].map((k) => [u(10), base, u(k)]))
+            assert.deepStrictEqual(await vsOfSrc(a, 3, 100, 'hl'), [], `base ${base}: 影線極寬 ⇒ hl 無突破(前提)`)
+            //第 3 根收盤 = 前段最高收盤 ⇒ 不突破; 第 4 根高 1 ulp ⇒ 上破; 第 5 根 = 前段最低收盤 ⇒ 不突破(齡 1); 第 6 根低 1 ulp ⇒ 下破; 第 7 根 = 前段最低收盤 ⇒ 不突破(齡 1)
+            assert.deepStrictEqual(await vsOfSrc(a, 3, 100, 'close'), [
+                { time: 't0004', breakAge: 0 }, { time: 't0005', breakAge: 1 }, { time: 't0006', breakAge: 0 }, { time: 't0007', breakAge: 1 },
+            ], `base ${base}`)
+            assert.deepStrictEqual(refBreakSrc(a, 3, 100, 'close').filter((x) => !Number.isNaN(x)), [0, 1, 0, 1], `base ${base} 前提: 參考解`)
+        }
+        //大偏移 + 小變異之隨機漫步(價格 = base + k × 1 ulp; 影線 0 ~ 2 ulp): close 來源與參考解逐位置相同
+        for (let base of [1e12, 1e-9, 100]) {
+            let a = mkUlp(400, 4, base)
+            for (let len of [1, 3, 14]) {
+                let c = countSidesSrc(a, len, 'close')
+                assert.ok(c.up > 0 && c.dn > 0 && c.eqUp > 0 && c.eqDn > 0, `base ${base} len ${len} 前提: ${JSON.stringify(c)}`)
+                assertSameAsRef(await vsOfSrc(a, len, 60, 'close'), a, refBreakSrc(a, len, 60, 'close'), `ulp 漫步 close base ${base} len ${len}`)
+            }
+        }
+        //半單位格點: 價格 = base + 0.5 × j(j 為小整數, 於 1e12 與 100 附近皆為精確之浮點數), 兩個量級之輸出逐位相同(只比較、與量級無關)
+        let walk = (base) => {
+            let rnd = mkRand(9)
+            let j = 0
+            return Array.from({ length: 500 }, (_, i) => {
+                j = Math.max(-40, Math.min(40, j + Math.floor(rnd() * 5) - 2))
+                let ch = Math.floor(rnd() * 4)
+                let cl = Math.floor(rnd() * 4)
+                return { time: `t${i}`, High: base + 0.5 * (j + ch), Low: base + 0.5 * (j - cl), Close: base + 0.5 * j }
+            })
+        }
+        for (let src of ['close', 'hl']) {
+            let big = await vsOfSrc(walk(1e12), 7, 60, src)
+            let small = await vsOfSrc(walk(100), 7, 60, src)
+            assert.ok(big.length > 400, `${src}: 筆數 ${big.length}`)
+            assert.deepStrictEqual(agesOf(big), agesOf(small), `${src}: 1e12 附近與 100 附近`)
+            assertSameAsRef(big, walk(1e12), refBreakSrc(walk(1e12), 7, 60, src), `${src} 1e12 附近`)
+        }
+        assert.notDeepStrictEqual(agesOf(await vsOfSrc(walk(1e12), 7, 60, 'close')), agesOf(await vsOfSrc(walk(1e12), 7, 60, 'hl')), '前提: 兩來源於此資料不同')
+    })
+
+    it('B8 對抗②退化之輸入(close 來源): 高低收全同之漫步兩來源全同; 全同之 K 線與收盤恆定而影線隨機 ⇒ 兩來源皆 []; 收盤於 100 與 101 交替(恆等於前段上界或下界) ⇒ len 不小於 2 時為 [](嚴格不等)、len 1 時 close 為逐根 0 而 hl(影線寬)為 []; 凍結段之 close 達上限', async function() {
+        //高低收全同之漫步: 兩來源逐位相同
+        let line = SETS_B8.單線
+        for (let len of [1, 3, 14]) {
+            let c = await vsOfSrc(line, len, 60, 'close')
+            assert.deepStrictEqual(c, await vsOfSrc(line, len, 60, 'hl'), `單線 len ${len}`)
+            assertSameAsRef(c, line, refBreakSrc(line, len, 60, 'close'), `單線 close len ${len}`)
+            assert.ok(c.length > 300, `單線 len ${len} 筆數 ${c.length}`)
+        }
+        //全同之 K 線、收盤恆定而影線隨機
+        let rnd = mkRand(31)
+        let constClose = mkB(Array.from({ length: 300 }, () => [100 + rnd() * 5, 100 - rnd() * 5, 100]))
+        for (let a of [genFlat(300), mkB(Array.from({ length: 300 }, () => [101, 99, 100])), constClose]) {
+            for (let src of ['hl', 'close']) {
+                for (let len of [1, 2, 7, 42, 299]) {
+                    for (let cap of [1, 5, 1000]) {
+                        assert.deepStrictEqual(await vsOfSrc(a, len, cap, src), [], `平坦或恆定 ${src} len ${len} cap ${cap}`)
+                    }
+                }
+            }
+        }
+        //收盤於 100 與 101 交替
+        let alt = (hi, lo) => mkB(Array.from({ length: 200 }, (_, i) => [hi(i), lo(i), i % 2 === 0 ? 100 : 101]))
+        let tight = alt((i) => (i % 2 === 0 ? 100 : 101), (i) => (i % 2 === 0 ? 100 : 101)) //無影線
+        let wide = alt(() => 103, () => 98) //影線恆為 [98, 103]
+        for (let len of [2, 3, 7, 50]) {
+            for (let a of [tight, wide]) {
+                for (let src of ['hl', 'close']) {
+                    assert.deepStrictEqual(await vsOfSrc(a, len, 10, src), [], `交替 ${src} len ${len}: 收盤恆等於前段上界或下界, 不突破`)
+                }
+            }
+        }
+        let all0 = await vsOfSrc(tight, 1, 10, 'close')
+        assert.strictEqual(all0.length, 199)
+        assert.ok(all0.every((v) => v.breakAge === 0), 'len 1: 收盤逐根異於前一根 ⇒ 逐根突破')
+        assert.deepStrictEqual(await vsOfSrc(tight, 1, 10, 'hl'), all0, '無影線: 兩來源相同')
+        assert.deepStrictEqual(await vsOfSrc(wide, 1, 10, 'hl'), [], 'len 1 影線寬: hl 無突破')
+        assert.deepStrictEqual(await vsOfSrc(wide, 1, 10, 'close'), all0, 'len 1 影線寬: close 逐根突破')
+        //凍結段: close 來源亦達上限(與參考解逐位置相同)
+        let st = SETS_B8.凍結段
+        let vs = await vsOfSrc(st, 42, 360, 'close')
+        assertSameAsRef(vs, st, refBreakSrc(st, 42, 360, 'close'), '凍結段 close')
+        assert.ok(vs.some((v) => v.breakAge === 360), '凍結段 close 須有達上限者')
+    })
+
+    it('B8 對抗③參數之極端(close 來源): len 1(前段為前一根之收盤 ⇒ 突破 ⟺ 收盤異於前一根)、cap 1(二元: 突破當根為 0、其餘 1)、cap 小於 len、cap 極大(不封頂)、len 2000 與 n − 1、len 等於 n 與大於 n ⇒ []', async function() {
+        let a = SETS_B8.快照式
+        //len 1 逐根手算
+        let r1 = await vsOfSrc(a, 1, 1000, 'close')
+        let manual = []
+        let last = -1
+        for (let i = 1; i < a.length; i++) {
+            if (a[i].Close !== a[i - 1].Close) {
+                last = i
+            }
+            if (last >= 0) {
+                manual.push(Math.min(i - last, 1000))
+            }
+        }
+        assert.deepStrictEqual(agesOf(r1), manual, 'len 1 逐根手算(收盤異於前一根)')
+        assertSameAsRef(r1, a, refBreakSrc(a, 1, 1000, 'close'), 'len 1')
+        //cap 1: 只有 0 與 1, 且 0 之位置恰為突破之根
+        let c1 = await vsOfSrc(a, 7, 1, 'close')
+        assert.ok(c1.every((v) => v.breakAge === 0 || v.breakAge === 1))
+        let flags7 = refFlagsSrc(a, 7, 'close')
+        let first7 = flags7.findIndex((f) => f)
+        c1.forEach((v, k) => {
+            assert.strictEqual(v.breakAge === 0, flags7[first7 + k], `cap 1 第 ${first7 + k} 根`)
+        })
+        //cap 小於 len
+        assertSameAsRef(await vsOfSrc(a, 10, 3, 'close'), a, refBreakSrc(a, 10, 3, 'close'), 'cap 小於 len')
+        //cap 極大: 不封頂
+        for (let cap of [Number.MAX_SAFE_INTEGER, '9007199254740991', 1e15]) {
+            let vs = await vsOfSrc(SETS_B8.凍結段, 7, cap, 'close')
+            assertSameAsRef(vs, SETS_B8.凍結段, refBreakSrc(SETS_B8.凍結段, 7, Infinity, 'close'), `cap ${cap}`)
+            assert.ok(Math.max(...agesOf(vs)) > 360, '凍結段之齡可達數百')
+        }
+        //len 大於一般
+        let big = snapBars(6000, 9)
+        assertSameAsRef(await vsOfSrc(big, 2000, 500, 'close'), big, refBreakSrc(big, 2000, 500, 'close'), 'len 2000')
+        assertSameAsRef(await vsOfSrc(big, 5999, 500, 'close'), big, refBreakSrc(big, 5999, 500, 'close'), 'len 5999(n − 1)')
+        assert.deepStrictEqual(await vsOfSrc(big, 6000, 500, 'close'), [], 'len = n ⇒ []')
+        assert.deepStrictEqual(await vsOfSrc(big, 9999, 500, 'close'), [], 'len > n ⇒ []')
+        //筆數不足與空陣列
+        for (let len of [1, 2, 42]) {
+            assert.deepStrictEqual(await vsOfSrc(mkB([[100, 90, 95]]), len, 10, 'close'), [], `單根 len ${len}`)
+            assert.deepStrictEqual(await vsOfSrc(mkB([[100, 90, 95], [200, 90, 200]]), len, 10, 'close'), len === 1 ? [{ time: 't0001', breakAge: 0 }] : [], `兩根 len ${len}`)
+            assert.deepStrictEqual(await vsOfSrc([], len, 10, 'close'), [], `空陣列 len ${len}`)
+        }
+    })
+
+    it('B8 對抗④選項之無效值: opt.rangeSrc 給了而不是 \'hl\' 或 \'close\'(大小寫、空白、其他字串、原型鏈之名稱、非字串、包裝物件)⇒ reject 固定訊息(不含傳入之值、不改用預設、debug 為 true 亦不警告); undefined 與 null 為未給; 存取器拋錯亦 reject(不洩漏)', async function() {
+        let bads = ['HL', 'Hl', 'CLOSE', 'Close', 'high', 'low', 'hlc', 'ohlc', 'open', 'High', ' hl', 'hl ', ' close', 'close ', 'hl\n', '', ' ', 'hl,close', 'close|hl', 'constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf', 'length', 0, 1, -1, NaN, Infinity, true, false, [], ['close'], ['hl'], {}, { rangeSrc: 'close' }, Object('close'), Object('hl'), 10n, Symbol('close'), () => 'close']
+        let base = await calcBreakAge(arr, 'Close', P7)
+        let logs = []
+        for (let v of bads) {
+            await assert.rejects(calcBreakAge(arr, 'Close', { ...P7, rangeSrc: v }), (e) => e.message === msgSrc, `rangeSrc ${labelOf(v)}`)
+            await assert.rejects(calcBreakAge(arr, 'Close', { ...P7, rangeSrc: v, debug: true, funLog: (m) => logs.push(m) }), (e) => e.message === msgSrc, `rangeSrc ${labelOf(v)} debug`)
+        }
+        assert.deepStrictEqual(logs, [], 'debug 為 true 時 reject 亦不警告')
+        //訊息不含傳入之值
+        await assert.rejects(calcBreakAge(arr, 'Close', { rangeSrc: 'SENTINEL-rs42' }), (e) => e.message === msgSrc && !e.message.includes('SENTINEL'))
+        //未給: undefined 與 null
+        for (let v of [undefined, null]) {
+            assert.deepStrictEqual(await calcBreakAge(arr, 'Close', { ...P7, rangeSrc: v }), base, `rangeSrc ${labelOf(v)} 視為未給`)
+        }
+        //合格: hl 同預設, close 不同(鑑別前提)
+        assert.deepStrictEqual(await calcBreakAge(arr, 'Close', { ...P7, rangeSrc: 'hl' }), base)
+        assert.notDeepStrictEqual(await calcBreakAge(arr, 'Close', { ...P7, rangeSrc: 'close' }), base, '前提: 兩來源於此資料不同')
+        //次序: arr 之型別、opt 本身、opt.intervalSec、opt.kp 之檢核先於 opt.rangeSrc, opt.rangeSrc 先於各根之檢核
+        let badData = mkBars(60, 2)
+        badData[20] = { ...badData[20], Close: NaN }
+        await assert.rejects(calcBreakAge(badData, 'Close', { rangeSrc: 'x' }), (e) => e.message === msgSrc, 'rangeSrc 無效先於資料')
+        await assert.rejects(calcBreakAge(badData, 'Close', { rangeSrc: 'close' }), (e) => e.message === msgArr, 'rangeSrc 有效時資料之訊息照舊')
+        await assert.rejects(calcBreakAge(null, 'Close', { rangeSrc: 'x' }), (e) => e.message === msgNotArr)
+        await assert.rejects(calcBreakAge(arr, 'Close', { rangeSrc: 'x', intervalSec: 'abc' }), (e) => e.message === msgIv)
+        await assert.rejects(calcBreakAge(arr, 'Close', { rangeSrc: 'x', kp: { a: 5 } }), (e) => e.message === msgKp)
+        await assert.rejects(calcBreakAge(arr, 'Close', { rangeSrc: 'x', kp: { a: { len: 5, cap: 0 } } }), (e) => e.message === msgKp)
+        let rv = Proxy.revocable({}, {})
+        rv.revoke()
+        for (let o of [[], 5, 'x', () => {}, new Map(), rv.proxy, Object.create({ rangeSrc: 'close' })]) {
+            await assert.rejects(calcBreakAge(arr, 'Close', o), (e) => e.message === msgOpt, `opt ${labelOf(o)}`)
+        }
+        //存取器拋錯: reject 固定訊息(不洩漏拋出之訊息)
+        let o = { ...P7 }
+        Object.defineProperty(o, 'rangeSrc', {
+            enumerable: true,
+            get() {
+                throw new Error('SECRET-boom')
+            },
+        })
+        await assert.rejects(calcBreakAge(arr, 'Close', o), (e) => e.message === msgSrc && !e.message.includes('SECRET'))
+        //無原型之一般物件與凍結之 opt 可用, 不改寫呼叫端之 opt
+        let rc = await calcBreakAge(arr, 'Close', { ...P7, rangeSrc: 'close' })
+        assert.deepStrictEqual(await calcBreakAge(arr, 'Close', Object.assign(Object.create(null), { ...P7, rangeSrc: 'close' })), rc)
+        let frozen = Object.freeze({ ...P7, rangeSrc: 'close' })
+        assert.deepStrictEqual(await calcBreakAge(arr, 'Close', frozen), rc)
+        assert.strictEqual(JSON.stringify(frozen), JSON.stringify({ ...P7, rangeSrc: 'close' }))
+        //opt.rangeSrc 只讀一次(與 opt.kp、opt.intervalSec 各一次)
+        let reads = []
+        let px = new Proxy({ ...P7, rangeSrc: 'close', intervalSec: 86400 }, {
+            getOwnPropertyDescriptor(t, k) {
+                reads.push(k)
+                return Reflect.getOwnPropertyDescriptor(t, k)
+            },
+        })
+        assert.deepStrictEqual(await calcBreakAge(arr, 'Close', px), rc)
+        for (let k of ['rangeSrc', 'kp', 'intervalSec']) {
+            assert.strictEqual(reads.filter((x) => x === k).length, 1, `opt.${k} 只讀一次`)
+        }
+    })
+
+    it('B8 與 opt.intervalSec、opt.kp、多期並用: 標籤、len 與輸出之欄不因來源而變; 各期共用同一來源且各期獨立(同單期呼叫); 日線 len 7、cap 60 之設定', async function() {
+        let st = SETS_B8.長影線
+        //intervalSec: 根數與上限不變、標籤換算
+        let rk = (await calcBreakAge(st, 'Close', { intervalSec: 86400, rangeSrc: 'close' }))[0]
+        assert.strictEqual(rk.period, '42day')
+        assert.strictEqual(rk.len, 42)
+        assert.deepStrictEqual(rk.vs, (await calcBreakAge(st, 'Close', { rangeSrc: 'close' }))[0].vs)
+        assert.deepStrictEqual(Object.keys(rk), ['period', 'len', 'vs'])
+        assert.deepStrictEqual(Object.keys(rk.vs[0]), ['time', 'breakAge'])
+        //多期
+        let kp = { a: { len: 3, cap: 5 }, b: { len: '14', cap: '60' }, c: { len: 30, cap: 7 }, d: { len: 1, cap: 1000 } }
+        let rrs = await calcBreakAge(st, 'Close', { kp, rangeSrc: 'close' })
+        assert.deepStrictEqual(rrs.map((r) => [r.period, r.len]), [['a', 3], ['b', 14], ['c', 30], ['d', 1]])
+        for (let [i, len, cap] of [[0, 3, 5], [1, 14, 60], [2, 30, 7], [3, 1, 1000]]) {
+            assert.deepStrictEqual(rrs[i].vs, await vsOfSrc(st, len, cap, 'close'), `期 ${i} 同單期呼叫`)
+            assertSameAsRef(rrs[i].vs, st, refBreakSrc(st, len, cap, 'close'), `期 ${i}`)
+        }
+        assert.notDeepStrictEqual(rrs, await calcBreakAge(st, 'Close', { kp, rangeSrc: 'hl' }), '前提: 兩來源於此資料不同')
+        //期別值內之 rangeSrc 鍵忽略(他鍵忽略): 各期只依頂層之 opt.rangeSrc(與同期無此鍵者逐位相同)
+        let kpX = { x: { len: 7, cap: 60, rangeSrc: 'hl' }, y: { len: 7, cap: 60 }, z: { len: 7, cap: 60, rangeSrc: 'close' } }
+        for (let [o, src] of [[{ kp: kpX, rangeSrc: 'close' }, 'close'], [{ kp: kpX }, 'hl'], [{ kp: kpX, rangeSrc: 'hl' }, 'hl']]) {
+            let rx = await calcBreakAge(st, 'Close', o)
+            let want = await vsOfSrc(st, 7, 60, src)
+            for (let r of rx) {
+                assert.deepStrictEqual(r.vs, want, `期 ${r.period} 依頂層 ${src}`)
+            }
+        }
+        //日線 len 7、cap 60
+        let r7 = await calcBreakAge(st, 'Close', { ...P7, rangeSrc: 'close' })
+        assert.deepStrictEqual(r7.map((r) => [r.period, r.len]), [['7day', 7]])
+        assertSameAsRef(r7[0].vs, st, refBreakSrc(st, 7, 60, 'close'), '日線 7/60')
+    })
+
+    it('B8 因果(close): 只用當根(含)以前之資料, 第 t 根之後依根而異地改動, 其前之輸出逐值不變', async function() {
+        await assertCausal((a) => calcBreakAge(a, 'Close', { ...P7, rangeSrc: 'close' }), arr, 300, [100, 280, 450, 600], 'close len 7')
+        await assertCausal((a) => calcBreakAge(a, 'Close', { rangeSrc: 'close' }), arr, 400, [380, 450, 600], 'close 內建 42 根')
+    })
+
+    it('B8 輸入檢核同 hl(close 來源亦然): High、Low、Close 須為正之有限數且 Low <= Close <= High, 任一根(首、中、末)無效整批 reject、訊息不含輸入值; 恰在邊界者可', async function() {
+        for (let [fld, bads] of [['High', [0, NaN, Infinity, '100', null]], ['Low', [-5, NaN, -Infinity, undefined]], ['Close', [0, NaN, '100', {}]]]) {
+            for (let bad of bads) {
+                for (let k of [0, 30, 59]) {
+                    let a = mkBars(60, 2)
+                    a[k] = { ...a[k], [fld]: bad }
+                    await assert.rejects(calcBreakAge(a, 'Close', { ...P7, rangeSrc: 'close' }), (e) => e.message === msgArr, `${fld} ${labelOf(bad)} 於第 ${k} 根`)
+                }
+            }
+        }
+        for (let [h, l, c] of [[100, 100.0000001, 100], [105, 98, 106], [105, 98, 97], [105, 98, nextUp(105)], [105, nextUp(98), 98]]) {
+            for (let k of [0, 30, 59]) {
+                let a = mkBars(60, 2)
+                a[k] = { ...a[k], High: h, Low: l, Close: c }
+                await assert.rejects(calcBreakAge(a, 'Close', { ...P7, rangeSrc: 'close' }), (e) => e.message === msgOrd, `[${h}, ${l}, ${c}] 於第 ${k} 根`)
+            }
+        }
+        for (let [h, l, c] of [[105, 98, 105], [105, 98, 98], [100, 100, 100]]) {
+            let a = mkBars(60, 2)
+            a[10] = { ...a[10], High: h, Low: l, Close: c }
+            assertSameAsRef(await vsOfSrc(a, 7, 60, 'close'), a, refBreakSrc(a, 7, 60, 'close'), `邊界 [${h}, ${l}, ${c}]`)
+        }
+        await assert.rejects(calcBreakAge(null, 'Close', { rangeSrc: 'close' }), (e) => e.message === msgNotArr)
+        assert.deepStrictEqual(await calcBreakAge([], 'Close', { rangeSrc: 'close' }), [{ period: '7day', len: 42, vs: [] }])
     })
 
 })

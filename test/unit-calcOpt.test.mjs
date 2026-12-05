@@ -105,11 +105,16 @@ let SITES_FEAT = [
     ['calcFlow', 'scaleMin'],
 ]
 
-//OTHER_KEYS, 各 calc 於 kp、intervalSec、debug、funLog 之外所宣告之選項(由 SITES 與 SITES_FEAT 導出; 無選項者為空陣列)
+//SITES_STRICT, 以 rd.strict 嚴格讀取之選項站點(K3 之例外, 決定資料口徑: 給了而無效即 reject、不改用預設, 故不入 SITES 之 K3 測試; 各選項之測試見 unit-calcBreakAge 之 B8)
+let SITES_STRICT = [
+    ['calcBreakAge', 'rangeSrc'],
+]
+
+//OTHER_KEYS, 各 calc 於 kp、intervalSec、debug、funLog 之外所宣告之選項(由 SITES、SITES_FEAT 與 SITES_STRICT 導出; 無選項者為空陣列)
 let CALCS = Object.keys(wdt).filter((k) => /^calc/.test(k)).sort()
 let OTHER_KEYS = {}
 CALCS.forEach((c) => {
-    OTHER_KEYS[c] = [...SITES.filter((s) => s.calc === c).map((s) => s.key), ...SITES_FEAT.filter((s) => s[0] === c).map((s) => s[1])]
+    OTHER_KEYS[c] = [...SITES.filter((s) => s.calc === c).map((s) => s.key), ...SITES_FEAT.filter((s) => s[0] === c).map((s) => s[1]), ...SITES_STRICT.filter((s) => s[0] === c).map((s) => s[1])]
 })
 let BASE_KEYS = ['kp', 'intervalSec', 'debug', 'funLog']
 
@@ -143,22 +148,26 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
 
     describe('O4 站點全集: 各 calc 讀取 opt 之鍵', function() {
 
-        it('站點表涵蓋之 calc 全為聚合匯出之 calc(30 個); 選項共 33 站(既有 calc 24 站 + 特徵族 9 站), 無重複', function() {
-            assert.strictEqual(CALCS.length, 30)
+        it('站點表涵蓋之 calc 全為聚合匯出之 calc(31 個); 選項共 34 站(既有 calc 24 站 + 特徵族 9 站 + 嚴格讀取 1 站), 無重複', function() {
+            assert.strictEqual(CALCS.length, 31)
             SITES.forEach((s) => {
                 assert.ok(CALCS.includes(s.calc), `${s.calc} 不在聚合匯出內`)
             })
             SITES_FEAT.forEach((s) => {
                 assert.ok(CALCS.includes(s[0]), `${s[0]} 不在聚合匯出內`)
             })
+            SITES_STRICT.forEach((s) => {
+                assert.ok(CALCS.includes(s[0]), `${s[0]} 不在聚合匯出內`)
+            })
             assert.strictEqual(SITES.length, 24)
             assert.strictEqual(SITES_FEAT.length, 9)
-            let all = [...SITES.map((s) => `${s.calc}.${s.key}`), ...SITES_FEAT.map((s) => `${s[0]}.${s[1]}`)]
-            assert.strictEqual(new Set(all).size, 33)
-            //有宣告選項之 calc 共 16 個(既有 12 個 + 特徵族 4 個); 其餘 14 個(含 calcBreakAge、calcDirChange、calcDirChangeAdp、calcLinFit、calcOrig)只有 kp、intervalSec、debug、funLog
+            assert.strictEqual(SITES_STRICT.length, 1)
+            let all = [...SITES.map((s) => `${s.calc}.${s.key}`), ...SITES_FEAT.map((s) => `${s[0]}.${s[1]}`), ...SITES_STRICT.map((s) => `${s[0]}.${s[1]}`)]
+            assert.strictEqual(new Set(all).size, 34)
+            //有宣告選項之 calc 共 17 個(既有 12 個 + 特徵族 4 個 + calcBreakAge 1 個); 其餘 14 個(含 calcDirChange、calcDirChangeAdp、calcLinFit、calcOrig、calcRangeCover)只有 kp、intervalSec、debug、funLog
             let withOpt = CALCS.filter((c) => OTHER_KEYS[c].length > 0)
-            assert.strictEqual(withOpt.length, 16)
-            assert.deepStrictEqual(CALCS.filter((c) => OTHER_KEYS[c].length === 0), ['calcAdx', 'calcAts', 'calcBreakAge', 'calcCandle', 'calcCvd', 'calcDirChange', 'calcDirChangeAdp', 'calcKdj', 'calcLinFit', 'calcMacd', 'calcObv', 'calcOrig', 'calcVortex', 'calcVwap'])
+            assert.strictEqual(withOpt.length, 17)
+            assert.deepStrictEqual(CALCS.filter((c) => OTHER_KEYS[c].length === 0), ['calcAdx', 'calcAts', 'calcCandle', 'calcCvd', 'calcDirChange', 'calcDirChangeAdp', 'calcKdj', 'calcLinFit', 'calcMacd', 'calcObv', 'calcOrig', 'calcRangeCover', 'calcVortex', 'calcVwap'])
         })
 
         CALCS.forEach((c) => {

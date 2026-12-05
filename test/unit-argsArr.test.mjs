@@ -22,7 +22,7 @@ import { labelOf } from './unit-setupFeat.mjs'
 let msg = 'invalid arr: must be an array'
 let msgNe = 'invalid arr: must be a non-empty array'
 
-//CALCS, 站點全集 = 聚合匯出之全部 calc(30 個); 新增 calc 時此數須同步
+//CALCS, 站點全集 = 聚合匯出之全部 calc(31 個); 新增 calc 時此數須同步
 let CALCS = Object.keys(wdt).filter((k) => /^calc[A-Z]/.test(k)).sort()
 
 //NON_EMPTY, 空陣列亦拒之 calc(經 pickValue 取值)
@@ -91,8 +91,8 @@ let mute = async(fn) => {
 
 describe('各 calc 之 arr 為必須參數且須為陣列(排程第 880 項)', function() {
 
-    it('R1 站點全集: 聚合匯出之 calc 共 30 個, 各源檔之公開入口皆呼叫 chkArr(arr)', function() {
-        assert.strictEqual(CALCS.length, 30, CALCS.join(','))
+    it('R1 站點全集: 聚合匯出之 calc 共 31 個, 各源檔之公開入口皆呼叫 chkArr(arr)', function() {
+        assert.strictEqual(CALCS.length, 31, CALCS.join(','))
         for (let name of CALCS) {
             let code = fs.readFileSync(fileURLToPath(new URL(`../src/${name}.mjs`, import.meta.url)), 'utf8')
             assert.strictEqual((code.match(/^ {8}chkArr\(arr\)\r?$/gm) || []).length, 1, `${name} 須恰一處呼叫`)

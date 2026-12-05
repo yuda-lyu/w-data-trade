@@ -29,6 +29,7 @@ import calcMfi from './calcMfi.mjs'
 import calcMomz from './calcMomz.mjs'
 import calcObv from './calcObv.mjs'
 import calcOrig from './calcOrig.mjs'
+import calcRangeCover from './calcRangeCover.mjs'
 import calcRsi from './calcRsi.mjs'
 import calcSupertrend from './calcSupertrend.mjs'
 import calcVec from './calcVec.mjs'
@@ -69,6 +70,7 @@ let r = {
     calcMomz,
     calcObv,
     calcOrig,
+    calcRangeCover,
     calcRsi,
     calcSupertrend,
     calcVec,
