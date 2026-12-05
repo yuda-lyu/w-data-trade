@@ -413,6 +413,29 @@ describe('resolvePeriods', function() {
             assert.deepStrictEqual(resolvePeriods(kp, { kp: inner }), kp, '值內之存取器拋錯')
         })
 
+        it('第3參數rd(第934項): 傳入同一個opt之getOptReader讀取器即沿用(警告標籤為其標籤, opt之鍵不再重讀); 非讀取器(false、0、字串、陣列、物件、無strict之函數、undefined、null)視為未給(結果與兩參數呼叫同)', function() {
+            let { logs, funLog } = capture()
+            let kp = { '1day': 6 }
+            let reads = []
+            let opt = new Proxy({ intervalSec: 86400, kp: { x: 0 }, debug: true, funLog }, {
+                getOwnPropertyDescriptor(t, k) {
+                    reads.push(k)
+                    return Reflect.getOwnPropertyDescriptor(t, k)
+                },
+            })
+            let rd = getOptReader('w-demo caller', opt)
+            assert.deepStrictEqual(resolvePeriods(kp, opt, rd), { '6day': 6 })
+            assert.deepStrictEqual(logs.map((l) => l.meta), [{ fn: 'w-demo caller', reason: 'invalid', key: 'kp' }])
+            assert.ok(logs[0].msg.startsWith('[w-demo caller] invalid opt.kp: '), logs[0].msg)
+            for (let k of ['intervalSec', 'kp', 'debug', 'funLog']) {
+                assert.strictEqual(reads.filter((x) => x === k).length, 1, `opt.${k} 只讀一次`)
+            }
+            for (let bad of [false, 0, '', 'x', [], {}, () => {}, undefined, null]) {
+                assert.deepStrictEqual(resolvePeriods(kp, { intervalSec: 86400 }, bad), { '6day': 6 }, labelOf(bad))
+                assert.throws(() => resolvePeriods(kp, [], bad), (e) => e.message === 'invalid opt: must be a readable object', labelOf(bad))
+            }
+        })
+
     })
 
     describe('readIntervalSec(各處讀取opt.intervalSec之單一入口; K3之例外: 給了而無效即throw)', function() {

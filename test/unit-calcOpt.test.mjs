@@ -15,6 +15,7 @@ import { assertOptK3, labelOf } from './unit-setupFeat.mjs'
 //  O3 合法值之輸出不變(R-PER-02 恆等; 另見各 calc 既有測試與 unit-calcPeriods 之 1.0.33 快照)
 //  O4 站點全集: 各 calc 讀取 opt 之鍵 ⊆ { kp, intervalSec, debug, funLog } ∪ 其宣告之選項, 且宣告之選項皆被讀取(以記錄讀取之 Proxy 驗證, 不依原始碼掃描;
 //     wsemi 1.9.91 起 getOptReader 只以 getOwnPropertyDescriptor 讀自有屬性, 故記錄 get、getOwnPropertyDescriptor、has 三種陷阱)
+//  O6 每鍵只讀一次(V11; 第 934 項): 各 calc 單次呼叫內 opt 之每個鍵(含 debug、funLog)只讀一次; 有宣告選項之 calc 以自己之讀取器傳給 resolvePeriods, opt.kp 之警告標籤為該 calc, 其餘 calc 仍為 'w-data-trade resolvePeriods'
 //  O5 opt 之敵意輸入: opt.intervalSec(K3 之例外, 決定資料口徑)給了而無效即 reject, 讀取拋錯亦然(固定訊息、不洩漏拋出之訊息); opt 為已撤銷之 Proxy 即 reject `invalid opt: must be a readable object`(第 795 項,跨套件規格 V4, rd.strict; 非一般物件之 opt 之全套見 unit-optStrict); 其餘鍵(含 opt.kp)讀取拋錯視為未給
 
 
@@ -105,9 +106,10 @@ let SITES_FEAT = [
     ['calcFlow', 'scaleMin'],
 ]
 
-//SITES_STRICT, 以 rd.strict 嚴格讀取之選項站點(K3 之例外, 決定資料口徑: 給了而無效即 reject、不改用預設, 故不入 SITES 之 K3 測試; 各選項之測試見 unit-calcBreakAge 之 B8)
+//SITES_STRICT, 以 rd.strict 嚴格讀取之選項站點(K3 之例外, 決定資料口徑: 給了而無效即 reject、不改用預設, 故不入 SITES 之 K3 測試; 各選項之測試見 unit-calcBreakAge 之 B8、unit-calcRangeCover 之 C8)
 let SITES_STRICT = [
     ['calcBreakAge', 'rangeSrc'],
+    ['calcRangeCover', 'weight'],
 ]
 
 //OTHER_KEYS, 各 calc 於 kp、intervalSec、debug、funLog 之外所宣告之選項(由 SITES、SITES_FEAT 與 SITES_STRICT 導出; 無選項者為空陣列)
@@ -148,7 +150,7 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
 
     describe('O4 站點全集: 各 calc 讀取 opt 之鍵', function() {
 
-        it('站點表涵蓋之 calc 全為聚合匯出之 calc(31 個); 選項共 34 站(既有 calc 24 站 + 特徵族 9 站 + 嚴格讀取 1 站), 無重複', function() {
+        it('站點表涵蓋之 calc 全為聚合匯出之 calc(31 個); 選項共 35 站(既有 calc 24 站 + 特徵族 9 站 + 嚴格讀取 2 站), 無重複', function() {
             assert.strictEqual(CALCS.length, 31)
             SITES.forEach((s) => {
                 assert.ok(CALCS.includes(s.calc), `${s.calc} 不在聚合匯出內`)
@@ -161,13 +163,13 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
             })
             assert.strictEqual(SITES.length, 24)
             assert.strictEqual(SITES_FEAT.length, 9)
-            assert.strictEqual(SITES_STRICT.length, 1)
+            assert.strictEqual(SITES_STRICT.length, 2)
             let all = [...SITES.map((s) => `${s.calc}.${s.key}`), ...SITES_FEAT.map((s) => `${s[0]}.${s[1]}`), ...SITES_STRICT.map((s) => `${s[0]}.${s[1]}`)]
-            assert.strictEqual(new Set(all).size, 34)
-            //有宣告選項之 calc 共 17 個(既有 12 個 + 特徵族 4 個 + calcBreakAge 1 個); 其餘 14 個(含 calcDirChange、calcDirChangeAdp、calcLinFit、calcOrig、calcRangeCover)只有 kp、intervalSec、debug、funLog
+            assert.strictEqual(new Set(all).size, 35)
+            //有宣告選項之 calc 共 18 個(既有 12 個 + 特徵族 4 個 + calcBreakAge 1 個 + calcRangeCover 1 個); 其餘 13 個(含 calcDirChange、calcDirChangeAdp、calcLinFit、calcOrig)只有 kp、intervalSec、debug、funLog
             let withOpt = CALCS.filter((c) => OTHER_KEYS[c].length > 0)
-            assert.strictEqual(withOpt.length, 17)
-            assert.deepStrictEqual(CALCS.filter((c) => OTHER_KEYS[c].length === 0), ['calcAdx', 'calcAts', 'calcCandle', 'calcCvd', 'calcDirChange', 'calcDirChangeAdp', 'calcKdj', 'calcLinFit', 'calcMacd', 'calcObv', 'calcOrig', 'calcRangeCover', 'calcVortex', 'calcVwap'])
+            assert.strictEqual(withOpt.length, 18)
+            assert.deepStrictEqual(CALCS.filter((c) => OTHER_KEYS[c].length === 0), ['calcAdx', 'calcAts', 'calcCandle', 'calcCvd', 'calcDirChange', 'calcDirChangeAdp', 'calcKdj', 'calcLinFit', 'calcMacd', 'calcObv', 'calcOrig', 'calcVortex', 'calcVwap'])
         })
 
         CALCS.forEach((c) => {
@@ -403,6 +405,129 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
                 assert.deepStrictEqual(await wdt[c](arr, 'Close', { kp: { a: inner } }), base)
             })
 
+        })
+
+    })
+
+    describe('O6 每鍵單次呼叫只讀一次(V11; 第 934 項): 站點表逐 calc', function() {
+
+        //FEAT_VALID, 特徵族與嚴格讀取之站點之合格且異於預設之值
+        let FEAT_VALID = {
+            'calcMomz.volLen': 30,
+            'calcDown.volLen': 30,
+            'calcDown.crashK': 2.5,
+            'calcVolx.longMult': 3,
+            'calcVolx.vrLag': 3,
+            'calcVolx.vovLen': 12,
+            'calcVolx.eps': 1e-9,
+            'calcFlow.scaleWin': 40,
+            'calcFlow.scaleMin': 10,
+            'calcBreakAge.rangeSrc': 'close',
+            'calcRangeCover.weight': 'volume',
+        }
+        let validOf = (c, k) => {
+            let s = SITES.find((x) => x.calc === c && x.key === k)
+            return s ? s.valid : FEAT_VALID[`${c}.${k}`]
+        }
+
+        //countOpt, 以 get、getOwnPropertyDescriptor、has 三種陷阱計次(鍵 => 次數), 屬性之值照原物件
+        let countOpt = (target, reads) => {
+            let inc = (k) => {
+                reads[String(k)] = (reads[String(k)] || 0) + 1
+            }
+            return new Proxy(target, {
+                get(t, k, r) {
+                    inc(k)
+                    return Reflect.get(t, k, r)
+                },
+                getOwnPropertyDescriptor(t, k) {
+                    inc(k)
+                    return Reflect.getOwnPropertyDescriptor(t, k)
+                },
+                has(t, k) {
+                    inc(k)
+                    return Reflect.has(t, k)
+                },
+            })
+        }
+
+        let KP_DESC = 'a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers'
+
+        it('前提: 各站點皆有合格值; 計次之 Proxy 抓得到第二次讀取(鑑別力自測)', function() {
+            CALCS.forEach((c) => {
+                OTHER_KEYS[c].forEach((k) => assert.notStrictEqual(validOf(c, k), undefined, `${c}.${k} 缺合格值`))
+            })
+            let reads = {}
+            let px = countOpt({ a: 1 }, reads)
+            getOptReader('t', px)('a', 0, () => true, 'x', '0')
+            getOptReader('t', px)('a', 0, () => true, 'x', '0')
+            assert.strictEqual(reads.a, 2, '兩個讀取器各讀一次應計得 2')
+        })
+
+        CALCS.forEach((c) => {
+            it(`${c}: 單次呼叫(帶其宣告之全部選項、非預期之 opt.kp、debug 為 true、funLog)內 opt 之每個鍵各讀 1 次; opt.kp 之警告 fn 與訊息前綴為${OTHER_KEYS[c].length > 0 ? '本函數' : 'resolvePeriods(無宣告選項者)'}`, async function() {
+                let logs = []
+                let target = { kp: { x: 0 }, intervalSec: 86400, debug: true, funLog: (m, info) => logs.push([m, info]) }
+                OTHER_KEYS[c].forEach((k) => {
+                    target[k] = validOf(c, k)
+                })
+                let reads = {}
+                await wdt[c](arr, 'Close', countOpt(target, reads))
+
+                //calcOrig 不讀 opt
+                let keys = c === 'calcOrig' ? [] : ['kp', 'intervalSec', 'debug', 'funLog', ...OTHER_KEYS[c]]
+                keys.forEach((k) => {
+                    assert.strictEqual(reads[k], 1, `${c}: opt.${k} 讀 ${reads[k]} 次(須恰 1 次)`)
+                })
+                assert.deepStrictEqual(Object.keys(reads).filter((k) => !keys.includes(k)), [], `${c}: 讀取了清單外之鍵`)
+
+                //opt.kp 之警告(calcOrig 不讀 opt 故無)
+                if (c === 'calcOrig') {
+                    assert.deepStrictEqual(logs, [])
+                    return
+                }
+                let tag = OTHER_KEYS[c].length > 0 ? `w-data-trade ${c}` : 'w-data-trade resolvePeriods'
+                assert.deepStrictEqual(logs.map((l) => l[1]), [{ fn: tag, reason: 'invalid', key: 'kp' }])
+                assert.strictEqual(logs[0][0], `[${tag}] invalid opt.kp: must be ${KP_DESC}, using default the built-in table`)
+
+                //debug 未給: funLog 不讀, 其餘各 1 次
+                let reads2 = {}
+                let t2 = { kp: { x: 0 }, funLog: () => {} }
+                OTHER_KEYS[c].forEach((k) => {
+                    t2[k] = validOf(c, k)
+                })
+                await wdt[c](arr, 'Close', countOpt(t2, reads2))
+                assert.strictEqual(reads2.debug, 1, `${c}: debug 未給時 opt.debug 讀 ${reads2.debug} 次`)
+                assert.strictEqual(reads2.funLog, undefined, `${c}: debug 未給時不讀 opt.funLog`)
+                OTHER_KEYS[c].forEach((k) => assert.strictEqual(reads2[k], 1, `${c}: opt.${k}`))
+            })
+        })
+
+        it('opt.kp 警告之去重以「函數標籤 × 鍵」計: 有自有選項之 calc 各自警告一次, 共用 resolvePeriods 標籤之 calc 合計一次(README 之敘述)', async function() {
+            let logs = []
+            let opt = () => ({ kp: { x: 0 }, debug: true, funLog: (m, info) => logs.push(info.fn) })
+            for (let c of ['calcRsi', 'calcRsi', 'calcMa', 'calcMa', 'calcAdx', 'calcAts', 'calcAdx']) {
+                await wdt[c](arr, 'Close', opt())
+            }
+            assert.deepStrictEqual(logs, ['w-data-trade calcRsi', 'w-data-trade calcMa', 'w-data-trade resolvePeriods'])
+        })
+
+        it('各選項給了非預期值(嚴格鍵除外)且 debug 為 true: 每個鍵仍只讀 1 次, 各鍵之警告各一次且 fn 為本函數', async function() {
+            for (let c of CALCS.filter((x) => OTHER_KEYS[x].length > 0)) {
+                let keys = OTHER_KEYS[c].filter((k) => !SITES_STRICT.some((s) => s[0] === c && s[1] === k))
+                getOptReader.resetWarned()
+                let logs = []
+                let target = { debug: true, funLog: (m, info) => logs.push(info) }
+                keys.forEach((k) => {
+                    target[k] = Symbol('bad')
+                })
+                let reads = {}
+                await wdt[c](arr, 'Close', countOpt(target, reads))
+                keys.forEach((k) => assert.strictEqual(reads[k], 1, `${c}: opt.${k} 讀 ${reads[k]} 次`))
+                assert.strictEqual(reads.debug, 1, `${c}: opt.debug`)
+                assert.strictEqual(reads.funLog, 1, `${c}: opt.funLog`)
+                assert.deepStrictEqual(logs.map((i) => `${i.fn}:${i.key}`).sort(), keys.map((k) => `w-data-trade ${c}:${k}`).sort(), c)
+            }
         })
 
     })

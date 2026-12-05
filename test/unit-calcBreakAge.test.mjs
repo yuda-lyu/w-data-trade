@@ -984,7 +984,8 @@ describe('calcBreakAge', function() {
             assert.deepStrictEqual(await calcBreakAge(arr, 'Close', { kp: { secretLabel: { len: 0, cap: 5 } }, debug: true, funLog }), base)
         }
         assert.strictEqual(logs.length, 1)
-        assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade resolvePeriods', reason: 'invalid', key: 'kp' })
+        assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade calcBreakAge', reason: 'invalid', key: 'kp' }) //第 934 項: 本函數之讀取器傳給 resolvePeriods, 警告標籤為本函數
+        assert.ok(logs[0].msg.startsWith('[w-data-trade calcBreakAge] invalid opt.kp: '), logs[0].msg)
         assert.ok(!logs[0].msg.includes('secretLabel'))
         getOptReader.resetWarned()
     })
@@ -1335,7 +1336,7 @@ describe('calcBreakAge', function() {
         let frozen = Object.freeze({ ...P7, rangeSrc: 'close' })
         assert.deepStrictEqual(await calcBreakAge(arr, 'Close', frozen), rc)
         assert.strictEqual(JSON.stringify(frozen), JSON.stringify({ ...P7, rangeSrc: 'close' }))
-        //opt.rangeSrc 只讀一次(與 opt.kp、opt.intervalSec 各一次)
+        //opt.rangeSrc 只讀一次(與 opt.kp、opt.intervalSec、opt.debug 各一次; V11, 第 934 項)
         let reads = []
         let px = new Proxy({ ...P7, rangeSrc: 'close', intervalSec: 86400 }, {
             getOwnPropertyDescriptor(t, k) {
@@ -1344,7 +1345,7 @@ describe('calcBreakAge', function() {
             },
         })
         assert.deepStrictEqual(await calcBreakAge(arr, 'Close', px), rc)
-        for (let k of ['rangeSrc', 'kp', 'intervalSec']) {
+        for (let k of ['rangeSrc', 'kp', 'intervalSec', 'debug']) {
             assert.strictEqual(reads.filter((x) => x === k).length, 1, `opt.${k} 只讀一次`)
         }
     })

@@ -30,7 +30,7 @@ import chkArr from './chkArr.mjs'
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數，給予時不換算，預設採內建週期表，非預期之輸入(非物件、空物件、任一值非正整數)視為未給；值為參數物件者reject
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp、opt.volLen、opt.crashK出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次
- * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給
+ * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcDown'，含opt.kp之警告)，未給則用console.warn，預設未給
  * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,downBars,downVol,crashN}
  * @example
  *
@@ -150,7 +150,9 @@ let calcDown = (() => {
         }
 
         //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用; opt.intervalSec無效即拋)
-        let kp = resolvePeriods(KP, opt)
+        //rd, opt之讀取器(opt之每個鍵單次呼叫只取一次: resolvePeriods之opt.intervalSec、opt.kp與本函數之選項共用同一個, opt.debug與opt.funLog只讀一次; opt.kp之警告標籤亦為本函數)
+        let rd = getOptReader('w-data-trade calcDown', opt)
+        let kp = resolvePeriods(KP, opt, rd)
 
         //check, 各期之值須為正整數(opt.kp之值為參數物件者於此拒絕)
         eachPeriod(kp, (len) => {
@@ -160,7 +162,6 @@ let calcDown = (() => {
         })
 
         //volLen、crashK, opt各鍵經getOptReader讀取(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用(整數類經rd.int)
-        let rd = getOptReader('w-data-trade calcDown', opt)
         let volLen = rd.int('volLen', VOL_LEN_DEF, { min: 2 }, 'an integer >= 2')
         let crashK = Number(rd('crashK', CRASH_K_DEF, (v) => isenum(v) && Number(v) > 0, 'a positive number', `${CRASH_K_DEF}`))
 

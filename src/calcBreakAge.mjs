@@ -31,7 +31,7 @@ import chkArr from './chkArr.mjs'
  *   本套件只提供計算，不保證於其他資料或用途仍成立，亦不宣稱為有效之因子或預測量
  *
  * 區間之來源為'close'之證據之等級(供參考之實例，非對任何標的皆成立；換標的、週期、期間或真值之標註方法與參數，結果可能不同甚至相反，使用方須以自己之資料與真值之定義重驗)：
- *   驗證之情境：使用端之研究以加密貨幣(USDT計價現貨K線)之多個標的，經三段時間上不重疊之期間之檢定，確認日線(台北時間日界)之len=7、cap=60(須以opt.kp: { '7day': { len: 7, cap: 60 } }自訂，不在內建表)、opt.rangeSrc為'close'時，breakAge較大者較常處於「7日尺度之無趨勢」之狀態(breakAge為趨勢存在與否之線索，方向為根數越多越可能無趨勢)，證據之等級為三段確認
+ *   驗證之情境：使用端之研究以加密貨幣(USDT計價現貨K線)之數十個標的，經三段時間上不重疊之期間(確認段含未參與設計之標的)之檢定，確認日線(台北時間日界)之len=7、cap=60(須以opt.kp: { '7day': { len: 7, cap: 60 } }自訂，不在內建表)、opt.rangeSrc為'close'時，breakAge較大者較常處於「7日尺度之無趨勢」之狀態(breakAge為趨勢存在與否之線索，方向為根數越多越可能無趨勢)，證據之等級為三段確認；且對參照指標另有增量(參照指標：既有指標〔本套件各計算函數之各欄、兩個方向〕中，於設計段對同一目標區隔最強者)
  *   真值之標註：w-trade-trend之trendSegments(以對數收盤之分段直線標註，尺度為7日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬7日尺度之無趨勢」(trendStates為0)
  *   上限於驗證之資料上未生效：經確認之設定(上限60)於驗證之各段資料上皆無任何值達到上限，經確認者實際上等於未封頂之齡，上限之值本身未經檢定；上限只在更長之無突破段(如停滯、流動性低之標的)才生效
  *   一般化之觀察：收盤區間之版本與高低區間之版本為不同之量(二者之相關低)，各於所述情境經三段確認，可並用(以不同之opt.rangeSrc分別呼叫、各取其欄)；一者之確認不代表另一者亦然，亦不互相取代
@@ -47,7 +47,7 @@ import chkArr from './chkArr.mjs'
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為{ len, cap }參數物件(len為至少1之整數根數，數字字串轉為數值；cap為根數之上限，須為至少1之整數(數值或數字字串)，數字字串轉為數值，不可缺，可小於len)，給予時不換算，預設採內建週期表{ '7day': { len: 42, cap: 360 } }，非預期之輸入(非物件、空物件、任一值非正整數且非根數欄有效之參數物件)視為未給；值為正整數(無cap)、或參數物件之len缺漏、cap缺漏或無效者reject(給了而不適用於本指標之週期表若改用內建表，期別與標籤將與呼叫端所要不同，故不依非預期視為未給)；整張表先判是否非預期，通過後才檢各值
  * @param {String} [opt.rangeSrc='hl'] 輸入前段區間之來源字串，須恰為'hl'(取前段之最高High與最低Low)或'close'(取前段之最高Close與最低Close)，區分大小寫、只收原始字串(包裝物件不收)，各期共用同一來源，undefined與null視為未給(取預設'hl')；給了而無效者reject `invalid opt.rangeSrc: must be one of 'hl', 'close'`(訊息不含傳入之值；決定突破之定義，屬跨套件規格K3之例外，不改用預設)，預設'hl'(與未有此選項之版本逐位相同)
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次
- * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給
+ * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcBreakAge'，含opt.kp之警告)，未給則用console.warn，預設未給
  * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,breakAge}
  * @example
  *
@@ -160,7 +160,9 @@ let calcBreakAge = (() => {
     let caBreakAges = (arr, opt = {}) => {
 
         //kp, 週期表(resolvePeriods: opt.intervalSec根數與上限不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用; opt.intervalSec無效即拋)
-        let kp = resolvePeriods(KP, opt)
+        //rd, opt之讀取器(opt之每個鍵單次呼叫只取一次: resolvePeriods之opt.intervalSec、opt.kp與本函數之選項共用同一個, opt.debug與opt.funLog只讀一次; opt.kp之警告標籤亦為本函數)
+        let rd = getOptReader('w-data-trade calcBreakAge', opt)
+        let kp = resolvePeriods(KP, opt, rd)
 
         //check, 各期之值須為{ len, cap }參數物件, len為整數(resolvePeriods之chkKp已保證各值為正整數或一般物件、給了之len為至少1之整數並將數字字串轉為數值, 故正整數之值與缺len者之len為undefined, 於此擋下), cap為至少1之整數(數值或數字字串, 轉為數值使用); opt.kp之值為正整數或參數物件不適用者於此拒絕
         let cfgs = []
@@ -172,7 +174,6 @@ let calcBreakAge = (() => {
         })
 
         //rangeSrc, 前段區間之來源(K3之例外, 決定突破之定義: 給了而非'hl'與'close'即拋, 不改用預設, 訊息不含傳入之值; rd.strict嚴格讀取, opt只取一次; 先於資料之檢核)
-        let rd = getOptReader('w-data-trade calcBreakAge', opt)
         let rangeSrc = rd.strict('rangeSrc', RANGE_SRC_DEF, (v) => v === 'hl' || v === 'close', `one of 'hl', 'close'`)
 
         //n

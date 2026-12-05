@@ -25,7 +25,7 @@ import chkArr from './chkArr.mjs'
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp、opt.seed、opt.eps出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
- * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給
+ * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcRsi'，含opt.kp之警告)，未給則用console.warn，預設未給
  * @param {String} [opt.seed='sma'] 輸入種子avgGain、avgLoss之計算方式，'sma'為前len根之算術平均，'first'為取第1根再以Wilder遞推至第len根，預設'sma'；只收'sma'與'first'(區分大小寫)，非預期之輸入視為未給而改用預設'sma'
  * @param {Number|String} [opt.eps=1e-12] 輸入視avgGain、avgLoss為0之門檻值，須為不小於0之有效數字(有限數值或數字字串，數字字串轉為數值使用)，預設1e-12，非預期之輸入(含負數、NaN、Infinity、非數字字串、布林、物件)視為未給而改用預設
  * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,RSI,rsiAvgGain,rsiAvgLoss,rsiUp,rsiDown}
@@ -181,10 +181,11 @@ let calcRsi = (() => {
     let caRsis = (arr, opt = {}) => {
 
         //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用)
-        let kp = resolvePeriods(KP, opt)
+        //rd, opt之讀取器(opt之每個鍵單次呼叫只取一次: resolvePeriods之opt.intervalSec、opt.kp與本函數之選項共用同一個, opt.debug與opt.funLog只讀一次; opt.kp之警告標籤亦為本函數)
+        let rd = getOptReader('w-data-trade calcRsi', opt)
+        let kp = resolvePeriods(KP, opt, rd)
 
         //seed、eps, opt各鍵經getOptReader讀取一次(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用, seed只收SEEDS內之字串(區分大小寫)
-        let rd = getOptReader('w-data-trade calcRsi', opt)
         let seed = rd('seed', SEEDS[0], (v) => typeof v === 'string' && SEEDS.includes(v), `one of 'sma', 'first'`, `'sma'`)
         let eps = Number(rd('eps', EPS_DEF, (v) => isenum(v, { min: 0 }), 'a non-negative number', `${EPS_DEF}`))
 

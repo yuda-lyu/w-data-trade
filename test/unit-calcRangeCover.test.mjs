@@ -836,7 +836,8 @@ describe('calcRangeCover', function() {
             assert.deepStrictEqual(await calcRangeCover(arr, 'Close', { kp: { secretLabel: 0 }, debug: true, funLog }), base)
         }
         assert.strictEqual(logs.length, 1)
-        assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade resolvePeriods', reason: 'invalid', key: 'kp' })
+        assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade calcRangeCover', reason: 'invalid', key: 'kp' }) //第 934 項: 本函數之讀取器傳給 resolvePeriods, 警告標籤為本函數
+        assert.ok(logs[0].msg.startsWith('[w-data-trade calcRangeCover] invalid opt.kp: '), logs[0].msg)
         assert.ok(!logs[0].msg.includes('secretLabel'))
         getOptReader.resetWarned()
     })
@@ -895,6 +896,872 @@ describe('calcRangeCover', function() {
             assert.strictEqual(rs[0].period, key)
             assert.deepStrictEqual({ ...rs[0], period: 'x' }, ref, key)
         }
+    })
+
+})
+
+
+//========================================================================================
+//C8 opt.weight(權重: 'time'、'volume'、'range'; 規則帳本 R-RCV-10)
+//規格來源: src/calcRangeCover.mjs 之 JSDoc 之權重段與 opt.weight
+//  C8-1 定義: 'time'(預設)每根權重 1, 即 N(k) ÷ len; 'volume' 之權重為各根之 Volumn, 'range' 之權重為各根之 ln(High ÷ Low); coverFrac = 前段各根中涵蓋當根收盤者之權重和 ÷ 前段各根之權重和(自第 k − len 根起由左至右逐根累加, 只於最後作一次除法)
+//  C8-2 權重和為 0(前段各根之權重全為 0)者退回等權(涵蓋根數 ÷ len), 不輸出 NaN、不中斷 vs; 權重和溢位者以前段之最大權重為單位重算; High ÷ Low 溢位者權重改取 ln(High) − ln(Low)
+//  C8-3 預設不變: 不給、undefined、null、'time' 與未有此選項之版本逐位相同; 'time' 與 'range' 不讀 Volumn
+//  C8-4 輸入檢核: 'volume' 時 Volumn 須為不小於 0 之有限數(數字字串不收), 任一根無效整批 reject; opt.weight 給了而非 'time'、'volume'、'range' ⇒ reject(K3 之例外, 不改用預設)
+//  C8-5 因果; 與 opt.intervalSec、opt.kp、多期並用; opt.weight 單次呼叫只讀一次
+//========================================================================================
+
+let msgW = `invalid opt.weight: must be one of 'time', 'volume', 'range'`
+let msgVol = 'invalid arr: must have a finite Volumn >= 0 in every element'
+
+//mkVols, 逐根之量(約 8% 為 0, 其餘為 1/8 之整數倍; 與產生快照之腳本逐字相同)
+let mkVols = (n, seed) => {
+    let rnd = mkRand(seed)
+    return Array.from({ length: n }, () => {
+        let r = rnd()
+        return r < 0.08 ? 0 : Math.floor(r * 2000) / 8
+    })
+}
+
+//mkVolsInt, 逐根之量(0 ~ hi 之整數, 約 1/4 為 0)
+let mkVolsInt = (n, seed, hi = 9) => {
+    let rnd = mkRand(seed)
+    return Array.from({ length: n }, () => (rnd() < 0.25 ? 0 : Math.floor(rnd() * (hi + 1))))
+}
+
+//withVol, 加 Volumn 欄
+let withVol = (bars, vols) => bars.map((b, i) => ({ ...b, Volumn: vols[i] }))
+
+//scaleV 與 scaleP, 量與價格各乘 2 之冪(浮點乘 2 之冪為精確, 不溢位亦不落入非正規數時)
+let scaleV = (bars, f) => bars.map((b) => ({ ...b, Volumn: b.Volumn * f }))
+let scaleP = (bars, f) => bars.map((b) => ({ ...b, High: b.High * f, Low: b.Low * f, Close: b.Close * f }))
+
+//wtOf, 各根之權重(參考解用; 與規格之定義逐字相同: 'volume' 為 Volumn, 'range' 為 ln(High ÷ Low), High ÷ Low 溢位者為 ln(High) − ln(Low))
+let wtOf = (arr, weight) => arr.map((b) => {
+    if (weight === 'volume') {
+        return b.Volumn
+    }
+    if (weight === 'range') {
+        let q = b.High / b.Low
+        return Number.isFinite(q) ? Math.log(q) : Math.log(b.High) - Math.log(b.Low)
+    }
+    return 1
+})
+
+//refW, 參考解之一(定義式; 依規格逐字寫: 前段各根之索引清單、涵蓋者以 filter 取、權重和以 reduce 由左至右累加; 權重和為 0 者退回涵蓋根數 ÷ len; 權重和不得溢位): t 小於 len 者為 NaN
+let refW = (arr, len, weight) => {
+    let w = wtOf(arr, weight)
+    return arr.map((b, t) => {
+        if (t < len) {
+            return NaN
+        }
+        let idx = Array.from({ length: len }, (_, k) => t - len + k)
+        let den = idx.reduce((a, j) => a + w[j], 0)
+        let cov = idx.filter((j) => arr[j].Low <= b.Close && b.Close <= arr[j].High)
+        let num = cov.reduce((a, j) => a + w[j], 0)
+        assert.ok(Number.isFinite(den), '前提: 參考解之權重和不溢位')
+        return den > 0 ? num / den : cov.length / len
+    })
+}
+
+//refCompInt, 參考解之二(補集式, 僅用於權重為整數且和不超過 2^53 者, 此時各種累加次序之和皆精確): 涵蓋 = 全部 − 不涵蓋(High 低於收盤或 Low 高於收盤); 權重和為 0 者退回(len − 不涵蓋根數) ÷ len
+let refCompInt = (arr, len, w) => {
+    return arr.map((b, t) => {
+        if (t < len) {
+            return NaN
+        }
+        let den = 0
+        let unc = 0
+        let nUnc = 0
+        for (let j = t - len; j < t; j++) {
+            den += w[j]
+            if (arr[j].High < b.Close || arr[j].Low > b.Close) {
+                unc += w[j]
+                nUnc++
+            }
+        }
+        assert.ok(Number.isSafeInteger(den), '前提: 權重和為安全整數')
+        return den > 0 ? (den - unc) / den : (len - nUnc) / len
+    })
+}
+
+//refExact, 參考解之三(BigInt 之精確有理數; 權重為整數值之浮點數, 權重和可超過 2^53): 比例取 2^-80 之解析度後轉為浮點
+let refExact = (arr, len, w) => {
+    return arr.map((b, t) => {
+        if (t < len) {
+            return NaN
+        }
+        let den = 0n
+        let num = 0n
+        let cnt = 0
+        for (let j = t - len; j < t; j++) {
+            den += BigInt(w[j])
+            if (arr[j].Low <= b.Close && b.Close <= arr[j].High) {
+                num += BigInt(w[j])
+                cnt++
+            }
+        }
+        return den > 0n ? Number((num << 80n) / den) / 2 ** 80 : cnt / len
+    })
+}
+
+//callW 與 vsW, 單一期別(kpOf)加權之結果與其 vs
+let callW = (arr, len, weight, extra = {}) => calcRangeCover(arr, 'Close', { ...kpOf(len), weight, ...extra })
+let vsW = async(arr, len, weight, extra = {}) => (await callW(arr, len, weight, extra))[0].vs
+
+//SNAPW, 逐位對拍快照(權重 'volume'、'range'): 以研究之共用工具(價格之接受之加權版, 其權重和不為正者無值)於確定性合成資料(snapBars 與 mkTied 加 mkVols 之量; 只用四則運算、Math.floor、Math.max、Math.min 與整數線性同餘亂數, 'range' 另用 Math.log)所產之輸出, 取各根之值以逗號串接之 sha256; 各組之有值範圍內無權重和為 0 者(故與退回等權之處置無涉); 快照不得以現行程式碼重產
+let SNAPW = [
+    { weight: 'volume', gen: 'snap', len: 14, n: 3000, seed: 2, nVal: 2986, nZero: 678, nOne: 1492, head: [0, 0, 0, 0, 0, 0], sha: '973544edd7e235958679cdbb02ab7b3b07c88fed449d47029f9dc7ef31cba06b' },
+    { weight: 'volume', gen: 'snap', len: 28, n: 3000, seed: 2, nVal: 2972, nZero: 621, nOne: 1450, head: [0, 0, 0, 0, 0, 0], sha: 'cc993cde3eaefc6ae99af9fe63dd6ca567e5748a2818373de02aada97d531e25' },
+    { weight: 'volume', gen: 'snap', len: 42, n: 3000, seed: 6, nVal: 2958, nZero: 476, nOne: 1992, head: [0, 0, 0, 0, 0, 0], sha: '23f770075d78b3cbec367f8ce995cd4a24434332cd96c240fc169ed6d0dd1463' },
+    { weight: 'volume', gen: 'snap', len: 84, n: 3000, seed: 6, nVal: 2916, nZero: 426, nOne: 1824, head: [0, 0, 0, 0, 0, 0], sha: 'fdddd239652653d8d7e1b5f9dced29e94924564dd67302c78c125cc1338c6249' },
+    { weight: 'volume', gen: 'tied', len: 7, n: 1500, seed: 4, nVal: 1493, nZero: 155, nOne: 31, head: [0.6985307455106112, 0.836764705882353, 0.39129734085414986, 0.34235342353423537, 0, 0.3510771685854326], sha: '781ec9b99b6a5a8a0c4add24f6bae325f85e5d57b7dcd0cee1a0cb6ec781180a' },
+    { weight: 'volume', gen: 'tied', len: 42, n: 2500, seed: 10, nVal: 2458, nZero: 94, nOne: 0, head: [0.16346458116721668, 0.23597217169879955, 0.17323396130931842, 0.22894998643393324, 0.23687103791901565, 0.2717373563084384], sha: '499d4ed7ee7deeb89cf8b888e77c59088101180d06c4b04cbabdc1f679c2f959' },
+    { weight: 'range', gen: 'snap', len: 14, n: 3000, seed: 2, nVal: 2986, nZero: 670, nOne: 1492, head: [0, 0, 0, 0, 0, 0], sha: 'b7527d6afb26fbdeeb4a8493c8a5a9ec69b7a1aa99a97352c12d55358694df0a' },
+    { weight: 'range', gen: 'snap', len: 28, n: 3000, seed: 2, nVal: 2972, nZero: 613, nOne: 1450, head: [0, 0, 0, 0, 0, 0], sha: '81f0bbe9cffaa55aa41dbc1ddd4593a66bf3506419ebd9e84a93dea37716d10c' },
+    { weight: 'range', gen: 'snap', len: 42, n: 3000, seed: 6, nVal: 2958, nZero: 476, nOne: 1991, head: [0, 0, 0, 0, 0, 0], sha: 'dedd36ec866995008989843e7d1f49fb90fe82f3ced775bdba1c3ef287c2eeb4' },
+    { weight: 'range', gen: 'snap', len: 84, n: 3000, seed: 6, nVal: 2916, nZero: 426, nOne: 1823, head: [0, 0, 0, 0, 0, 0], sha: '0e51ce292ffd46e606663c9e64f2b8452f941b4fc7322e0df79f2cc20d4ef5ba' },
+    { weight: 'range', gen: 'tied', len: 7, n: 1500, seed: 4, nVal: 1493, nZero: 142, nOne: 46, head: [0.6319000557512893, 0.7969885943855214, 0.5970123613903489, 0.5806094093629874, 0, 0.496825961039238], sha: 'ba88ef129549011d973a8f793d2d8e1e7a332a20a68e5d7a7d2830e42fdff430' },
+    { weight: 'range', gen: 'tied', len: 42, n: 2500, seed: 10, nVal: 2458, nZero: 90, nOne: 0, head: [0.2784229004921568, 0.3115281891276292, 0.3100639281119663, 0.30864989077060956, 0.34045199457347447, 0.3442214062832586], sha: '9d4a8040579e9cad0f0fa125bae4081d635d79855a596b6ca3d5bbf19c369f8b' },
+]
+
+//SETS_W, 加權之資料集(含 Volumn): 快照式(凍結段使 K 線重複)、整數格點(收盤常恰等於他根之 High 或 Low)、隨機(含量為浮點)、低波動、單線(High = Low = Close, 零寬)
+let SETS_W = {
+    快照式: withVol(snapBars(900, 3), mkVols(900, 5)),
+    整數格點: withVol(mkTied(600, 5), mkVols(600, 6)),
+    隨機: mkBars(500, 3),
+    低波動: mkBars(500, 11, { vol: 0.003 }),
+    單線: withVol(mkLine(500, 7), mkVols(500, 8)),
+}
+
+//HAND, 手算例(len 3): 前三根之區間 a [5, 10](High ÷ Low = 2)、b [4, 16](4)、c [9, 144](16), 當根(d)收盤 7 ⇒ a、b 涵蓋、c 不涵蓋; 量 1、2、5
+let HAND = [
+    { time: 'a', High: 10, Low: 5, Close: 7, Volumn: 1 },
+    { time: 'b', High: 16, Low: 4, Close: 6, Volumn: 2 },
+    { time: 'c', High: 144, Low: 9, Close: 100, Volumn: 5 },
+    { time: 'd', High: 8, Low: 6, Close: 7, Volumn: 9 },
+]
+
+
+describe('calcRangeCover opt.weight', function() {
+
+    let arr = mkBars(700, 3)
+
+    it('C8 資料集之鑑別力(前提): 快照式、整數格點、隨機、低波動之三種權重兩兩相異之位置各逾 100 筆(len 14); 各資料集之三種權重皆有 0、1 與中間值; 單線之 range 權重全為 0', async function() {
+        for (let nm of ['快照式', '整數格點', '隨機', '低波動']) {
+            let a = SETS_W[nm]
+            let [t, v, r] = await Promise.all(['time', 'volume', 'range'].map((w) => vsW(a, 14, w)))
+            let diff = (x, y) => x.filter((e, i) => e.coverFrac !== y[i].coverFrac).length
+            assert.ok(diff(t, v) > 100 && diff(t, r) > 100 && diff(v, r) > 100, `${nm}: time≠volume ${diff(t, v)}、time≠range ${diff(t, r)}、volume≠range ${diff(v, r)}`)
+            for (let [w, vs] of [['time', t], ['volume', v], ['range', r]]) {
+                let x = valsOf(vs)
+                assert.ok(x.some((e) => e === 0) && x.some((e) => e > 0 && e < 1), `${nm} ${w}: 須含 0 與中間值`)
+                if (nm === '快照式') {
+                    assert.ok(x.some((e) => e === 1), `${nm} ${w}: 須含 1`)
+                }
+            }
+        }
+        assert.ok(wtOf(SETS_W.單線, 'range').every((x) => x === 0))
+        assert.ok(wtOf(SETS_W.單線, 'volume').some((x) => x === 0) && wtOf(SETS_W.單線, 'volume').some((x) => x > 0))
+    })
+
+    it('C8-1 手算例(README 之例): len 3, 前三根之區間 [5, 10]、[4, 16]、[9, 144], 當根收盤 7(前二根涵蓋); time = 2/3, volume(量 1、2、5)= 3/8, range(ln2、ln4、ln16)= 3/7, 三者相異', async function() {
+        let at = async(a, w) => (await callW(a, 3, w))[0].vs
+        let [t, v, r] = await Promise.all(['time', 'volume', 'range'].map((w) => at(HAND, w)))
+        for (let vs of [t, v, r]) {
+            assert.strictEqual(vs.length, 1)
+            assert.strictEqual(vs[0].time, 'd')
+            assert.deepStrictEqual(Object.keys(vs[0]), ['time', 'coverFrac'])
+        }
+        assert.strictEqual(t[0].coverFrac, 2 / 3)
+        assert.strictEqual(v[0].coverFrac, 3 / 8)
+        assert.deepStrictEqual(v, [{ time: 'd', coverFrac: 0.375 }], 'JSDoc 與 README 之例')
+        let [a2, a4, a16] = [Math.log(2), Math.log(4), Math.log(16)]
+        assert.strictEqual(r[0].coverFrac, (a2 + a4) / (a2 + a4 + a16))
+        assert.ok(Math.abs(r[0].coverFrac - 3 / 7) < 1e-15, `range: ${r[0].coverFrac}`)
+        assert.strictEqual(new Set([t[0].coverFrac, v[0].coverFrac, r[0].coverFrac]).size, 3, '前提: 三者相異')
+        //權重由量與振幅各自決定: 只改量(b 之量 2 改 20)⇒ volume 變(21/26)而 time、range 不變; 只改振幅(c 之區間改為 [100, 100.5], 仍不涵蓋)⇒ range 變而 volume 不變
+        let a1 = HAND.map((b) => (b.time === 'b' ? { ...b, Volumn: 20 } : b))
+        assert.strictEqual((await at(a1, 'volume'))[0].coverFrac, 21 / 26)
+        assert.strictEqual((await at(a1, 'time'))[0].coverFrac, 2 / 3)
+        assert.strictEqual((await at(a1, 'range'))[0].coverFrac, r[0].coverFrac)
+        let a2b = HAND.map((b) => (b.time === 'c' ? { ...b, Low: 100, High: 100.5 } : b))
+        assert.strictEqual((await at(a2b, 'volume'))[0].coverFrac, 3 / 8)
+        assert.notStrictEqual((await at(a2b, 'range'))[0].coverFrac, r[0].coverFrac)
+        //含等於(上下緣): 當根收盤恰等於 a 之 Low(5)⇒ a、b 涵蓋而 c 不涵蓋(同收盤 7); 收盤 9(恰等於 c 之 Low)與收盤 10(恰等於 a 之 High)⇒ 三根皆涵蓋 ⇒ 三種權重皆為 1; 收盤 16(恰等於 b 之 High)⇒ b、c 涵蓋而 a 不涵蓋: time = 2/3, volume = 7/8, range = (ln4 + ln16)/(ln2 + ln4 + ln16)
+        let withClose = (c) => HAND.map((b) => (b.time === 'd' ? { ...b, Close: c, Low: c, High: c } : b))
+        assert.strictEqual((await at(withClose(5), 'time'))[0].coverFrac, 2 / 3)
+        assert.strictEqual((await at(withClose(5), 'volume'))[0].coverFrac, 3 / 8)
+        assert.strictEqual((await at(withClose(5), 'range'))[0].coverFrac, r[0].coverFrac)
+        for (let c of [9, 10]) {
+            for (let w of ['time', 'volume', 'range']) {
+                assert.strictEqual((await at(withClose(c), w))[0].coverFrac, 1, `收盤 ${c} ⇒ 三根皆涵蓋 ${w}`)
+            }
+        }
+        assert.strictEqual((await at(withClose(16), 'time'))[0].coverFrac, 2 / 3)
+        assert.strictEqual((await at(withClose(16), 'volume'))[0].coverFrac, 7 / 8)
+        assert.strictEqual((await at(withClose(16), 'range'))[0].coverFrac, (a4 + a16) / (a2 + a4 + a16))
+        assert.ok(Math.abs((await at(withClose(16), 'range'))[0].coverFrac - 6 / 7) < 1e-15)
+    })
+
+    it('C8-2 逐位對拍快照: 與研究之共用工具(價格之接受之加權版)於確定性合成資料所產之輸出逐位相同(volume 與 range 各 6 組, 共 31,566 筆)', async function() {
+        let GENS_W = { snap: snapBars, tied: mkTied }
+        let tot = 0
+        for (let s of SNAPW) {
+            let a = withVol(GENS_W[s.gen](s.n, s.seed), mkVols(s.n, s.seed + 100))
+            let vs = await vsW(a, s.len, s.weight)
+            let tag = `${s.weight} ${s.gen} len ${s.len}`
+            assert.strictEqual(vs.length, s.nVal, `${tag} 筆數`)
+            assert.strictEqual(Number(vs[0].time.slice(1)), s.len, `${tag} 第一筆之索引`)
+            assert.deepStrictEqual(valsOf(vs).slice(0, 6), s.head, `${tag} 前 6 筆`)
+            assert.strictEqual(vs.filter((v) => v.coverFrac === 0).length, s.nZero, `${tag} 值為 0 之筆數`)
+            assert.strictEqual(vs.filter((v) => v.coverFrac === 1).length, s.nOne, `${tag} 值為 1 之筆數`)
+            let sha = crypto.createHash('sha256').update(valsOf(vs).map((v) => String(v)).join(',')).digest('hex')
+            assert.strictEqual(sha, s.sha, `${tag} sha256`)
+            tot += vs.length
+        }
+        assert.strictEqual(tot, 31566, '快照筆數')
+    })
+
+    it('C8-3 與獨立參考解逐位置相同(定義式 slice 式之 filter + reduce): 5 組資料 × len 7 種 × 權重 2 種 = 70 格; 量為整數者另與補集式、BigInt 精確式相同', async function() {
+        let nCells = 0
+        let nVals = 0
+        for (let [nm, a] of Object.entries(SETS_W)) {
+            for (let len of LENS) {
+                for (let w of ['volume', 'range']) {
+                    let vs = await vsW(a, len, w)
+                    assertSameAsRef(vs, a, refW(a, len, w), len, `${nm} len ${len} ${w}`)
+                    nCells++
+                    nVals += vs.length
+                }
+            }
+        }
+        assert.strictEqual(nCells, 70)
+        assert.ok(nVals > 9000, `比對之筆數 ${nVals}`)
+        //量為整數(0 ~ 9, 約 1/4 為 0): 三種寫法(定義式、補集式、BigInt 精確式)逐位相同
+        let rnd = mkRand(77)
+        for (let s = 0; s < 40; s++) {
+            let n = 40 + Math.floor(rnd() * 80)
+            let len = 1 + Math.floor(rnd() * 20)
+            let vols = mkVolsInt(n, 500 + s)
+            let a = withVol(mkFuzz(n, 900 + s), vols)
+            let vs = await vsW(a, len, 'volume')
+            assertSameAsRef(vs, a, refW(a, len, 'volume'), len, `整數量 案 ${s}`)
+            assertSameAsRef(vs, a, refCompInt(a, len, vols), len, `整數量 案 ${s} 補集式`)
+            assertSameAsRef(vs, a, refExact(a, len, vols), len, `整數量 案 ${s} 精確式`)
+        }
+    })
+
+    it('C8-3 隨機之 K 線對拍(整數格點、影線寬度含 0、量含 0): 600 案(n 0 ~ 119、len 1 ~ 30)× 權重 2 種, 與定義式逐位置相同; range 另與 ln(High) − ln(Low) 之寫法在 1e-12 內相同', async function() {
+        let rnd = mkRand(2027)
+        let nVals = 0
+        let nFallback = 0
+        for (let s = 0; s < 600; s++) {
+            let n = Math.floor(rnd() * 120)
+            let len = 1 + Math.floor(rnd() * 30)
+            let a = withVol(mkFuzz(n, 3000 + s), s % 2 === 0 ? mkVolsInt(n, 4000 + s, 5) : mkVols(n, 4000 + s))
+            for (let w of ['volume', 'range']) {
+                let vs = await vsW(a, len, w)
+                let ref = refW(a, len, w)
+                assertSameAsRef(vs, a, ref, len, `案 ${s} ${w} n ${n} len ${len}`)
+                nVals += vs.length
+                if (w === 'range') {
+                    //另一種寫法之權重: ln(High) − ln(Low)(與 ln(High ÷ Low) 數學上相等, 浮點上差 1e-16 量級)
+                    let wl = a.map((b) => Math.log(b.High) - Math.log(b.Low))
+                    vs.forEach((v, k) => {
+                        let t = len + k
+                        let den = 0
+                        let num = 0
+                        for (let j = t - len; j < t; j++) {
+                            den += wl[j]
+                            if (a[j].Low <= a[t].Close && a[t].Close <= a[j].High) {
+                                num += wl[j]
+                            }
+                        }
+                        let want = den > 1e-9 ? num / den : null
+                        if (want !== null) {
+                            assert.ok(Math.abs(v.coverFrac - want) < 1e-12, `案 ${s} range 第 ${t} 根: ${v.coverFrac} 與 ${want}`)
+                        }
+                    })
+                }
+                if (w === 'volume') {
+                    nFallback += vs.filter((v, k) => {
+                        let t = len + k
+                        let den = 0
+                        for (let j = t - len; j < t; j++) {
+                            den += a[j].Volumn
+                        }
+                        return den === 0
+                    }).length
+                }
+            }
+        }
+        assert.ok(nVals > 40000, `比對之筆數 ${nVals}`)
+        assert.ok(nFallback > 50, `前提: 含權重和為 0(退回等權)之位置 ${nFallback}`)
+    })
+
+    it('C8-4 預設不變(回歸): 不給、undefined、null、\'time\' 與未有此選項之版本逐位相同——以研究成品所產之 10 組快照(sha256)與獨立參考解釘住, 各種給法之整份輸出相同; \'time\' 與 \'range\' 不讀 Volumn(Volumn 無效或缺者照算)', async function() {
+        let variants = [undefined, {}, { weight: undefined }, { weight: null }, { weight: 'time' }]
+        //快照: 每組各種給法之 sha256 皆同(快照為研究成品逐位相同之輸出, 不以現行程式碼重產)
+        for (let s of SNAPS) {
+            let a = GENS[s.gen](s.n, s.seed)
+            for (let o of variants) {
+                let rrs = await calcRangeCover(a, 'Close', { ...kpOf(s.len), ...(o || {}) })
+                let full = new Array(s.n).fill(NaN)
+                rrs[0].vs.forEach((v) => {
+                    full[Number(v.time.slice(1))] = v.coverFrac
+                })
+                let sha = crypto.createHash('sha256').update(full.map((v) => (Number.isNaN(v) ? 'n' : String(v))).join(',')).digest('hex')
+                assert.strictEqual(sha, s.sha, `${s.gen} len ${s.len} opt ${labelOf(o)}`)
+            }
+        }
+        //各種給法之整份輸出(含多期、內建表、日線 14 與 intervalSec)相同, 且與獨立參考解相同
+        for (let [nm, a] of Object.entries(SETS)) {
+            for (let base of [{}, P14, { kp: { a: 3, b: 7, c: 42 } }, { intervalSec: 86400 }]) {
+                let want = await calcRangeCover(a, 'Close', base)
+                for (let o of variants) {
+                    assert.deepStrictEqual(await calcRangeCover(a, 'Close', { ...base, ...(o || {}) }), want, `${nm} ${labelOf(base)} ${labelOf(o)}`)
+                }
+                for (let r of want) {
+                    assertSameAsRef(r.vs, a, refCover(a, r.len), r.len, `${nm} ${r.period} 參考解`)
+                }
+            }
+        }
+        //'time' 與 'range' 不讀 Volumn: 去掉、改成無效值, 結果不變; 'volume' 則 reject
+        let a = SETS_W.隨機
+        let bad = a.map((b, i) => ({ ...b, Volumn: [NaN, -1, '5', null, undefined, {}][i % 6] }))
+        let noVol = a.map((b) => {
+            let c = { ...b }
+            delete c.Volumn
+            return c
+        })
+        for (let w of ['time', 'range']) {
+            let want = await vsW(a, 14, w)
+            assert.deepStrictEqual(await vsW(bad, 14, w), want, `${w} 不讀 Volumn(無效值)`)
+            assert.deepStrictEqual(await vsW(noVol, 14, w), want, `${w} 不讀 Volumn(缺欄)`)
+        }
+        await assert.rejects(callW(bad, 14, 'volume'), (e) => e.message === msgVol)
+        await assert.rejects(callW(noVol, 14, 'volume'), (e) => e.message === msgVol)
+        //「不讀」: 以存取器計次, 'time' 與 'range' 一次都不讀; 'volume' 每根恰讀一次(對照)
+        let nRead = 0
+        let counted = a.slice(0, 40).map((b) => {
+            let c = { ...b }
+            Object.defineProperty(c, 'Volumn', {
+                enumerable: true,
+                get() {
+                    nRead++
+                    return b.Volumn
+                },
+            })
+            return c
+        })
+        for (let w of ['time', 'range']) {
+            await vsW(counted, 14, w)
+            assert.strictEqual(nRead, 0, `${w} 不讀 Volumn`)
+        }
+        await vsW(counted, 14, 'volume')
+        assert.strictEqual(nRead, 40, 'volume 每根讀一次')
+    })
+
+    it('C8-5 性質: 前段無涵蓋者(time 為 0)必為 0、全涵蓋者(time 為 1)必為 1(三種權重); 輸出為 0 ~ 1 之有限數; 量全為同一正整數 ⇒ volume 與 time 逐位相同; 量乘 2 之冪、價格乘 2 之冪 ⇒ volume 與 range 逐位不變; len 1 ⇒ 三種權重逐位相同', async function() {
+        let nZeroSeen = 0
+        let nOneSeen = 0
+        let nDiffSeen = 0
+        for (let [nm, a] of Object.entries(SETS_W)) {
+            for (let len of [1, 3, 7, 14, 42]) {
+                let t = await vsW(a, len, 'time')
+                for (let w of ['volume', 'range']) {
+                    let vs = await vsW(a, len, w)
+                    assertFiniteRrs([{ period: 'x', vs }], ['coverFrac'], `${nm} len ${len} ${w}`)
+                    vs.forEach((v, k) => {
+                        assert.ok(v.coverFrac >= 0 && v.coverFrac <= 1, `${nm} len ${len} ${w}: ${v.coverFrac}`)
+                        if (v.coverFrac !== t[k].coverFrac) {
+                            nDiffSeen++
+                        }
+                        if (t[k].coverFrac === 0) {
+                            nZeroSeen++
+                            assert.strictEqual(v.coverFrac, 0, `${nm} len ${len} ${w} 第 ${k} 筆: time 為 0`)
+                        }
+                        if (t[k].coverFrac === 1) {
+                            nOneSeen++
+                            assert.strictEqual(v.coverFrac, 1, `${nm} len ${len} ${w} 第 ${k} 筆: time 為 1`)
+                        }
+                    })
+                    if (len === 1) {
+                        assert.deepStrictEqual(vs, t, `${nm} len 1 ${w} 同 time(前一根之權重除以自身為 1 或 0, 權重為 0 者退回等權)`)
+                    }
+                }
+            }
+        }
+        assert.ok(nZeroSeen > 500 && nOneSeen > 500, `前提: time 為 0 之位置 ${nZeroSeen}、為 1 之位置 ${nOneSeen}`)
+        assert.ok(nDiffSeen > 2000, `前提: 加權之值異於 time 之位置 ${nDiffSeen}(未實作加權者此數為 0)`)
+        //量全為同一正整數 ⇒ 分子分母皆為整數, 精確 ⇒ 同 time
+        for (let c of [1, 3, 1000]) {
+            for (let [nm, a] of Object.entries({ 快照式: SETS_W.快照式, 整數格點: SETS_W.整數格點, 隨機: SETS_W.隨機 })) {
+                let ac = a.map((b) => ({ ...b, Volumn: c }))
+                for (let len of [3, 14, 42]) {
+                    assert.deepStrictEqual(await vsW(ac, len, 'volume'), await vsW(ac, len, 'time'), `${nm} 量全為 ${c} len ${len}`)
+                }
+            }
+        }
+        //量乘 2 之冪: volume 逐位不變(各累加之項與和皆精確縮放); 價格乘 2 之冪: volume 與 range 逐位不變(涵蓋之判定與 High ÷ Low 皆不變)
+        for (let [nm, a] of Object.entries({ 快照式: SETS_W.快照式, 隨機: SETS_W.隨機 })) {
+            let v0 = await vsW(a, 14, 'volume')
+            let r0 = await vsW(a, 14, 'range')
+            for (let k of [-40, 30, 200]) {
+                assert.deepStrictEqual(await vsW(scaleV(a, 2 ** k), 14, 'volume'), v0, `${nm} 量乘 2^${k}`)
+                assert.deepStrictEqual(await vsW(scaleV(a, 2 ** k), 14, 'range'), r0, `${nm} 量乘 2^${k}: range 不讀量`)
+                assert.deepStrictEqual(await vsW(scaleP(a, 2 ** k), 14, 'volume'), v0, `${nm} 價格乘 2^${k}`)
+                assert.deepStrictEqual(await vsW(scaleP(a, 2 ** k), 14, 'range'), r0, `${nm} 價格乘 2^${k}: range`)
+            }
+        }
+    })
+
+    it('C8-6 對抗①大偏移而小變異: 價格 100、1e12、1e15 附近之半單位格點 ⇒ volume 逐位相同且同參考解; 1e12 附近之 range 權重量化(相對誤差約 1e-4 量級, 與 ln(1 + (High − Low) ÷ Low) 比)而涵蓋之判定仍精確; 量 1e15 量級(和超過 2^53)與 BigInt 精確式在 1e-14 內; 量 1e-9 量級與乘 2 之冪逐位相同、與乘 1e24 者在 1e-12 內; 價格與量為非正規數(5e-324 之整數倍)⇒ 同整數之結果; 價格 1e290 附近', async function() {
+        //半單位格點(base + 0.5 × 整數, 於 100、1e12、1e15 皆精確表示)
+        let walk = (base, n = 500) => {
+            let rnd = mkRand(9)
+            let j = 0
+            return Array.from({ length: n }, (_, i) => {
+                j = Math.max(-40, Math.min(40, j + Math.floor(rnd() * 5) - 2))
+                let ch = Math.floor(rnd() * 4)
+                let cl = Math.floor(rnd() * 4)
+                return { time: `t${i}`, High: base + 0.5 * (j + ch), Low: base + 0.5 * (j - cl), Close: base + 0.5 * j, Volumn: 1 + Math.floor(rnd() * 1000) / 8 }
+            })
+        }
+        let vols = walk(100).map((b) => b.Volumn)
+        for (let len of [3, 14]) {
+            let v100 = await vsW(walk(100), len, 'volume')
+            assert.ok(valsOf(v100).some((x) => x > 0 && x < 1) && valsOf(v100).some((x) => x === 0), `前提 len ${len}: 有 0 與中間值`)
+            for (let base of [1e12, 1e15]) {
+                let a = walk(base)
+                assert.deepStrictEqual(a.map((b) => b.Volumn), vols, '前提: 量相同')
+                let vs = await vsW(a, len, 'volume')
+                assert.deepStrictEqual(vs, v100, `volume: ${base} 附近同 100 附近 len ${len}`)
+                assertSameAsRef(vs, a, refW(a, len, 'volume'), len, `volume ${base} len ${len}`)
+                //range: 涵蓋之判定同 100 附近(零之位置同、一之位置同); 權重量化 ⇒ 值有微小之差
+                let rb = await vsW(a, len, 'range')
+                let r100 = await vsW(walk(100), len, 'range')
+                assertSameAsRef(rb, a, refW(a, len, 'range'), len, `range ${base} len ${len}`)
+                assert.deepStrictEqual(rb.map((v) => v.coverFrac === 0), r100.map((v) => v.coverFrac === 0), `range ${base}: 為 0 之位置同`)
+            }
+        }
+        //1e12 附近之 range 權重之量化: 相對誤差之上界(High ÷ Low 之捨入 ≤ 1.2e-16, 比值減 1 約為 0.5 / 1e12 以上)
+        {
+            let a = walk(1e12)
+            let worst = 0
+            for (let b of a) {
+                let span = b.High - b.Low
+                if (span > 0) {
+                    let exact = Math.log1p(span / b.Low)
+                    worst = Math.max(worst, Math.abs(Math.log(b.High / b.Low) - exact) / exact)
+                }
+            }
+            assert.ok(worst > 1e-6 && worst < 3e-4, `前提: 權重之相對誤差 ${worst}(JSDoc 載明約 1e-4 量級)`)
+            let vs = await vsW(a, 14, 'range')
+            let ref = a.map((b, t) => {
+                if (t < 14) {
+                    return NaN
+                }
+                let den = 0
+                let num = 0
+                for (let j = t - 14; j < t; j++) {
+                    let wj = Math.log1p((a[j].High - a[j].Low) / a[j].Low)
+                    den += wj
+                    if (a[j].Low <= b.Close && b.Close <= a[j].High) {
+                        num += wj
+                    }
+                }
+                return den > 0 ? num / den : NaN
+            })
+            let maxDiff = 0
+            vs.forEach((v, k) => {
+                if (!Number.isNaN(ref[14 + k])) {
+                    maxDiff = Math.max(maxDiff, Math.abs(v.coverFrac - ref[14 + k]))
+                }
+            })
+            assert.ok(maxDiff < 1e-3, `1e12 附近 range 與精確權重之差 ${maxDiff}`)
+        }
+        //量 1e15 量級(整數, 和超過 2^53): 與 BigInt 精確式在 1e-14 內; 輸出為 0 ~ 1
+        {
+            let rnd = mkRand(5)
+            let big = withVol(mkFuzz(300, 21), Array.from({ length: 300 }, () => 1e15 + Math.floor(rnd() * 1e6)))
+            for (let len of [14, 28]) {
+                let vs = await vsW(big, len, 'volume')
+                let ex = refExact(big, len, big.map((b) => b.Volumn))
+                let maxd = 0
+                vs.forEach((v, k) => {
+                    maxd = Math.max(maxd, Math.abs(v.coverFrac - ex[len + k]))
+                    assert.ok(v.coverFrac >= 0 && v.coverFrac <= 1)
+                })
+                assert.ok(maxd < 1e-14, `量 1e15 量級 len ${len}: 與精確式差 ${maxd}`)
+                assert.ok(len * 1e15 > 2 ** 53, '前提: 權重和超過 2^53')
+                assert.ok(valsOf(vs).some((x) => x > 0 && x < 1), '前提: 有中間值')
+            }
+        }
+        //量 1e-9 量級: 乘 2 之冪逐位相同; 與乘 1e24(成 1e15 量級)者在 1e-12 內
+        {
+            let rnd = mkRand(6)
+            let tiny = withVol(mkFuzz(300, 22), Array.from({ length: 300 }, () => 1e-9 * (1 + rnd())))
+            let v0 = await vsW(tiny, 14, 'volume')
+            assert.ok(valsOf(v0).some((x) => x > 0 && x < 1))
+            assertSameAsRef(v0, tiny, refW(tiny, 14, 'volume'), 14, '量 1e-9 量級')
+            for (let k of [30, 80]) {
+                assert.deepStrictEqual(await vsW(scaleV(tiny, 2 ** k), 14, 'volume'), v0, `乘 2^${k}`)
+            }
+            let up = await vsW(scaleV(tiny, 1e24), 14, 'volume')
+            up.forEach((v, k) => {
+                assert.ok(Math.abs(v.coverFrac - v0[k].coverFrac) < 1e-12, `乘 1e24 第 ${k} 筆`)
+            })
+        }
+        //非正規數: 價格與量皆為 5e-324 之整數倍 ⇒ 與整數價格與整數量之結果逐位相同(次正規數之運算為精確之整數運算)
+        {
+            let u = 5e-324
+            let ints = withVol(mkFuzz(250, 23), mkVolsInt(250, 24, 9))
+            let sub = ints.map((b) => ({ ...b, High: b.High * u, Low: b.Low * u, Close: b.Close * u, Volumn: b.Volumn * u }))
+            assert.ok(sub.every((b) => b.Low > 0 && b.High > 0), '前提: 價格為正之非正規數')
+            for (let w of ['volume', 'range']) {
+                for (let len of [3, 14]) {
+                    assert.deepStrictEqual(await vsW(sub, len, w), await vsW(ints, len, w), `非正規數 ${w} len ${len}`)
+                }
+            }
+        }
+        //價格 1e290 附近: 乘 2 之冪(2^900)逐位不變
+        {
+            let a = SETS_W.快照式
+            for (let w of ['volume', 'range']) {
+                assert.deepStrictEqual(await vsW(scaleP(a, 2 ** 900), 14, w), await vsW(a, 14, w), `價格乘 2^900 ${w}`)
+            }
+        }
+    })
+
+    it('C8-7 對抗②退化之輸入: 全同之 K 線(寬窄皆然, 量為 0 亦然)⇒ 三種權重皆為 1; 窗內量全為 0 ⇒ volume 退回等權(同 time)、不輸出 NaN、vs 不中斷; 窗內全為零寬之 K 線 ⇒ range 退回等權; 涵蓋之根之權重為 0 而不涵蓋者為正 ⇒ 0; 權重和溢位(量 1e308)⇒ 以最大權重為單位重算; High ÷ Low 溢位(Low 為 5e-324)⇒ 權重取 ln(High) − ln(Low)', async function() {
+        //全同之 K 線
+        for (let [h, l, c] of [[101, 99, 100], [100, 100, 100], [1e300, 1e299, 5e299], [5e-324, 5e-324, 5e-324]]) {
+            for (let vol of [0, 7, 1e308]) {
+                let a = mkB(Array.from({ length: 120 }, () => [h, l, c])).map((b) => ({ ...b, Volumn: vol }))
+                for (let w of ['time', 'volume', 'range']) {
+                    for (let len of [1, 5, 42]) {
+                        let vs = await vsW(a, len, w)
+                        assert.strictEqual(vs.length, 120 - len)
+                        assert.ok(vs.every((v) => v.coverFrac === 1), `全同 [${h}, ${l}, ${c}] 量 ${vol} ${w} len ${len}`)
+                    }
+                }
+            }
+        }
+        //窗內量全為 0: 中段 60 根量為 0
+        {
+            let base = withVol(SETS_W.整數格點.slice(0, 200), mkVols(200, 31))
+            let a = base.map((b, i) => (i >= 80 && i < 140 ? { ...b, Volumn: 0 } : b))
+            for (let len of [1, 5, 14]) {
+                let vs = await vsW(a, len, 'volume')
+                let t = await vsW(a, len, 'time')
+                assertSameAsRef(vs, a, refW(a, len, 'volume'), len, `量全為 0 之段 len ${len}`)
+                let nFb = 0
+                vs.forEach((v, k) => {
+                    let i = len + k
+                    assert.ok(Number.isFinite(v.coverFrac), `第 ${i} 根為有限數`)
+                    if (i - len >= 80 && i <= 139) {
+                        //窗(前段 [i − len, i − 1])全在量為 0 之段內 ⇒ 退回等權
+                        nFb++
+                        assert.strictEqual(v.coverFrac, t[k].coverFrac, `第 ${i} 根: 窗內量全為 0 ⇒ 同 time`)
+                    }
+                })
+                assert.ok(nFb > 20 || len === 14, `前提 len ${len}: 退回等權之位置 ${nFb}`)
+                assert.strictEqual(vs.length, a.length - len, 'vs 不中斷')
+            }
+            //窗內量全為 0 之前一根起量為正: 該窗只有一根權重為正者, 涵蓋與否決定 1 或 0
+            let b = mkB([[10, 8, 9], [11, 9, 10], [12, 10, 11], [10.5, 8.5, 9.5]]).map((x, i) => ({ ...x, Volumn: i === 2 ? 3 : 0 }))
+            //當根(第 4 根)收盤 9.5: 第 1 根 [8, 10] 涵蓋(量 0)、第 2 根 [9, 11] 涵蓋(量 0)、第 3 根 [10, 12] 不涵蓋(量 3) ⇒ 0; time 為 2/3
+            assert.strictEqual((await vsW(b, 3, 'volume'))[0].coverFrac, 0)
+            assert.strictEqual((await vsW(b, 3, 'time'))[0].coverFrac, 2 / 3)
+            //涵蓋者之量為正、不涵蓋者之量為 0 ⇒ 1
+            let c = b.map((x, i) => ({ ...x, Volumn: i === 2 ? 0 : 5 }))
+            assert.strictEqual((await vsW(c, 3, 'volume'))[0].coverFrac, 1)
+        }
+        //零寬 K 線(High = Low): range 之權重為 0
+        {
+            let a = withVol(mkLine(300, 41), mkVols(300, 42))
+            for (let len of [1, 3, 14]) {
+                let vs = await vsW(a, len, 'range')
+                let t = await vsW(a, len, 'time')
+                assert.deepStrictEqual(vs, t, `單線(全為零寬)len ${len}: range 窗內權重和皆為 0 ⇒ 同 time`)
+                assertSameAsRef(vs, a, refW(a, len, 'range'), len, `單線 range len ${len}`)
+            }
+            //混合: 零寬者涵蓋(收盤恰等於其價位)而寬者不涵蓋 ⇒ 0(零寬者之權重為 0); 寬者涵蓋 ⇒ 該根權重之比
+            let m = [
+                { time: 'a', High: 10, Low: 10, Close: 10 },
+                { time: 'b', High: 30, Low: 20, Close: 25 },
+                { time: 'c', High: 12, Low: 10, Close: 10 },
+            ]
+            assert.strictEqual((await vsW(m, 2, 'range'))[0].coverFrac, 0, '收盤 10: 零寬 a 涵蓋(權重 0)、b 不涵蓋 ⇒ 0')
+            assert.strictEqual((await vsW(m, 2, 'time'))[0].coverFrac, 0.5)
+            let m2 = [{ ...m[0] }, { time: 'b', High: 30, Low: 5, Close: 25 }, { time: 'c', High: 12, Low: 10, Close: 10 }]
+            assert.strictEqual((await vsW(m2, 2, 'range'))[0].coverFrac, 1, 'b 涵蓋(5 ≤ 10 ≤ 30)、a 涵蓋(權重 0)⇒ 全部之權重皆涵蓋 ⇒ 1')
+        }
+        //權重和溢位(量極大): 全同之量 ⇒ 同 time; 隨機之大量與 BigInt 精確式在 1e-14 內; 輸出為有限數
+        {
+            let a = mkFuzz(300, 51)
+            let eq = withVol(a, Array.from({ length: 300 }, () => 1.7e308))
+            for (let len of [2, 14]) {
+                assert.deepStrictEqual(await vsW(eq, len, 'volume'), await vsW(a, len, 'time'), `量全為 1.7e308 len ${len}: 和溢位 ⇒ 同 time`)
+            }
+            let rnd = mkRand(52)
+            let hugeVols = Array.from({ length: 300 }, () => Math.floor((1 + rnd()) * 2 ** 1022) * 1)
+            let big = withVol(a, hugeVols)
+            assert.ok(hugeVols.every((x) => Number.isFinite(x) && x > 4e307), '前提: 量皆為有限之大數')
+            assert.ok(hugeVols[0] + hugeVols[1] + hugeVols[2] + hugeVols[3] === Infinity, '前提: 前段之和溢位')
+            for (let len of [4, 14]) {
+                let vs = await vsW(big, len, 'volume')
+                let ex = refExact(big, len, hugeVols)
+                let maxd = 0
+                vs.forEach((v, k) => {
+                    assert.ok(Number.isFinite(v.coverFrac) && v.coverFrac >= 0 && v.coverFrac <= 1, `第 ${len + k} 根: ${v.coverFrac}`)
+                    maxd = Math.max(maxd, Math.abs(v.coverFrac - ex[len + k]))
+                })
+                assert.ok(maxd < 1e-14, `溢位之重算 len ${len}: 與精確式差 ${maxd}`)
+                assert.ok(valsOf(vs).some((x) => x > 0 && x < 1), '前提: 有中間值')
+            }
+            //溢位與否之邊界: 量為 MAX_VALUE 之一半(兩根之和恰為 MAX_VALUE, 不溢位)與其下一個之兩倍
+            let half = Number.MAX_VALUE / 2
+            let b2 = withVol(mkB([[10, 8, 9], [11, 9, 10], [10.5, 8.5, 9.5]]), [half, half, 1])
+            assert.strictEqual((await vsW(b2, 2, 'volume'))[0].coverFrac, 1, '兩根皆涵蓋(各 MAX/2, 和為 MAX 不溢位)')
+            let b3 = withVol(mkB([[10, 8, 9], [11, 9, 10], [10.5, 8.5, 9.5]]), [Number.MAX_VALUE, Number.MAX_VALUE, 1])
+            assert.strictEqual((await vsW(b3, 2, 'volume'))[0].coverFrac, 1, '兩根皆涵蓋(和溢位, 重算)')
+            //一根涵蓋(a: [8, 10] 含 9.5)、一根不涵蓋(b: [20, 30]), 量皆為 MAX_VALUE ⇒ 和溢位、重算後為 1 ÷ 2
+            let b4 = withVol(mkB([[10, 8, 9], [30, 20, 25], [10.5, 8.5, 9.5]]), [Number.MAX_VALUE, Number.MAX_VALUE, 1])
+            assert.strictEqual((await vsW(b4, 2, 'volume'))[0].coverFrac, 0.5, '一根涵蓋、一根不涵蓋(和溢位, 重算)')
+            //重算之累加次序同未溢位者(各權重除以最大者後由左至右逐根累加): 量 3B、B、B(B = 2^1022, 和溢位), 僅第一根涵蓋 ⇒ 1 ÷ (1 + 1/3 + 1/3) = 0.6000000000000001, 非精確比值 0.6
+            let B = 2 ** 1022
+            let b5 = withVol(mkB([[10, 5, 7], [30, 20, 25], [30, 20, 25], [8, 6, 7]]), [3 * B, B, B, 1])
+            assert.ok(Number.isFinite(3 * B) && 3 * B + B + B === Infinity && 1 / (1 + 1 / 3 + 1 / 3) !== 3 / 5, '前提: 和溢位而各量有限, 兩種算法之結果可分')
+            assert.strictEqual((await vsW(b5, 3, 'volume'))[0].coverFrac, 1 / (1 + 1 / 3 + 1 / 3), '溢位重算之逐根累加')
+        }
+        //High ÷ Low 溢位: Low 為 5e-324、High 為 1.7e308
+        {
+            let a = [
+                { time: 'a', High: 1.7e308, Low: 5e-324, Close: 1 },
+                { time: 'b', High: 1.7e308, Low: 5e-324, Close: 2 },
+                { time: 'c', High: 10, Low: 1, Close: 5 },
+                { time: 'd', High: 3, Low: 1, Close: 2 },
+            ]
+            assert.ok(!Number.isFinite(1.7e308 / 5e-324), '前提: High ÷ Low 溢位')
+            let vs = await vsW(a, 3, 'range')
+            assert.strictEqual(vs.length, 1)
+            assert.ok(Number.isFinite(vs[0].coverFrac) && vs[0].coverFrac >= 0 && vs[0].coverFrac <= 1)
+            assertSameAsRef(vs, a, refW(a, 3, 'range'), 3, 'High ÷ Low 溢位')
+            assert.strictEqual(vs[0].coverFrac, 1, '三根皆涵蓋收盤 2 ⇒ 1')
+            //c 改為 [3, 10](不涵蓋收盤 2): 溢位之兩根之權重各為 ln(High) − ln(Low)
+            let a3 = a.map((b) => (b.time === 'c' ? { ...b, Low: 3 } : b))
+            let w1 = Math.log(1.7e308) - Math.log(5e-324)
+            assert.ok(Number.isFinite(w1) && w1 > 1000)
+            let vs3 = await vsW(a3, 3, 'range')
+            assert.strictEqual(vs3[0].coverFrac, (w1 + w1) / (w1 + w1 + Math.log(10 / 3)))
+            assert.ok(vs3[0].coverFrac > 0.99 && vs3[0].coverFrac < 1)
+        }
+    })
+
+    it('C8-8 對抗③參數之極端: len 1(三種權重同 time)、len = n − 1(恰 1 筆)、len = n 與大於 n ⇒ []、len 2000 與 n − 1(1999 附近)、len 為安全整數之上限 ⇒ []; 數字字串之 len; 空陣列、單根、兩根; 全部量為 0 之 len 1', async function() {
+        let a = SETS_W.快照式
+        for (let w of ['volume', 'range']) {
+            //len 1: 前一根之權重除以自身為 1(權重為 0 者退回等權) ⇒ 同 time
+            assert.deepStrictEqual(await vsW(a, 1, w), await vsW(a, 1, 'time'), `len 1 ${w}`)
+            assert.ok((await vsW(a, 1, w)).some((v) => v.coverFrac === 0) && (await vsW(a, 1, w)).some((v) => v.coverFrac === 1))
+            //len = n − 1: 恰 1 筆; len = n 與大於 n: []
+            let n = a.length
+            let v1 = await vsW(a, n - 1, w)
+            assert.strictEqual(v1.length, 1)
+            assertSameAsRef(v1, a, refW(a, n - 1, w), n - 1, `len n − 1 ${w}`)
+            assert.deepStrictEqual(await vsW(a, n, w), [])
+            assert.deepStrictEqual(await vsW(a, n + 1, w), [])
+            assert.deepStrictEqual(await vsW(a, Number.MAX_SAFE_INTEGER, w), [])
+            //數字字串之 len
+            assert.deepStrictEqual(await vsW(a, '14', w), await vsW(a, 14, w), `len '14' ${w}`)
+            //len 2000 與 n − 1
+            let big = withVol(snapBars(2300, 9), mkVols(2300, 10))
+            assertSameAsRef(await vsW(big, 2000, w), big, refW(big, 2000, w), 2000, `len 2000 ${w}`)
+            assertSameAsRef(await vsW(big, 2299, w), big, refW(big, 2299, w), 2299, `len 2299(n − 1) ${w}`)
+            //空陣列、單根、兩根
+            for (let len of [1, 2, 42]) {
+                assert.deepStrictEqual(await vsW([], len, w), [], `空陣列 ${w} len ${len}`)
+                assert.deepStrictEqual(await vsW(withVol(mkB([[100, 90, 95]]), [3]), len, w), [], `單根 ${w} len ${len}`)
+                assert.deepStrictEqual(await vsW(withVol(mkB([[100, 90, 95], [200, 90, 200]]), [3, 4]), len, w).then((x) => x.length), len === 1 ? 1 : 0, `兩根 ${w} len ${len}`)
+            }
+        }
+        //len 1 且量全為 0: 退回等權(同 time)
+        let z = a.map((b) => ({ ...b, Volumn: 0 }))
+        assert.deepStrictEqual(await vsW(z, 1, 'volume'), await vsW(a, 1, 'time'))
+        assert.deepStrictEqual(await vsW(z, 14, 'volume'), await vsW(a, 14, 'time'), '全部量為 0 ⇒ 全部退回等權')
+        //空陣列之回傳結構
+        assert.deepStrictEqual(await calcRangeCover([], 'Close', { weight: 'volume' }), [{ period: '7day', len: 42, vs: [] }])
+    })
+
+    it('C8-9 對抗④選項之無效值: opt.weight 給了而不是 \'time\'、\'volume\'、\'range\'(大小寫、空白、其他字串、原型鏈之名稱、非字串、包裝物件)⇒ reject 固定訊息(不含傳入之值、不改用預設、debug 為 true 亦不警告); undefined 與 null 為未給; 存取器拋錯亦 reject(不洩漏); 次序: arr 之型別、opt 本身、opt.intervalSec、opt.kp 先於 opt.weight, opt.weight 先於各根之檢核', async function() {
+        let bads = ['TIME', 'Time', 'VOLUME', 'Volume', 'RANGE', 'Range', 'tim', 'times', 'vol', 'volumn', 'volumes', 'amp', 'amplitude', 'equal', 'uniform', 'close', 'hl', ' time', 'time ', ' volume', 'volume ', 'range ', 'time\n', '', ' ', 'time,volume', 'volume|range', 'constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf', 'length', 0, 1, -1, NaN, Infinity, true, false, [], ['volume'], ['time'], {}, { weight: 'volume' }, Object('volume'), Object('time'), Object('range'), 10n, Symbol('volume'), () => 'volume']
+        assert.strictEqual(bads.length, 51, '無效值之種數(規則帳本 R-RCV-10 載 51 種)')
+        let base = await calcRangeCover(arr, 'Close', P14)
+        let logs = []
+        for (let v of bads) {
+            await assert.rejects(calcRangeCover(arr, 'Close', { ...P14, weight: v }), (e) => e.message === msgW, `weight ${labelOf(v)}`)
+            await assert.rejects(calcRangeCover(arr, 'Close', { ...P14, weight: v, debug: true, funLog: (m) => logs.push(m) }), (e) => e.message === msgW, `weight ${labelOf(v)} debug`)
+        }
+        assert.deepStrictEqual(logs, [], 'debug 為 true 時 reject 亦不警告')
+        //訊息不含傳入之值
+        await assert.rejects(calcRangeCover(arr, 'Close', { weight: 'SENTINEL-w42' }), (e) => e.message === msgW && !e.message.includes('SENTINEL'))
+        //未給: undefined 與 null
+        for (let v of [undefined, null]) {
+            assert.deepStrictEqual(await calcRangeCover(arr, 'Close', { ...P14, weight: v }), base, `weight ${labelOf(v)} 視為未給`)
+        }
+        //合格: time 同預設, volume 與 range 不同(鑑別前提)
+        assert.deepStrictEqual(await calcRangeCover(arr, 'Close', { ...P14, weight: 'time' }), base)
+        assert.notDeepStrictEqual(await calcRangeCover(arr, 'Close', { ...P14, weight: 'volume' }), base, '前提: volume 於此資料不同')
+        assert.notDeepStrictEqual(await calcRangeCover(arr, 'Close', { ...P14, weight: 'range' }), base, '前提: range 於此資料不同')
+        //次序
+        let badData = mkBars(60, 2)
+        badData[20] = { ...badData[20], Close: NaN }
+        await assert.rejects(calcRangeCover(badData, 'Close', { weight: 'x' }), (e) => e.message === msgW, 'weight 無效先於資料')
+        await assert.rejects(calcRangeCover(badData, 'Close', { weight: 'volume' }), (e) => e.message === msgArr, 'weight 有效時資料之訊息照舊')
+        await assert.rejects(calcRangeCover(null, 'Close', { weight: 'x' }), (e) => e.message === msgNotArr)
+        await assert.rejects(calcRangeCover(arr, 'Close', { weight: 'x', intervalSec: 'abc' }), (e) => e.message === msgIv)
+        await assert.rejects(calcRangeCover(arr, 'Close', { weight: 'x', kp: { a: { len: 5 } } }), (e) => e.message === msgKp)
+        let rv = Proxy.revocable({}, {})
+        rv.revoke()
+        for (let o of [[], 5, 'x', () => {}, new Map(), rv.proxy, Object.create({ weight: 'volume' })]) {
+            await assert.rejects(calcRangeCover(arr, 'Close', o), (e) => e.message === msgOpt, `opt ${labelOf(o)}`)
+        }
+        //存取器拋錯: reject 固定訊息(不洩漏拋出之訊息)
+        let o = { ...P14 }
+        Object.defineProperty(o, 'weight', {
+            enumerable: true,
+            get() {
+                throw new Error('SECRET-boom')
+            },
+        })
+        await assert.rejects(calcRangeCover(arr, 'Close', o), (e) => e.message === msgW && !e.message.includes('SECRET'))
+        //無原型之一般物件與凍結之 opt 可用, 不改寫呼叫端之 opt
+        let rc = await calcRangeCover(arr, 'Close', { ...P14, weight: 'volume' })
+        assert.deepStrictEqual(await calcRangeCover(arr, 'Close', Object.assign(Object.create(null), { ...P14, weight: 'volume' })), rc)
+        let frozen = Object.freeze({ ...P14, weight: 'volume' })
+        assert.deepStrictEqual(await calcRangeCover(arr, 'Close', frozen), rc)
+        assert.strictEqual(JSON.stringify(frozen), JSON.stringify({ ...P14, weight: 'volume' }))
+        //期別表之值內之 weight 鍵忽略(值為參數物件者本就 reject)
+        await assert.rejects(calcRangeCover(arr, 'Close', { kp: { x: { len: 7, weight: 'volume' } } }), (e) => e.message === msgKp)
+    })
+
+    it('C8-10 輸入檢核(Volumn): weight 為 \'volume\' 時 Volumn 須為不小於 0 之有限數(數字字串、null、缺、NaN、±Infinity、負、物件、布林、包裝物件、BigInt 皆 reject), 任一根(首、中、末、索引小於 len 者、n 不大於 len 者)無效整批 reject、訊息固定不含值; 0 與 −0 可; 同一根先檢 High、Low、Close 與次序後檢 Volumn, 不同根較前者先判', async function() {
+        let a0 = SETS_W.隨機.slice(0, 60)
+        for (let bad of [-1, -1e-300, NaN, Infinity, -Infinity, '5', '', null, undefined, true, false, {}, [], [5], 10n, Object(5)]) {
+            for (let k of [0, 5, 30, 59]) {
+                let a = a0.map((b) => ({ ...b }))
+                a[k] = { ...a[k], Volumn: bad }
+                await assert.rejects(callW(a, 14, 'volume'), (e) => e.message === msgVol, `Volumn ${labelOf(bad)} 於第 ${k} 根`)
+                await assert.rejects(callW(a, 5, 'volume'), (e) => e.message === msgVol, `Volumn ${labelOf(bad)} 於第 ${k} 根(len 5)`)
+            }
+        }
+        //缺欄
+        let nov = a0.map((b) => ({ ...b }))
+        delete nov[7].Volumn
+        await assert.rejects(callW(nov, 14, 'volume'), (e) => e.message === msgVol)
+        //n 不大於 len 與索引小於 len 之根亦檢核
+        await assert.rejects(callW(a0.slice(0, 10).map((b, i) => (i === 3 ? { ...b, Volumn: -1 } : b)), 14, 'volume'), (e) => e.message === msgVol, 'n 小於 len')
+        await assert.rejects(callW(a0.map((b, i) => (i === 2 ? { ...b, Volumn: NaN } : b)), 14, 'volume'), (e) => e.message === msgVol, '索引小於 len')
+        //空陣列為無資料
+        assert.deepStrictEqual(await vsW([], 14, 'volume'), [])
+        //0 與 −0 可: 量全為 −0 同全為 0
+        let z0 = a0.map((b) => ({ ...b, Volumn: 0 }))
+        let zn = a0.map((b) => ({ ...b, Volumn: -0 }))
+        assert.deepStrictEqual(await vsW(zn, 14, 'volume'), await vsW(z0, 14, 'volume'))
+        assert.deepStrictEqual(await vsW(zn, 14, 'volume'), await vsW(a0, 14, 'time'))
+        //訊息不含傳入之值
+        await assert.rejects(callW(a0.map((b, i) => (i === 3 ? { ...b, Volumn: 'SENTINEL-vol' } : b)), 14, 'volume'), (e) => e.message === msgVol && !e.message.includes('SENTINEL'))
+        //同一根之次序: 欄位(High、Low、Close)先於次序先於 Volumn
+        let mk3 = (patch0, patch1) => {
+            let a = a0.map((b) => ({ ...b }))
+            a[3] = { ...a[3], ...patch0 }
+            a[6] = { ...a[6], ...patch1 }
+            return a
+        }
+        await assert.rejects(callW(mk3({ Close: NaN, Volumn: -1 }, {}), 14, 'volume'), (e) => e.message === msgArr, '同一根: Close 無效先於 Volumn')
+        await assert.rejects(callW(mk3({ High: 1, Low: 0.5, Close: 2, Volumn: -1 }, {}), 14, 'volume'), (e) => e.message === msgOrd, '同一根: 次序違反先於 Volumn')
+        await assert.rejects(callW(mk3({ Volumn: -1 }, { Close: NaN }), 14, 'volume'), (e) => e.message === msgVol, '較前之根之 Volumn 先於較後之根之價格')
+        await assert.rejects(callW(mk3({ Close: NaN }, { Volumn: -1 }), 14, 'volume'), (e) => e.message === msgArr, '較前之根之價格先於較後之根之 Volumn')
+        //weight 為 time 或 range 時 Volumn 無效不拒(見 C8-4); 價格無效仍拒
+        for (let w of ['time', 'range']) {
+            await assert.rejects(callW(mk3({ Close: NaN }, {}), 14, w), (e) => e.message === msgArr, `${w} 價格無效仍拒`)
+        }
+    })
+
+    it('C8-11 與 opt.intervalSec、opt.kp、多期並用: 標籤、len 與輸出之欄不因權重而變; 各期共用同一權重且各期獨立(同單期呼叫); 期別值為參數物件者照舊 reject', async function() {
+        let a = SETS_W.快照式
+        for (let w of ['time', 'volume', 'range']) {
+            //intervalSec: 根數不變、標籤換算
+            let rk = (await calcRangeCover(a, 'Close', { intervalSec: 86400, weight: w }))[0]
+            assert.strictEqual(rk.period, '42day')
+            assert.strictEqual(rk.len, 42)
+            assert.deepStrictEqual(rk.vs, (await calcRangeCover(a, 'Close', { weight: w }))[0].vs)
+            assert.deepStrictEqual(Object.keys(rk), ['period', 'len', 'vs'])
+            assert.deepStrictEqual(Object.keys(rk.vs[0]), ['time', 'coverFrac'])
+            //多期
+            let kp = { a: 3, b: '14', c: 28, d: 1 }
+            let rrs = await calcRangeCover(a, 'Close', { kp, weight: w })
+            assert.deepStrictEqual(rrs.map((r) => [r.period, r.len]), [['a', 3], ['b', 14], ['c', 28], ['d', 1]])
+            for (let [i, len] of [[0, 3], [1, 14], [2, 28], [3, 1]]) {
+                assert.deepStrictEqual(rrs[i].vs, await vsW(a, len, w), `${w} 期 ${i} 同單期呼叫`)
+                assertSameAsRef(rrs[i].vs, a, refW(a, len, w), len, `${w} 期 ${i}`)
+            }
+        }
+        //日線 14 與 28(經確認之設定: 日線 28 日之 volume)
+        let r28 = await calcRangeCover(a, 'Close', { kp: { '28day': 28 }, weight: 'volume' })
+        assert.deepStrictEqual(r28.map((r) => [r.period, r.len]), [['28day', 28]])
+        assertSameAsRef(r28[0].vs, a, refW(a, 28, 'volume'), 28, '28day volume')
+        //4 小時線之毫秒時刻字串、非遞增之 time 原樣帶出
+        let odd = SETS_W.隨機.slice(0, 80).map((b, i) => ({ ...b, time: i % 2 ? `2020-01-0${(i % 9) + 1}T00:00:00` : '1577836800000' }))
+        let vo = await vsW(odd, 14, 'volume')
+        assert.deepStrictEqual(vo.map((v) => v.time), odd.slice(14).map((b) => b.time))
+        //期別值為參數物件者(含 weight 鍵)照舊 reject; 非預期之 opt.kp 照舊視為未給
+        await assert.rejects(calcRangeCover(a, 'Close', { kp: { x: { len: 7 } }, weight: 'volume' }), (e) => e.message === msgKp)
+        assert.deepStrictEqual(await calcRangeCover(a, 'Close', { kp: { x: 0 }, weight: 'volume' }), await calcRangeCover(a, 'Close', { weight: 'volume' }))
+        //opt.debug 為 true 時 opt.kp 之警告照舊(固定詞彙、不含值), weight 之 reject 不警告
+        getOptReader.resetWarned()
+        let logs = []
+        await calcRangeCover(a, 'Close', { kp: { x: 0 }, weight: 'volume', debug: true, funLog: (m) => logs.push(m) })
+        assert.strictEqual(logs.length, 1)
+        assert.ok(logs[0].includes('opt.kp'))
+        getOptReader.resetWarned()
+    })
+
+    it('C8-12 因果(volume 與 range): 只用當根(含)以前之資料(含量), 第 t 根之後依根而異地改動, 其前之輸出逐值不變而其後有變; 以第 t 根截斷之輸出同完整序列之前段', async function() {
+        for (let w of ['volume', 'range']) {
+            assert.notDeepStrictEqual(await calcRangeCover(arr, 'Close', { ...P14, weight: w }), await calcRangeCover(arr, 'Close', P14), `前提: ${w} 之輸出異於 time(未實作加權者相同)`)
+            await assertCausal((a) => calcRangeCover(a, 'Close', { ...P14, weight: w }), arr, 300, [100, 280, 450, 600], `${w} len 14`)
+            await assertCausal((a) => calcRangeCover(a, 'Close', { weight: w }), arr, 400, [380, 450, 600], `${w} 內建 42 根`)
+        }
+    })
+
+    it('C8-13 opt 之每個鍵單次呼叫只讀一次(V11): weight、kp、intervalSec、debug 各讀 1 次(經 getOwnPropertyDescriptor); 讀得之值即使用之值(第 934 項: resolvePeriods 沿用本函數之讀取器)', async function() {
+        let reads = []
+        let px = new Proxy({ kp: { '14day': 14 }, weight: 'volume', intervalSec: 86400 }, {
+            get(t, k, r) {
+                reads.push(String(k))
+                return Reflect.get(t, k, r)
+            },
+            getOwnPropertyDescriptor(t, k) {
+                reads.push(String(k))
+                return Reflect.getOwnPropertyDescriptor(t, k)
+            },
+            has(t, k) {
+                reads.push(String(k))
+                return Reflect.has(t, k)
+            },
+        })
+        let r = await calcRangeCover(arr, 'Close', px)
+        assert.deepStrictEqual(r, await calcRangeCover(arr, 'Close', { kp: { '14day': 14 }, weight: 'volume' }))
+        for (let k of ['weight', 'kp', 'intervalSec', 'debug']) {
+            assert.strictEqual(reads.filter((x) => x === k).length, 1, `opt.${k} 只讀一次`)
+        }
+        //只讀宣告之鍵(opt.weight 為新增之宣告鍵)
+        let allowed = new Set(['kp', 'intervalSec', 'debug', 'funLog', 'weight'])
+        assert.deepStrictEqual([...new Set(reads)].filter((k) => !allowed.has(k)), [])
     })
 
 })
