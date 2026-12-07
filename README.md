@@ -8,8 +8,60 @@ A tool for trade data.
 [![npm download](https://img.shields.io/npm/dm/w-data-trade.svg)](https://npmjs.org/package/w-data-trade) 
 [![jsdelivr download](https://img.shields.io/jsdelivr/npm/hm/w-data-trade.svg)](https://www.jsdelivr.com/package/npm/w-data-trade)
 
-## Documentation
-To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-data-trade/global.html).
+## 定位
+K線之技術指標計算、週期表與指標資料之轉換工具
+
+## 何時用 / 不適用
+- 適用:由 K 線陣列計算技術指標(MA、RSI、MACD 等)之多週期序列
+- 適用:非 4hr 之 K 線(以 `opt.intervalSec` 給定每根秒數,`periodInfo` 查期別之根數與跨度)
+- 適用:批次產生指標序列並正規化輸出為 JSON 檔(`dataConvert`),或校正指標參數使分布對齊參考側(`dataCalibrate`)
+- 不適用:策略回測請用 w-trade-backtest;趨勢與轉折之評估請用 w-trade-trend;策略參數求解請用 w-trade-solve
+- 不適用:K 線下載請用 w-dwdata 系列(例如 w-dwdata-binance);通用統計與迴歸請用 w-statistic;序列檔之讀取與區間查詢請用 w-data-tdprovide
+
+## API 一覽
+<!-- wpt:api:start files=WDataTrade.mjs -->
+
+| 名稱 | 參數 | 說明 |
+| --- | --- | --- |
+| WDataTrade.dataConvert | name, symbol, interval, cointpe, keyKind, methods, arrOhlc, kp, fdSelfData, [opt], [opt.funAddKeysIn], [opt.keysIn], [opt.denyOutput] | 依methods內各method呼叫kp對應之calc函式產生指標序列，再依各deal之nm(avg,std)做z-score正規化，並輸出各method/keyIn/keyOut組合之統計量 |
+| WDataTrade.dataCalibrate | calcFn, arrSrc, arrRef, pairs, optMethodInit, [opt], [opt.params], [opt.keyIn], [opt.optMethodRef], [opt.mags], [opt.threshold], [opt.thresholdAbs], [opt.nSweep], [opt.funLog] | 校正calc函式之optMethod: 搜尋參數，使來源側(src)各keyOut之z-score分布形狀對齊參考側(ref)對應keyOut |
+| WDataTrade.pickValue | arr, key | 由K線陣列取出指定欄位之數值序列(各calc轉換輸入資料所用之helper) |
+| WDataTrade.resolvePeriods | kp, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [rd] | 依每根K線之時長取得各calc之實際週期表(根數為本) |
+| WDataTrade.periodInfo | period, [opt], [opt.intervalSec] | 查詢期別標籤(參數鍵名之末段)所代表之根數與時間跨度秒數 |
+| WDataTrade.caEma | vs, len, [opt], [opt.norm], [opt.debug], [opt.funLog] | 計算指數移動平均EMA(Exponential Moving Average)序列 |
+| WDataTrade.calcAdx | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期之ADX(Average Directional Index，動向指標，含+DI/-DI/DIcross) |
+| WDataTrade.calcAtr | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.plusClose] | 計算各週期之ATR(Average True Range，真實區間均值) |
+| WDataTrade.calcAts | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期之ATS(Average Trade Size，平均單筆成交額) |
+| WDataTrade.calcBbpb | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.k], [opt.subMid], [opt.plusMid], [opt.powMid], [opt.plusBandWidth] | 計算各週期之BBpctB(布林通道%B)與BBwidth(布林通道寬度) |
+| WDataTrade.calcBreakAge | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.rangeSrc], [opt.debug], [opt.funLog] | 計算各期別之距上次收盤突破前段區間之根數breakAge(Break Age，不帶正負號，含上限) |
+| WDataTrade.calcCandle | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各根K線之型態特徵量(Candle Pattern，含實體、影線比例與吞噬強度) |
+| WDataTrade.calcCvd | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期之CVD(Cumulative Volume Delta，累積量能差) |
+| WDataTrade.calcDirChange | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各門檻之方向改變法(Directional Change)於各根「當下已確認之方向」與其所在之段之位置 |
+| WDataTrade.calcDirChangeAdp | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各期別之自適應門檻方向改變法(Adaptive-threshold Directional Change)於各根之現段過衝比dirRun |
+| WDataTrade.calcDonchian | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.excludeCurrent], [opt.subMid], [opt.plusMid], [opt.powMid], [opt.plusBandWidth] | 計算各週期之唐奇安通道DC(Donchian Channel) |
+| WDataTrade.calcDown | arr, key, [opt], [opt.volLen], [opt.crashK], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期下跌之統計(收跌根數比例、收跌根之量占比、暴跌根數) |
+| WDataTrade.calcEma | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.norm] | 計算各週期之指數移動平均EMA(Exponential Moving Average) |
+| WDataTrade.calcFlow | arr, key, [opt], [opt.scaleWin], [opt.scaleMin], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期累積主動買賣量之水準、速度與加速度(Taker flow level, velocity, acceleration) |
+| WDataTrade.calcIchimoku | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.plusClose], [opt.plusCloudMid], [opt.plusBandWidth], [opt.plusTenkans] | 計算各週期之一目均衡表Ichimoku Cloud(Ichimoku Kinko Hyo) |
+| WDataTrade.calcKdj | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期之KDJ隨機指標(Stochastic Oscillator KDJ) |
+| WDataTrade.calcKeltner | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.plusMiddle] | 計算各週期之肯特納通道Keltner Channel |
+| WDataTrade.calcKlr | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.plusClose] | 計算各週期之K線OHLC比值(K-Line OHLC Ratio) |
+| WDataTrade.calcLinFit | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期對數收盤之最小平方直線配適之決定係數 |
+| WDataTrade.calcMa | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.norm] | 計算各週期之移動平均MA(Moving Average) |
+| WDataTrade.calcMacd | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期之指數平滑異同移動平均線MACD(Moving Average Convergence Divergence) |
+| WDataTrade.calcMfi | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.eps] | 計算各週期之資金流量指標MFI(Money Flow Index) |
+| WDataTrade.calcMomz | arr, key, [opt], [opt.volLen], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期以波動標準化之動能、速度、加速度、已漲之幅與效率比(Momentum in volatility units) |
+| WDataTrade.calcObv | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期之能量潮OBV(On Balance Volume) |
+| WDataTrade.calcOrig | arr, key | 計算各週期之原始數值Orig(Original Value，逐筆直接複製輸入數值，不做任何運算) |
+| WDataTrade.calcRangeCover | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.weight], [opt.debug], [opt.funLog] | 計算各期別之前段各根之高低區間涵蓋當根收盤之比例coverFrac(Range Cover Fraction，0至1) |
+| WDataTrade.calcRsi | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.seed], [opt.eps] | 計算各週期之相對強弱指標RSI(Relative Strength Index，採Wilder平滑法) |
+| WDataTrade.calcSupertrend | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.plusClose] | 計算各週期之Supertrend(Olivier Seban ATR通道趨勢指標) |
+| WDataTrade.calcVec | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog], [opt.norm] | 計算各週期之差值向量Vec(後一值減前一值，非真實速度) |
+| WDataTrade.calcVolx | arr, key, [opt], [opt.longMult], [opt.vrLag], [opt.vovLen], [opt.eps], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期波動之延伸(Volatility extensions: 已實現波動、以開高低收估之波動、短長比、Choppiness、下行占比、跳躍占比、變異數比、波動之波動) |
+| WDataTrade.calcVortex | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期之Vortex Indicator(VI+/VI-，Etienne Botes與Douglas Siepman原始定義) |
+| WDataTrade.calcVwap | arr, key, [opt], [opt.intervalSec], [opt.kp], [opt.debug], [opt.funLog] | 計算各週期之Rolling VWAP偏離度(vwapDist)與其以ATR正規化後之偏離度(vwapDistATR) |
+
+<!-- wpt:api:end -->
 
 ## Installation
 
@@ -444,3 +496,40 @@ wdt.calcRangeCover(arr1d, 'Close', { kp: { 'len7': 7, 'len14': 14 } })
 - Comparison and counting only (with the default `opt.weight: 'time'`; `'volume'` and `'range'` add the sums and the ratio of the weights, above): the calculation only compares prices and counts, with no price arithmetic, so the result does not depend on the size of the prices, and a close that is one unit in the last place above the `High` of a bar is not contained in it. The calculation is written in this package, not taken from an external package: no function of w-statistic, simple-statistics or jstat counts, for each bar, the bars of a window whose range contains the bar's close (the check is in the rule book). Cost: O(n × `len`) in time and O(n) in memory for each period (a pass over the previous `len` bars for each bar); measured on synthetic data, about 2 ms for 2,971 bars and about 9 ms for 20,000 bars with `len` 42, and about 50 ms for 20,000 bars with `len` 2,000 (the times depend on the machine).
 - Evidence (a reference example only, not a conclusion that holds for any symbol; another set of symbols, another bar period, another time range, or another way or other parameters of labeling the true trend can give different or even opposite results: test again with your own data and your own definition of the trend before using it): a study on the user side, on several dozen crypto symbols and in three separate periods of time that do not overlap (a design period, a confirmation period that also holds symbols not used in the design, and an earlier period), confirmed that a bar with a higher `coverFrac` is more often in a state without a trend at the 7-day scale (a higher `coverFrac` is more likely no trend), in two settings: (1) 4hr bars with `len` 42 (the built-in `'7day'`, a range of 7 days), and (2) 1day bars (day boundary of Taipei) with `len` 14 (`opt.kp: { '14day': 14 }`, which is not in the built-in table; a range of 14 days). Each of the two settings also had a gain over a reference indicator (the existing indicator (a field of the calc functions of this package, in either direction) that separated the same target best in the design period). The state "no trend" is the true-trend label of `trendSegments` of w-trade-trend, applied to the log of the daily close with the scale (average segment length) 7 days, `q` 1, `minSlope` `ln(1.0005)` and `minR2` 0.5; the target is "the bar is in no trend at the 7-day scale" (`trendStates` equal to 0); the 4hr bars take the label of the day they belong to. Dependence on the parameter: only the two settings above were confirmed; other `len` have not been tested one by one, and how the result changes with the ratio of `len` to the target scale is not known. Known limits: the value is discrete (an integer divided by `len`), so a small `len` gives only a few levels; the direction (a higher value is more likely no trend) was confirmed only under the definition of the true trend above. When you change the symbols or the definition of the true trend, test again at least: the kind and liquidity of the symbols; the bar period; the time range; the labeling method and its parameters (scale, `q`, `minSlope`, `minR2`) and the target; how the score is processed afterwards (for example a rolling rank: window, phase of the day); the simple baseline; the gain over your own reference indicators; and `len` (the ratio of `len` to the target scale). The calc only computes the numbers: it is not claimed to be an effective factor or predictor on other data or for other purposes.
 - Evidence for `opt.weight` (a reference example only, not a conclusion that holds for any symbol; another set of symbols, another bar period, another time range, or another way or other parameters of labeling the true trend can give different or even opposite results: test again with your own data and your own definition of the trend before using it): for `'time'` see the evidence above. For `'volume'`, a study on the user side, on several dozen crypto symbols with 1day bars (day boundary of Taipei), `len` 28 (`opt.kp: { '28day': 28 }`, which is not in the built-in table) and `opt.weight: 'volume'`, confirmed in three separate periods of time that do not overlap that a bar with a higher `coverFrac` is more often in a state without a trend at the 14-day scale (a higher `coverFrac` is more likely no trend); in the setting described, the evidence level is three-period confirmation. The state "no trend" is the true-trend label of `trendSegments` of w-trade-trend, applied to the log of the daily close with the scale (average segment length) 14 days, `q` 1, `minSlope` `ln(1.0005)` and `minR2` 0.5; the target is "the bar is in no trend at the 14-day scale" (`trendStates` equal to 0). Only this one setting was confirmed: other `len`, other bar periods (including 4hr bars) and other target scales have not been tested one by one, and what was confirmed for `'time'` does not carry over to it. A limit found by the study: the gain of `'volume'` over `'time'` cannot be told apart from the gain of weighting by the intraday range (`'range'`), so the result of `'volume'` should not be put down to where on the price axis the volume was traded (for example the price staying at prices where much volume traded); the mechanism is open, and `'range'` is the comparison to make. `'range'` was not confirmed: it is there for that comparison only. When you change the symbols or the definition of the true trend, test again at least the items listed above and also: the weight (`'volume'` against `'range'`), what the volume means for your symbols, and how many bars fell back to equal weights. The calc only computes the numbers: it is not claimed to be an effective factor or predictor on other data or for other purposes.
+
+## 用法
+由 4hr K 線算均線,並查期別資訊(部分指標另有範例見上方):
+
+```alias
+import wdt from 'w-data-trade'
+
+//arr, 4hr K 線資料, calcMa 只取用 time 與指定欄位(此處為 Close)
+let arr = [
+    { time: '2020-01-01T00:00:00', Close: 7173.32 },
+    { time: '2020-01-01T04:00:00', Close: 7195.23 },
+    { time: '2020-01-01T08:00:00', Close: 7225.01 },
+    { time: '2020-01-01T12:00:00', Close: 7209.83 },
+    { time: '2020-01-01T16:00:00', Close: 7188.77 },
+    { time: '2020-01-01T20:00:00', Close: 7200.85 },
+    { time: '2020-01-02T00:00:00', Close: 7156.44 },
+    { time: '2020-01-02T04:00:00', Close: 7130.02 },
+]
+
+//calcMa, 回傳各期之 [{ period, len, vs }], 資料不足該期長度時 vs 為空陣列
+let rs = await wdt.calcMa(arr, 'Close')
+console.log(rs[0].period, rs[0].len)
+// => 1day 6
+console.log(rs[0].vs)
+// => [
+//   { time: '2020-01-01T20:00:00', param: 7198.835 },
+//   { time: '2020-01-02T00:00:00', param: 7196.021666666667 },
+//   { time: '2020-01-02T04:00:00', param: 7185.153333333333 }
+// ]
+
+//periodInfo, 由期別標籤查根數與時間跨度秒數
+console.log(wdt.periodInfo('12hr'))
+// => { period: '12hr', bars: 3, spanSec: 43200 }
+```
+
+## Documentation
+To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-data-trade/global.html).

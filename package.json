@@ -1,13 +1,14 @@
 {
   "name": "w-data-trade",
-  "version": "1.0.96",
+  "version": "1.0.97",
+  "description": "K線之技術指標計算、週期表與指標資料之轉換工具",
   "main": "dist/w-data-trade.umd.js",
   "dependencies": {
-    "w-statistic": "^1.0.103",
-    "wsemi": "^1.9.106"
+    "w-statistic": "^1.0.105",
+    "wsemi": "^1.9.107"
   },
   "devDependencies": {
-    "w-package-tools": "^1.1.36"
+    "w-package-tools": "^1.1.37"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
@@ -21,7 +22,11 @@
     "package",
     "tool",
     "trade",
-    "nodejs"
+    "nodejs",
+    "indicator",
+    "ohlc",
+    "K線",
+    "技術指標"
   ],
   "author": "yuda-lyu(semisphere)",
   "license": "MIT"
