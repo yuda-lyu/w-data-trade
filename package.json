@@ -1,13 +1,13 @@
 {
   "name": "w-data-trade",
-  "version": "1.0.95",
+  "version": "1.0.96",
   "main": "dist/w-data-trade.umd.js",
   "dependencies": {
-    "w-statistic": "^1.0.102",
-    "wsemi": "^1.9.104"
+    "w-statistic": "^1.0.103",
+    "wsemi": "^1.9.106"
   },
   "devDependencies": {
-    "w-package-tools": "^1.1.35"
+    "w-package-tools": "^1.1.36"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
