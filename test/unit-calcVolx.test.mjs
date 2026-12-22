@@ -496,7 +496,7 @@ describe('calcVolx', function() {
         })
     })
 
-    it('V4 opt.kp: 原樣採用(標籤與值、數字字串轉數值); 非預期之輸入視為未給; 值小於 2 或為參數物件 ⇒ reject', async function() {
+    it('V4 opt.kp: 原樣採用(標籤與值、數字字串轉數值); 給了而無效(含值小於 2 或為參數物件) ⇒ reject', async function() {
         let a = mkBars(200, 3)
         let rrs = await calcVolx(a, 'Close', { kp: { a: 4, b: '7', c: 2 }, intervalSec: 86400 })
         assert.deepStrictEqual(rrs.map((r) => [r.period, r.len]), [['a', 4], ['b', 7], ['c', 2]])
@@ -504,12 +504,11 @@ describe('calcVolx', function() {
             assertSameAsRef(r.vs, a, refVolx(a, r.len), `kp ${r.period}`)
         })
         let base = await calcVolx(a, 'Close')
-        for (let kp of [{}, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: 5, b: 0 }, 'x', 4, [4], null]) {
-            assert.deepStrictEqual(await calcVolx(a, 'Close', { kp }), base, `kp ${JSON.stringify(kp)}`)
-        }
-        for (let kp of [{ a: 1 }, { a: 5, b: 1 }, { a: '1' }, { a: { len: 5 } }, { a: 5, b: { mult: 2 } }]) {
+        assert.deepStrictEqual(await calcVolx(a, 'Close', { kp: null }), base, 'kp null')
+        for (let kp of [{}, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: 5, b: 0 }, 'x', 4, [4], { a: 1 }, { a: 5, b: 1 }, { a: '1' }, { a: { len: 5 } }, { a: 5, b: { mult: 2 } }]) {
             await assert.rejects(calcVolx(a, 'Close', { kp }), (e) => e.message === msgKp, `kp ${JSON.stringify(kp)}`)
         }
+        //值小於 2 或為參數物件者併入上列 reject 清單
     })
 
     it('V4 opt.intervalSec = 86400: 期別標籤為 3day … 180day, 根數與各值同預設(含 3600、數字字串、14400); 無效 ⇒ reject(先於 opt.kp 與資料之檢核)', async function() {

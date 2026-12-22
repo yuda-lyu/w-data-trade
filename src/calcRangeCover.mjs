@@ -2,7 +2,7 @@ import isNumber from 'lodash-es/isNumber.js'
 import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
-import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
+import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
 
 
@@ -21,6 +21,7 @@ import chkArr from './chkArr.mjs'
  * 證據之等級(供參考之實例，非對任何標的皆成立；換標的、週期、期間或真值之標註方法與參數，結果可能不同甚至相反，使用方須以自己之資料與真值之定義重驗)：
  *   使用端之研究以數十個加密貨幣標的之K線，經三段時間上不重疊之期間(設計段、確認段〔含未參與設計之標的〕與更早之前段)之檢定，三段皆確認coverFrac較高者較常處於「7日尺度之無趨勢」之狀態(coverFrac為趨勢存在與否之線索，方向為比例越高越可能無趨勢)，兩個設定皆經確認：(1)每根4小時之len=42(內建表之'7day'，前段為7日)；(2)日線(台北時間日界)之len=14(前段為14日，須以opt.kp: { '14day': 14 }自訂，不在內建表)；兩個設定且各對參照指標另有增量(參照指標：既有指標〔本套件各計算函數之各欄、兩個方向〕中，於設計段對同一目標區隔最強者)
  *   真值之標註為w-trade-trend之trendSegments(對日線之對數收盤作分段直線標註，尺度為7日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬7日尺度之無趨勢」(trendStates為0)；4小時線以其所屬之日對位
+ *   解讀之但書：目標由事後真值而來(分段之真值用到當根前後之走勢，條件取自當根以前之價格，兩者共用同一段走勢)，本指標只能用來推估「當下多半會被事後標為何種狀態」，不是對其後走勢之推估；在毫無方向結構之價格(每根報酬之正負號隨機翻轉後整條重算)上，同樣出現區隔與對簡單基準之增量；當初之對照為循環位移與同結構之合成分數，未以整條重算為對照，不足以稱「市場有此特性」
  *   對參數之依賴：只於上列兩個設定經確認，其他len(窗)未經逐一檢定，窗與目標之尺度之比之影響未有結論，使用方須自行檢定
  *   已知限制：方向性(比例越高越可能無趨勢)只於上列真值之定義下經確認；比例為離散值(整數÷len)，len小時階層少
  *   換標的或換真值時須重驗之項目：標的之類型與流動性；K線週期(內建表為每根4小時之42根，日線之14根須以opt.kp自訂)；資料期間；真值之標註方法與參數(趨勢之尺度、q、minSlope、minR2)與目標；分數之後處理(如位階之滾動窗長、是否分相位)；簡單基準之選擇；len之選擇(窗與目標尺度之比)
@@ -31,6 +32,7 @@ import chkArr from './chkArr.mjs'
  *   'volume'：使用端之研究以數十個加密貨幣標的之日線(台北時間日界)，前段為28日(len=28，須以opt.kp: { '28day': 28 }自訂，不在內建表)、opt.weight為'volume'，經三段時間上不重疊之期間之檢定，於所述情境經三段確認coverFrac較高者較常處於「14日尺度之無趨勢」之狀態(方向為比例越高越可能無趨勢)；真值之標註為w-trade-trend之trendSegments(對日線之對數收盤作分段直線標註，尺度為14日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬14日尺度之無趨勢」(trendStates為0)；只確認此一組設定，其他len、其他週期(含每根4小時)、其他目標之尺度未經檢定，不得由'time'之敘述類推
  *   研究上之拆解(限制)：'volume'相對'time'之增量，與以日內振幅為權重('range')者之增量無從分辨，故不宜把'volume'之表現歸於成交量之價位分布(如價格於被大量成交之價位停留)，其機制未定；使用方須以'range'作對照，分辨增量是否只來自各根之振幅
  *   'range'：未經確認，只作對照之用(用以與'volume'比較)，不宣稱為有效之量
+ *   上列'time'、'volume'、'range'三段同適用之解讀之但書：目標由事後真值而來(分段之真值用到當根前後之走勢，條件取自當根以前之價格，兩者共用同一段走勢)，本指標只能用來推估「當下多半會被事後標為何種狀態」，不是對其後走勢之推估；在毫無方向結構之價格(每根報酬之正負號隨機翻轉後整條重算)上，同樣出現區隔與對簡單基準之增量；當初之對照為循環位移與同結構之合成分數，未以整條重算為對照，不足以稱「市場有此特性」
  *   換標的或換真值時，另須重驗：權重之選擇('volume'與'range'之對照)；量之口徑(同一標的之量之單位、是否含大額或異常之單根)；零量之窗之比例(退回等權之根數)
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcRangeCover.test.mjs Github}
@@ -39,11 +41,9 @@ import chkArr from './chkArr.mjs'
  * @param {String} key 輸入計算所用數值欄位名稱字串，目前未實際使用(內部固定採用High、Low、Close)，不檢核
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`，除下列週期換算相關鍵與opt.weight外本指標無其他可用設定鍵
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時42根之期為'42day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
- * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為前段區間之根數(至少為1之整數，數字字串轉為數值)，給予時不換算，預設採內建週期表{ '7day': 42 }，非預期之輸入(非物件、空物件、任一值非正整數且非根數欄有效之參數物件)視為未給；值為參數物件(如{ len: 14 })者reject(給了而不適用於本指標之週期表若改用內建表，期別與標籤將與呼叫端所要不同，故不依非預期視為未給)；整張表先判是否非預期，通過後才檢各值
- * @param {String} [opt.weight='time'] 輸入前段區間各根之權重字串，須恰為'time'(每根權重1，即涵蓋之根數÷len)、'volume'(以各根之Volumn為權重)或'range'(以各根之ln(High÷Low)為權重)，區分大小寫、只收原始字串(包裝物件不收)，各期共用同一種，undefined與null視為未給(取預設'time')；給了而無效者reject `invalid opt.weight: must be one of 'time', 'volume', 'range'`(訊息不含傳入之值；決定本指標之量之定義，屬跨套件規格K3之例外，不改用預設)；預設'time'(與未有此選項之版本逐位相同)；'volume'與'range'下前段各根之權重和為0者退回等權(見上列)；'range'之權重取Math.log(High÷Low)(High÷Low溢位之極端情形改取ln(High)-ln(Low))，價格之量級遠大於日內振幅時(如價格1e12而High與Low只差個位數)High÷Low之捨入使權重量化(相對誤差可達1e-4之量級)，涵蓋之判定則仍為精確之比較
- * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次
- * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcRangeCover'，含opt.kp之警告)，未給則用console.warn，預設未給
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,coverFrac}
+ * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為前段區間之根數(至少為1之整數，數字字串轉為數值)，給予時不換算，預設採內建週期表{ '7day': 42 }，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非正整數，含參數物件如{ len: 14 })即reject `invalid opt.kp: must be an object of positive integers`
+ * @param {String} [opt.weight='time']輸入前段區間各根之權重字串，須恰為'time'(每根權重1，即涵蓋之根數÷len)、'volume'(以各根之Volumn為權重)或'range'(以各根之ln(High÷Low)為權重)，區分大小寫、只收原始字串(包裝物件不收)，各期共用同一種，undefined與null視為未給(取預設'time')；給了而無效者reject `invalid opt.weight: must be one of 'time', 'volume', 'range'`(訊息不含傳入之值；決定本指標之量之定義，屬跨套件規格K3之例外，不改用預設)；預設'time'(與未有此選項之版本逐位相同)；'volume'與'range'下前段各根之權重和為0者退回等權(見上列)；'range'之權重取Math.log(High÷Low)(High÷Low溢位之極端情形改取ln(High)-ln(Low))，價格之量級遠大於日內振幅時(如價格1e12而High與Low只差個位數)High÷Low之捨入使權重量化(相對誤差可達1e-4之量級)，涵蓋之判定則仍為精確之比較
+ * @returns {Promise}回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,coverFrac}
  * @example
  *
  * let arr = [
@@ -210,17 +210,10 @@ let calcRangeCover = (() => {
 
     let caRangeCovers = (arr, opt = {}) => {
 
-        //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用; opt.intervalSec無效即拋)
-        //rd, opt之讀取器(opt之每個鍵單次呼叫只取一次: resolvePeriods之opt.intervalSec、opt.kp與本函數之選項共用同一個, opt.debug與opt.funLog只讀一次; opt.kp之警告標籤亦為本函數)
+        //kp, 週期表(opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用, 給了而無效或各期值非正整數根數即拋; opt.intervalSec無效即拋)
+        //rd, opt之讀取器(opt之每個鍵單次呼叫只取一次: resolvePeriods之opt.intervalSec、opt.kp與本函數之選項共用同一個)
         let rd = getOptReader('w-data-trade calcRangeCover', opt)
-        let kp = resolvePeriods(KP, opt, rd)
-
-        //check, 各期之值須為正整數(根數; opt.kp之值為參數物件者於此拒絕)
-        eachPeriod(kp, (len) => {
-            if (!(Number.isInteger(len) && len >= 1)) {
-                throw new Error(`invalid opt.kp: must be an object of positive integers`)
-            }
-        })
+        let kp = resolvePeriodsBy(KP, opt, rd, KP_RULE_INT)
 
         //weight, 前段區間各根之權重('time'每根1、'volume'為Volumn、'range'為ln(High÷Low); K3之例外, 決定本指標之量之定義: 給了而非此三者即拋, 不改用預設, 訊息不含傳入之值; rd.strictEnum嚴格讀取, opt只取一次; 先於資料之檢核)
         let weight = rd.strictEnum('weight', WEIGHT_DEF, ['time', 'volume', 'range'])

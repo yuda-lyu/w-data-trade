@@ -4,7 +4,6 @@ import { fileURLToPath } from 'url'
 import calcDirChange from '../src/calcDirChange.mjs'
 import periodInfo from '../src/periodInfo.mjs'
 import dataConvert from '../src/dataConvert.mjs'
-import getOptReader from 'wsemi/src/getOptReader.mjs'
 import { genOhlc, genFlat, genUp, ohlcFromCloses, genTimes, valuesOf, pickPeriod, assertNear } from './unit-setup.mjs'
 
 
@@ -16,7 +15,7 @@ import { genOhlc, genFlat, genUp, ohlcFromCloses, genTimes, valuesOf, pickPeriod
 //  S5 輸出: dirState = 已確認之方向; dirRetrace = 漲 (ext − lc)/θ、跌 (lc − ext)/θ, 範圍 [0, 1); dirRun = 漲 (lc − pivot)/θ、跌 (pivot − lc)/θ, 確認當根 ≥ 1、恆 > 0; dirAge = 自確認起之根數(確認當根 0)
 //  S6 內建門檻表 { '4pct': 4, '6pct': 6, '8pct': 8, '10pct': 10 }; 各期 len 固定 0、pct 為門檻百分比; 標籤與輸出不隨 opt.intervalSec 改變; periodInfo 認 `${N}pct` 回 0 根 0 秒(同 'none'; 接受集合之細項見 unit-intervalSec S7); dataConvert 照常使用(檔名之期別為 `${N}pct`)
 //  S7 opt.intervalSec 給了而無效 ⇒ reject(訊息同其他 calc), 先於 opt.kp 與資料之檢核
-//  S8 opt.kp: 值為正整數(數字字串轉數值)之物件 ⇒ 標籤與值原樣採用; 非預期之輸入 ⇒ 視為未給(內建表), opt.debug 時經 funLog 警告; 值為物件 ⇒ reject
+//  S8 opt.kp: 值為正整數(數字字串轉數值)之物件 ⇒ 標籤與值原樣採用; 給了而無效(含值為物件)即 reject(K3 之例外), opt.debug 亦不警告; null、undefined 取內建表
 //  S9 Close 非正之有限數 ⇒ reject `invalid arr: must have a positive finite Close in every element`(不含輸入值)
 //  S10 資料不足或未曾確認者該門檻之 vs 為空陣列; arr 須為陣列(空陣列為無資料), 非陣列值一律 reject `invalid arr: must be an array`(排程第 880 項); key 未使用
 
@@ -357,23 +356,18 @@ describe('calcDirChange', function() {
         assertSameAsRef(rrs[1].vs, arr, refDirChange(cs, 7), '7pct')
     })
 
-    it('S8 opt.kp 非預期 ⇒ 視為未給(內建表, 不拋錯); opt.debug 時經 funLog 警告一次(不含輸入值); 值為物件 ⇒ reject', async function() {
+    it('S8 opt.kp 給了而無效 ⇒ reject(固定訊息、不含輸入值, 不改用內建表); null 取預設; opt.debug 亦不警告', async function() {
         let arr = ohlcFromCloses(walk(200, 17, 0.03))
         let r0 = await calcDirChange(arr, 'Close')
-        for (let kp of [{}, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: 5, b: 0 }, 'x', 4, [4], null]) {
-            assert.deepStrictEqual(await calcDirChange(arr, 'Close', { kp }), r0, `kp ${JSON.stringify(kp)}`)
+        assert.deepStrictEqual(await calcDirChange(arr, 'Close', { kp: null }), r0, 'kp null')
+        let msg = 'invalid opt.kp: must be an object of positive integer percentages'
+        for (let kp of [{}, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: 5, b: 0 }, 'x', 4, [4], { a: {} }]) {
+            await assert.rejects(calcDirChange(arr, 'Close', { kp }), (e) => e.message === msg, `kp ${JSON.stringify(kp)}`)
         }
-        getOptReader.resetWarned()
         let logs = []
-        let funLog = (msg, info) => logs.push({ msg, info })
-        await calcDirChange(arr, 'Close', { kp: { a: 'sk-777' }, debug: true, funLog })
-        await calcDirChange(arr, 'Close', { kp: { a: 0 }, debug: true, funLog })
-        assert.strictEqual(logs.length, 1, '每個行程只警告一次')
-        assert.ok(logs[0].msg.startsWith('[w-data-trade resolvePeriods] invalid opt.kp: '), logs[0].msg)
-        assert.ok(!logs[0].msg.includes('sk-777'), '警告不含輸入值')
-        assert.deepStrictEqual(logs[0].info, { fn: 'w-data-trade resolvePeriods', reason: 'invalid', key: 'kp' }) //行為改變(第688項): getOptReader之形式(原為{ fn: 'resolvePeriods', reason: 'invalid', key: 'opt.kp' })
-        getOptReader.resetWarned()
-        await assert.rejects(calcDirChange(arr, 'Close', { kp: { a: {} } }), (e) => e.message === 'invalid opt.kp: must be an object of positive integer percentages')
+        let funLog = (m, info) => logs.push({ m, info })
+        await assert.rejects(calcDirChange(arr, 'Close', { kp: { a: 'sk-777' }, debug: true, funLog }), (e) => e.message === msg && !e.message.includes('sk-777'))
+        assert.strictEqual(logs.length, 0)
     })
 
     it('S9 Close 非正之有限數 ⇒ reject(訊息不含輸入值); 任一根無效即拒', async function() {

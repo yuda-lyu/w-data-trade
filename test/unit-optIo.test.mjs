@@ -566,10 +566,12 @@ describe('dataConvert、dataCalibrate 之 opt 檢測: getOptReader 宣告與 K3 
             await assert.rejects(dataCalibrate(mkCalcFn().calcFn, ARR, ARR, [{ keyOutRef: 'X' }], { a: 0 }, { params: 5 }), { message: 'invalid pairs[0].keyOutSrc: must be a non-empty string' })
         })
 
-        it('optMethodRef 合法(物件, 可為空物件)⇒ 原樣傳入參考側之 calcFn; 無效 ⇒ 空物件', async function() {
+        it('optMethodRef 合法(物件, 可為空物件)⇒ 內容傳入參考側之 calcFn(快照); 無效 ⇒ 空物件', async function() {
             let ref = { a: 0.1 }
             let m = await run({ optMethodRef: ref })
-            assert.strictEqual(m.calls[0].ref, ref, '參考側 calcFn 收到之 optMethod 即傳入之物件')
+            //晚於1.0.109(dt1456): 傳入calc者為快照(每個鍵於呼叫內只讀使用端物件一次; 跨套件規格V11), 內容相同而非原物件本身
+            assert.deepStrictEqual(m.calls[0].ref, ref, '參考側 calcFn 收到之 optMethod 內容即傳入之物件')
+            assert.notStrictEqual(m.calls[0].ref, ref)
             for (let v of ['x', 5, true, [], [1], 10n, Symbol('s'), () => 1, new Map(), new Set()]) {
                 let m2 = await run({ optMethodRef: v })
                 assert.ok(JSON.stringify(m2.calls[0].optMethod) === '{}', `${labelOf(v)} 應改用空物件`)

@@ -367,19 +367,18 @@ describe('calcFlow', function() {
         assertFiniteRrs(await calcFlow(mkBars(300, 5), 'Close', { scaleMin: 90 }), COLS, 'scaleMin = 90')
     })
 
-    it('F5 opt.kp: 原樣採用(標籤與值、數字字串轉數值、len = 1 可用)、結果同暴力計算; 非預期之輸入視為未給; 值為參數物件 ⇒ reject', async function() {
+    it('F5 opt.kp: 原樣採用(標籤與值、數字字串轉數值、len = 1 可用)、結果同暴力計算; 給了而無效(含值為參數物件) ⇒ reject', async function() {
         let rrs = await calcFlow(arr, 'Close', { kp: { a: 4, b: '7', c: 1 }, intervalSec: 86400 })
         assert.deepStrictEqual(rrs.map((r) => [r.period, r.len]), [['a', 4], ['b', 7], ['c', 1]])
         rrs.forEach((r) => {
             assertSameAsRef(r.vs, arr, refFlow(arr, r.len), `kp ${r.period}`)
         })
         let base = await calcFlow(arr, 'Close')
-        for (let kp of [{}, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: 5, b: 0 }, 'x', 4, [4], null]) {
-            assert.deepStrictEqual(await calcFlow(arr, 'Close', { kp }), base, `kp ${JSON.stringify(kp)}`)
-        }
-        for (let kp of [{ a: { len: 5 } }, { a: 5, b: { mult: 2 } }]) {
+        assert.deepStrictEqual(await calcFlow(arr, 'Close', { kp: null }), base, 'kp null')
+        for (let kp of [{}, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: 5, b: 0 }, 'x', 4, [4], { a: { len: 5 } }, { a: 5, b: { mult: 2 } }]) {
             await assert.rejects(calcFlow(arr, 'Close', { kp }), (e) => e.message === msgKp, `kp ${JSON.stringify(kp)}`)
         }
+        //值為參數物件者併入上列 reject 清單
     })
 
     it('F5 opt.intervalSec = 86400: 期別標籤為 3day … 180day, 根數與各值同預設(含 3600、數字字串、14400); 無效 ⇒ reject(先於 opt.kp 與資料之檢核)', async function() {

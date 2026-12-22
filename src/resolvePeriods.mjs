@@ -25,6 +25,15 @@ const DESC_INTERVAL_SEC = `a positive integer multiple of 60 up to ${INTERVAL_SE
 //MSG_INTERVAL_SEC, opt.intervalSec無效時之固定訊息(不含輸入值; 與rd.strict之訊息逐字相同)
 const MSG_INTERVAL_SEC = `invalid opt.intervalSec: must be ${DESC_INTERVAL_SEC}`
 
+//DESC_KP, opt.kp之一般描述(有自訂描述之calc以其kp規則之desc代之)
+const DESC_KP = 'a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers'
+
+//KP_RULE_INT, 各期之值須為正整數根數(不收參數物件)之calc(calcDown、calcFlow、calcRangeCover)之opt.kp規則: desc為訊息之描述, ok判定正規化後之各期值
+const KP_RULE_INT = { desc: 'an object of positive integers', ok: Number.isInteger }
+
+//KP_RULE_INT2, 各期之值須為至少2之整數之calc(calcLinFit、calcMomz、calcVolx)之opt.kp規則
+const KP_RULE_INT2 = { desc: 'an object of integers >= 2', ok: (v) => Number.isInteger(v) && v >= 2 }
+
 
 /**
  * 由時間跨度之秒數組出期別標籤(根數為本之標籤規則，各calc之期別標籤皆經此產生)
@@ -177,7 +186,7 @@ let relabel = (kp, intervalSec) => {
 }
 
 
-//chkKp, 檢核並正規化opt.kp, 有效回傳新物件(數字字串轉為數值), 非預期回傳null
+//chkKp, 檢核並正規化opt.kp, 有效回傳新物件(數字字串轉為數值), 無效回傳null
 let chkKp = (kpOpt) => {
 
     //check, 以自有且可列舉之字串鍵數判定空表(不用lodash之size: 表有鍵名'length'時回該鍵之值)
@@ -199,9 +208,11 @@ let chkKp = (kpOpt) => {
         if (isPlainObject(v)) {
             let o = { ...v }
             each(SCALE_KEYS, (k) => {
-                if (v[k] !== undefined) {
-                    if (iseint(v[k], { min: 1 })) {
-                        o[k] = Number(v[k])
+                //x, 每個根數欄只讀一次(檢測之值即使用之值): 淺複製已讀者取其值, 不可列舉者讀原物件
+                let x = Object.prototype.hasOwnProperty.call(o, k) ? o[k] : v[k]
+                if (x !== undefined) {
+                    if (iseint(x, { min: 1 })) {
+                        o[k] = Number(x)
                     }
                     else {
                         ok = false
@@ -222,6 +233,57 @@ let chkKp = (kpOpt) => {
 }
 
 
+//readKp, 嚴格讀取opt.kp(K3之例外: 週期表是呼叫端指定之口徑, 給了而無效即拋, 不改用內建表): 未給(undefined、null)回傳null, 有效回傳正規化之新物件
+//  rule(有自訂訊息與值之限制之calc傳入之{ desc, ok })之desc取代一般描述, ok另判定正規化後之各期值; null為只依一般檢核
+let readKp = (rd, rule = null) => {
+    let res = null
+    rd.strict('kp', null, (v) => {
+        res = chkKp(v)
+        return res !== null && (rule === null || Object.values(res).every(rule.ok))
+    }, rule === null ? DESC_KP : rule.desc)
+    return res
+}
+
+
+//resolvePeriodsBy, resolvePeriods之實作, 另收kp規則rule(見readKp): 有自訂訊息與值之限制之calc以此取代「取表後再檢值」; 參數與回傳同resolvePeriods
+let resolvePeriodsBy = (kp, opt, rd, rule) => {
+
+    //check, kp為內建週期表(必須參數)
+    if (!isPlainObject(kp) || Object.keys(kp).length === 0) {
+        throw new Error(`invalid kp: must be a non-empty object`)
+    }
+    eachPeriod(kp, (v, period) => {
+        if (!(iseint(v, { min: 1 }) || isPlainObject(v))) {
+            throw new Error(`invalid kp[${period}]: must be a positive integer or an object`)
+        }
+    })
+
+    //reader, opt之讀取器(opt.intervalSec與opt.kp共用同一個, opt之每個鍵單次呼叫只取一次); 呼叫端(有宣告選項之calc)傳入其讀取器rd者沿用之, 不另建(另建會使opt.debug、opt.funLog讀兩次); 第3參數非getOptReader之讀取器(非函數或無strict方法)者屬非預期之輸入, 視為未給而自建, 不拋錯
+    let reader = typeof rd === 'function' && typeof rd.strict === 'function' ? rd : getOptReader('w-data-trade resolvePeriods', opt)
+
+    //opt.intervalSec, 給了即檢核, 無效即拋(先於其他處理; K3之例外, rd.strict嚴格讀取: opt給了而非一般物件亦拋); 檢測之值即使用之值, 讀取一次
+    let intervalSec = readIntervalSec(opt, reader)
+
+    //opt.kp, 嚴格讀取(給了而無效即拋; 只檢測一次, 檢測之值即使用之值)
+    let kpOpt = readKp(reader, rule)
+    if (kpOpt !== null) {
+        return kpOpt //直接採用(標籤與值皆原樣, 數字字串已轉為數值)
+    }
+
+    //relabel, 根數為本: 根數不變、標籤依根數×每根秒數換算
+    if (intervalSec !== null) {
+        return relabel(kp, intervalSec)
+    }
+
+    //identity, 未給opt.intervalSec: 原樣回傳(新物件, 參數物件亦複製, 避免呼叫端改動結果時牽動內建週期表)
+    let r = {}
+    eachPeriod(kp, (v, period) => {
+        setPeriod(r, period, isPlainObject(v) ? { ...v } : v)
+    })
+    return r
+}
+
+
 /**
  * 依每根K線之時長取得各calc之實際週期表(根數為本)
  *
@@ -230,19 +292,17 @@ let chkKp = (kpOpt) => {
  * opt.intervalSec未給時視為每根4hr(14400)：各期原樣回傳(新物件)；給14400時標籤亦逐一重現內建表之標籤，與未給之輸出完全相同
  * opt.kp給予時直接採用該表(標籤與值皆原樣，根數之數字字串轉為數值；同時給opt.intervalSec亦不換算標籤)，優先於opt.intervalSec之換算；自訂週期表之標籤由呼叫端自負其義，不保證等於根數×每根時長(periodInfo不適用)
  * opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
- * 週期表(kp與opt.kp)之期別 = 自有且可列舉之字串鍵(Object.keys之次序)，鍵名不作特別解讀：'__proto__'(以計算屬性名建立者為自有鍵)、'constructor'、'toString'、'hasOwnProperty'、'length'皆為一般期別標籤；Symbol鍵、不可列舉鍵與繼承鍵不屬期別；表本身須為一般物件(以lodash之isPlainObject判定；類別實例、陣列、Map、原型上另有鍵之物件等非一般物件，opt.kp視為未給、kp拋錯)；回傳表之各期一律為其自有屬性(鍵序依一般物件之規則，整數形之鍵名在前)
+ * 週期表(kp與opt.kp)之期別 = 自有且可列舉之字串鍵(Object.keys之次序)，鍵名不作特別解讀：'__proto__'(以計算屬性名建立者為自有鍵)、'constructor'、'toString'、'hasOwnProperty'、'length'皆為一般期別標籤；Symbol鍵、不可列舉鍵與繼承鍵不屬期別；表本身須為一般物件(以lodash之isPlainObject判定；類別實例、陣列、Map、原型上另有鍵之物件等非一般物件，opt.kp與kp皆拋錯)；回傳表之各期一律為其自有屬性(鍵序依一般物件之規則，整數形之鍵名在前)
  *
- * 輸入檢核：kp為必須參數，無效時throw；opt.intervalSec給了而無效時throw(見readIntervalSec，錯誤之每根秒數會使標籤即鍵名靜默錯置，故不改用預設，且先於其他處理)；opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)亦throw `invalid opt: must be a readable object`(跨套件規格V4：讀K3例外之鍵者拒非一般物件之opt)；opt.kp為opt類參數(經wsemi之getOptReader讀取)，給了非預期之輸入(含任一值無效、讀取拋錯)視為未給、改用內建表不拋錯，opt.debug為true時另輸出警告
- * 呼叫端自有其他opt鍵要讀時(有宣告選項之calc)，須先建同一個opt之getOptReader讀取器並傳入第3參數rd：opt之每個鍵(含debug與funLog)單次呼叫只取一次(跨套件規格V11)，opt.kp之警告標籤(funLog之fn與訊息前綴)即該讀取器之標籤；未傳時自建標籤為'w-data-trade resolvePeriods'之讀取器
+ * 輸入檢核：kp為必須參數，無效時throw；opt.intervalSec給了而無效時throw(見readIntervalSec，錯誤之每根秒數會使標籤即鍵名靜默錯置，故不改用預設，且先於其他處理)；opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)亦throw `invalid opt: must be a readable object`(跨套件規格V4：讀K3例外之鍵者拒非一般物件之opt)；opt.kp為K3之例外(週期表是呼叫端指定之口徑，錯誤之值若改用內建表，期別、根數與標籤整張靜默換掉)：給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本calc用不用〕、讀取拋錯)即throw，不改用內建表
+ * 呼叫端自有其他opt鍵要讀時(有宣告選項之calc)，須先建同一個opt之getOptReader讀取器並傳入第3參數rd：opt之每個鍵(含debug與funLog)單次呼叫只取一次(跨套件規格V11)；未傳時自建
  * 根數為本時(給opt.intervalSec，含14400)kp之標籤須為4hr之整數倍之標準標籤(各calc之內建表皆是)，否則throw；未給opt.intervalSec時不檢核標籤、原樣回傳(訊息皆不含傳入之值)
  *
  * @function
  * @param {Object} kp 輸入內建週期表物件，鍵為週期標籤(以每根4hr寫定)，值為根數或參數物件，須為非空物件，無效時throw
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，只讀其自有屬性，每鍵只取一次；undefined與null視為未給，其餘非一般物件throw
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，4hr為14400、1hr為3600、15m為900、1day為86400，給予時根數不變、標籤依根數×每根秒數換算，預設14400(與內建表相同)，給了而無效時throw
- * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件(根數類欄位須為正整數)，給予時標籤與值皆原樣採用，預設採內建週期表，非預期之輸入(含任一值無效)視為未給
- * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp出現非預期輸入時輸出警告布林值，須恰為true才生效(非布林視為false)，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
- * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn: 'w-data-trade resolvePeriods', reason: 'invalid', key: 'kp' })呼叫(傳了rd者fn為該讀取器之標籤)，未給則用console.warn，其拋錯一律忽略，預設未給
+ * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件(根數類欄位須為正整數)，給予時標籤與值皆原樣採用，未給(undefined、null)採內建週期表，給了而無效即throw `invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers`
  * @param {Function} [rd] 輸入同一個opt之getOptReader讀取器，供呼叫端共用(opt之debug與funLog於建讀取器時讀取一次，其後之鍵每個只取一次)，須由同一個opt建立(讀取之鍵即來自建讀取器之物件)；未給或非讀取器者自建
  * @returns {Object} 回傳週期表物件(新物件，鍵序與輸入一致)
  * @example
@@ -268,47 +328,8 @@ let chkKp = (kpOpt) => {
  * // => { '3day': 18 }
  *
  */
-let resolvePeriods = (kp, opt = {}, rd = null) => {
-
-    //check, kp為內建週期表(必須參數)
-    if (!isPlainObject(kp) || Object.keys(kp).length === 0) {
-        throw new Error(`invalid kp: must be a non-empty object`)
-    }
-    eachPeriod(kp, (v, period) => {
-        if (!(iseint(v, { min: 1 }) || isPlainObject(v))) {
-            throw new Error(`invalid kp[${period}]: must be a positive integer or an object`)
-        }
-    })
-
-    //reader, opt之讀取器(opt.intervalSec與opt.kp共用同一個, opt之每個鍵單次呼叫只取一次); 呼叫端(有宣告選項之calc)傳入其讀取器rd者沿用之, 不另建(另建會使opt.debug、opt.funLog讀兩次); 第3參數非getOptReader之讀取器(非函數或無strict方法)者屬非預期之輸入, 視為未給而自建, 不拋錯
-    let reader = typeof rd === 'function' && typeof rd.strict === 'function' ? rd : getOptReader('w-data-trade resolvePeriods', opt)
-
-    //opt.intervalSec, 給了即檢核, 無效即拋(先於其他處理; K3之例外, rd.strict嚴格讀取: opt給了而非一般物件亦拋); 檢測之值即使用之值, 讀取一次
-    let intervalSec = readIntervalSec(opt, reader)
-
-    //opt.kp, 經getOptReader讀取: 給了即檢測(只檢測一次, 結果存於kpRes, 檢測之值即使用之值), 非預期之輸入視為未給而改用內建表, opt.debug為true時警告
-    let kpRes = null
-    let kpOpt = reader('kp', null, (v) => {
-        kpRes = chkKp(v)
-        return kpRes !== null
-    }, 'a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers', 'the built-in table')
-    if (kpOpt !== null) {
-        return kpRes //直接採用(標籤與值皆原樣, 數字字串已轉為數值)
-    }
-
-    //relabel, 根數為本: 根數不變、標籤依根數×每根秒數換算
-    if (intervalSec !== null) {
-        return relabel(kp, intervalSec)
-    }
-
-    //identity, 未給opt.intervalSec: 原樣回傳(新物件, 參數物件亦複製, 避免呼叫端改動結果時牽動內建週期表)
-    let r = {}
-    eachPeriod(kp, (v, period) => {
-        setPeriod(r, period, isPlainObject(v) ? { ...v } : v)
-    })
-    return r
-}
+let resolvePeriods = (kp, opt = {}, rd = null) => resolvePeriodsBy(kp, opt, rd, null)
 
 
-export { INTERVAL_SEC_BASE, INTERVAL_SEC_MAX, SCALE_KEYS, spanLabelOf, spanSecOf, chkIntervalSec, readIntervalSec, eachPeriod }
+export { INTERVAL_SEC_BASE, INTERVAL_SEC_MAX, SCALE_KEYS, spanLabelOf, spanSecOf, chkIntervalSec, readIntervalSec, eachPeriod, KP_RULE_INT, KP_RULE_INT2, readKp, resolvePeriodsBy }
 export default resolvePeriods

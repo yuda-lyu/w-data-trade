@@ -1,6 +1,5 @@
 import assert from 'assert'
 import crypto from 'crypto'
-import getOptReader from 'wsemi/src/getOptReader.mjs'
 import calcBreakAge from '../src/calcBreakAge.mjs'
 import calcDonchian from '../src/calcDonchian.mjs'
 import periodInfo from '../src/periodInfo.mjs'
@@ -970,24 +969,20 @@ describe('calcBreakAge', function() {
         }
     })
 
-    it('B5 opt.kp 非預期之輸入視為未給(同其他 calc 之週期表): 非物件、空物件、len 為 0、負、非整數、非數字字串者, 整張表改用內建表, 不 reject; opt.debug 恰為 true 時警告一次(固定詞彙、不含值)', async function() {
+    it('B5 opt.kp 給了而無效即 reject(固定訊息、不含值, 不改用內建表; K3 之例外): 非物件、空物件、len 為 0、負、非整數、非數字字串者; null、undefined 取預設; opt.debug 為 true 亦不警告', async function() {
         let base = await calcBreakAge(arr, 'Close')
-        for (let kp of [{}, 'x', 4, [4], null, undefined, true, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: { len: 0, cap: 5 } }, { a: { len: -5, cap: 5 } }, { a: { len: 1.5, cap: 5 } }, { a: { len: 'abc', cap: 5 } }, { a: { len: 5, cap: 5 }, b: 0 }, { a: { len: 5, cap: 5 }, b: { len: 0, cap: 5 } }]) {
-            assert.deepStrictEqual(await calcBreakAge(arr, 'Close', { kp }), base, `kp ${JSON.stringify(kp)}`)
+        for (let kp of [null, undefined]) {
+            assert.deepStrictEqual(await calcBreakAge(arr, 'Close', { kp }), base, `kp ${String(kp)}`)
         }
-        getOptReader.resetWarned()
+        for (let kp of [{}, 'x', 4, [4], true, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: { len: 0, cap: 5 } }, { a: { len: -5, cap: 5 } }, { a: { len: 1.5, cap: 5 } }, { a: { len: 'abc', cap: 5 } }, { a: { len: 5, cap: 5 }, b: 0 }, { a: { len: 5, cap: 5 }, b: { len: 0, cap: 5 } }]) {
+            await assert.rejects(calcBreakAge(arr, 'Close', { kp }), (e) => e.message === msgKp, `kp ${JSON.stringify(kp)}`)
+        }
         let logs = []
         let funLog = (msg, meta) => {
             logs.push({ msg, meta })
         }
-        for (let k = 0; k < 2; k++) {
-            assert.deepStrictEqual(await calcBreakAge(arr, 'Close', { kp: { secretLabel: { len: 0, cap: 5 } }, debug: true, funLog }), base)
-        }
-        assert.strictEqual(logs.length, 1)
-        assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade calcBreakAge', reason: 'invalid', key: 'kp' }) //第 934 項: 本函數之讀取器傳給 resolvePeriods, 警告標籤為本函數
-        assert.ok(logs[0].msg.startsWith('[w-data-trade calcBreakAge] invalid opt.kp: '), logs[0].msg)
-        assert.ok(!logs[0].msg.includes('secretLabel'))
-        getOptReader.resetWarned()
+        await assert.rejects(calcBreakAge(arr, 'Close', { kp: { secretLabel: { len: 0, cap: 5 } }, debug: true, funLog }), (e) => e.message === msgKp && !e.message.includes('secretLabel'))
+        assert.strictEqual(logs.length, 0)
     })
 
     it('B6 opt 各型: undefined、null、{}、Object.create(null) 取預設; 無其他選項(cap、len、mult、excludeCurrent、window 等鍵不影響); 非一般物件 ⇒ reject, 先於資料之檢核', async function() {

@@ -17,7 +17,7 @@ let resetWarned = () => {
 //  2. opt.intervalSec(每根秒數)給予時各期之值不變、不剔除, 標籤改為「根數 × 每根秒數」(規則見spanLabelOf); 參數物件亦複製
 //  3. 單根型態之表(僅一期且根數為1)於每根1day時標籤為'1day'(同一換算式, 無特例)
 //  4. opt.kp給予時直接採用(標籤與值皆原樣), 優先於opt.intervalSec之換算
-//  5. 輸入檢核(dspec〈輸入參數之檢測機制〉): kp為必須參數, 無效throw; opt.kp為opt類參數, 非預期之輸入視為未給改用內建表, opt.debug為true時警告; opt.intervalSec給了而無效throw(K3之例外, 見unit-intervalSec); 訊息不含傳入之值
+//  5. 輸入檢核(dspec〈輸入參數之檢測機制〉): kp為必須參數, 無效throw; opt.kp為K3之例外(全部calc一致), 給了而無效即throw, opt.debug不因opt.kp而警告; opt.intervalSec給了而無效throw(K3之例外, 見unit-intervalSec); 訊息不含傳入之值
 //  6. opt內之未知鍵(含已移除之barsPerDay)忽略: 不換算、不警告、不檢核、不影響其他鍵之處理
 
 
@@ -61,7 +61,8 @@ describe('resolvePeriods', function() {
             let names = Object.keys(rp).sort()
             //行為改變(第688項): 警告之去重改由wsemi之getOptReader擁有, 不再匯出resetWarned; 新增匯出readIntervalSec(各處讀取opt.intervalSec之單一入口)
             //第872項續: 新增匯出eachPeriod(各處走訪週期表之單一入口, 供各calc; 不入聚合匯出)
-            assert.deepStrictEqual(names, ['INTERVAL_SEC_BASE', 'INTERVAL_SEC_MAX', 'SCALE_KEYS', 'chkIntervalSec', 'default', 'eachPeriod', 'readIntervalSec', 'spanLabelOf', 'spanSecOf'])
+            //晚於1.0.109(dt1456): 新增匯出 KP_RULE_INT、KP_RULE_INT2、readKp、resolvePeriodsBy(opt.kp之嚴格讀取與各例外calc之規則; 供各calc, 不入聚合匯出)
+            assert.deepStrictEqual(names, ['INTERVAL_SEC_BASE', 'INTERVAL_SEC_MAX', 'KP_RULE_INT', 'KP_RULE_INT2', 'SCALE_KEYS', 'chkIntervalSec', 'default', 'eachPeriod', 'readIntervalSec', 'readKp', 'resolvePeriodsBy', 'spanLabelOf', 'spanSecOf'])
         })
 
     })
@@ -175,9 +176,10 @@ describe('resolvePeriods', function() {
             assert.deepStrictEqual(resolvePeriods({ '1day': 6 }, { kp: { '3day': '18', 'x': { len: ' 5 ', mult: 'keep' } } }), { '3day': 18, 'x': { len: 5, mult: 'keep' } })
         })
 
-        it('非預期之opt.kp視為未給, 改用內建表(含依intervalSec換算標籤)', function() {
-            //規格5
+        it('opt.kp給了而無效即throw固定訊息, 不改用內建表(含併給intervalSec者)', function() {
+            //規格5: opt.kp為K3之例外, 給了而無效即拋
             let kp = { '1day': 6, '7day': 42 }
+            let msg = 'invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers'
             let bads = [
                 {}, 'x', 5, true, [1], [],
                 { a: 0 }, { a: -1 }, { a: 1.5 }, { a: 'x' }, { a: '' }, { a: '-' }, { a: 'NP' }, { a: 'true' }, { a: '0x10' }, { a: NaN }, { a: null }, { a: true }, { a: Infinity }, { a: 10n }, { a: [1] },
@@ -185,8 +187,8 @@ describe('resolvePeriods', function() {
                 { good: 3, bad: 0 },
             ]
             bads.forEach((bad, i) => {
-                assert.deepStrictEqual(resolvePeriods(kp, { kp: bad }), kp, `bads[${i}]`)
-                assert.deepStrictEqual(resolvePeriods(kp, { kp: bad, intervalSec: 86400 }), { '6day': 6, '42day': 42 }, `bads[${i}] with intervalSec`)
+                assert.throws(() => resolvePeriods(kp, { kp: bad }), { message: msg }, `bads[${i}]`)
+                assert.throws(() => resolvePeriods(kp, { kp: bad, intervalSec: 86400 }), { message: msg }, `bads[${i}] with intervalSec`)
             })
         })
 
@@ -267,9 +269,9 @@ describe('resolvePeriods', function() {
             assert.deepStrictEqual(resolvePeriods(kp, { intervalSec: 14400, barsPerDay: 1 }), kp)
         })
 
-        it('與opt.kp併給: 輸出同只給opt.kp', function() {
+        it('與opt.kp併給: 輸出同只給opt.kp; opt.kp無效者照拒(barsPerDay不改變)', function() {
             assert.deepStrictEqual(resolvePeriods({ '1day': 6 }, { kp: { '3day': 18 }, barsPerDay: 0.01 }), { '3day': 18 })
-            assert.deepStrictEqual(resolvePeriods({ '1day': 6 }, { kp: { a: 0 }, barsPerDay: 24 }), { '1day': 6 })
+            assert.throws(() => resolvePeriods({ '1day': 6 }, { kp: { a: 0 }, barsPerDay: 24 }), { message: 'invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers' })
         })
 
         it('intervalSec無效時以intervalSec之訊息throw, 不受barsPerDay影響', function() {
@@ -278,7 +280,7 @@ describe('resolvePeriods', function() {
             assert.throws(() => resolvePeriods({ '1day': 6 }, { intervalSec: 61, barsPerDay: 'abc' }), { message: msg })
         })
 
-        it('opt.debug為true: 不因barsPerDay警告(僅opt.kp會警告)', function() {
+        it('opt.debug為true: 不因barsPerDay警告', function() {
             let { logs, funLog } = capture()
             let kp = { '1day': 6 }
             vals.forEach((v) => {
@@ -290,39 +292,12 @@ describe('resolvePeriods', function() {
 
     })
 
-    describe('opt.debug 警告', function() {
+    describe('opt.kp之拒絕與讀取', function() {
 
-        it('opt.kp非預期且debug為true: 經funLog輸出固定詞彙警告, 不含傳入之值, 每個鍵只警告一次', function() {
+        let MSG_KP = 'invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers'
+
+        it('opt.debug不因opt.kp而警告: 給了而無效一律throw, debug與funLog(含拋錯之funLog)不影響, console.warn未被呼叫, 訊息不含傳入之值', function() {
             let { logs, funLog } = capture()
-            let kp = { '1day': 6 }
-            let r1 = resolvePeriods(kp, { kp: { secretLabel: 0 }, debug: true, funLog })
-            let r2 = resolvePeriods(kp, { kp: { secretLabel: 0 }, debug: true, funLog })
-            assert.deepStrictEqual(r1, kp)
-            assert.deepStrictEqual(r2, kp)
-            assert.strictEqual(logs.length, 1)
-            assert.strictEqual(logs[0].msg, '[w-data-trade resolvePeriods] invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers, using default the built-in table')
-            //行為改變(第688項): funLog之第2參數改為getOptReader之形式{ fn: 函式標籤, reason: 'invalid', key: 不含opt.前綴之鍵名 }(原為{ fn: 'resolvePeriods', reason: 'invalid', key: 'opt.kp' }); 警告文字不變
-            assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade resolvePeriods', reason: 'invalid', key: 'kp' })
-            assert.ok(!logs[0].msg.includes('secretLabel'))
-        })
-
-        it('debug非true(未給/false/字串/1)不警告', function() {
-            let { logs, funLog } = capture()
-            let ds = [undefined, false, 'true', 1, null, {}]
-            ds.forEach((debug) => {
-                resolvePeriods({ '1day': 6 }, { kp: 'x', debug, funLog })
-            })
-            assert.strictEqual(logs.length, 0)
-        })
-
-        it('輸入有效時debug為true也不警告', function() {
-            let { logs, funLog } = capture()
-            resolvePeriods({ '1day': 6 }, { intervalSec: 86400, kp: undefined, debug: true, funLog })
-            resolvePeriods({ '1day': 6 }, { kp: { '3day': 18 }, debug: true, funLog })
-            assert.strictEqual(logs.length, 0)
-        })
-
-        it('未給funLog時改用console.warn; funLog拋錯一律忽略; resetWarned後可再警告', function() {
             let kp = { '1day': 6 }
             let warns = []
             let orig = console.warn
@@ -330,23 +305,25 @@ describe('resolvePeriods', function() {
                 warns.push(msg)
             }
             try {
-                resolvePeriods(kp, { kp: 'x', debug: true })
-                assert.strictEqual(warns.length, 1)
-                assert.ok(warns[0].startsWith('[w-data-trade resolvePeriods] invalid opt.kp'))
-                resolvePeriods(kp, { kp: 'x', debug: true })
-                assert.strictEqual(warns.length, 1)
-                resetWarned()
-                resolvePeriods(kp, { kp: 'x', debug: true })
-                assert.strictEqual(warns.length, 2)
+                for (let bad of ['x', { secretLabel: 0 }]) {
+                    for (let debug of [true, undefined, false, 'true', 1, null, {}]) {
+                        assert.throws(() => resolvePeriods(kp, { kp: bad, debug, funLog }), (e) => e.message === MSG_KP && !e.message.includes('secretLabel'))
+                    }
+                    assert.throws(() => resolvePeriods(kp, { kp: bad, debug: true }), { message: MSG_KP })
+                }
+                let thrower = () => {
+                    throw new Error('boom')
+                }
+                assert.throws(() => resolvePeriods(kp, { kp: 'x', debug: true, funLog: thrower }), { message: MSG_KP })
+                //輸入有效時debug為true也不警告
+                resolvePeriods({ '1day': 6 }, { intervalSec: 86400, kp: undefined, debug: true, funLog })
+                resolvePeriods({ '1day': 6 }, { kp: { '3day': 18 }, debug: true, funLog })
             }
             finally {
                 console.warn = orig
             }
-            resetWarned()
-            let thrower = () => {
-                throw new Error('boom')
-            }
-            assert.deepStrictEqual(resolvePeriods(kp, { kp: 'x', debug: true, funLog: thrower }), kp)
+            assert.strictEqual(logs.length, 0)
+            assert.strictEqual(warns.length, 0)
         })
 
         it('opt.kp之檢測只做一次(檢測之值即使用之值, K4、V11): opt.kp為存取器時只讀取一次, 數字字串轉為數值', function() {
@@ -379,56 +356,46 @@ describe('resolvePeriods', function() {
             assert.strictEqual(n, 1)
         })
 
-        it('opt.kp之讀取拋錯(存取器、值內之存取器、已撤銷之Proxy)視為未給: 改用內建表、不拋錯、不洩漏拋出之訊息; opt.debug為true時讀取拋錯以同一文字警告一次(funLog之reason為unreadable, 同wsemi 1.9.91之getOptReader), debug未給時不警告; 值內之存取器拋錯屬給了而非預期、警告一次', function() {
-            getOptReader.resetWarned()
+        it('opt.kp之讀取拋錯(存取器、值內之存取器、已撤銷之Proxy)即throw固定訊息, 不洩漏拋出之訊息', function() {
             let kp = { '1day': 6 }
             let thrower = () => {
                 throw new Error('boom-secret')
             }
-            let MSG_KP = '[w-data-trade resolvePeriods] invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers, using default the built-in table'
             let o = { debug: true }
             Object.defineProperty(o, 'kp', { enumerable: true, get: thrower })
             let { logs, funLog } = capture()
             o.funLog = funLog
-            assert.deepStrictEqual(resolvePeriods(kp, o), kp, '存取器拋錯')
-            assert.strictEqual(logs.length, 1)
-            assert.strictEqual(logs[0].msg, MSG_KP)
-            assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade resolvePeriods', reason: 'unreadable', key: 'kp' })
-            assert.ok(!logs[0].msg.includes('boom-secret'))
-            //opt.debug未給: 讀取拋錯不警告
-            getOptReader.resetWarned()
-            let o2 = { funLog }
-            Object.defineProperty(o2, 'kp', { enumerable: true, get: thrower })
-            assert.deepStrictEqual(resolvePeriods(kp, o2), kp, '存取器拋錯(debug未給)')
-            assert.strictEqual(logs.length, 1)
-            logs.length = 0
-            getOptReader.resetWarned()
+            assert.throws(() => resolvePeriods(kp, o), { message: MSG_KP }, '存取器拋錯')
             let rv = Proxy.revocable({}, {})
             rv.revoke()
-            assert.deepStrictEqual(resolvePeriods(kp, { kp: rv.proxy, debug: true, funLog }), kp, '值為已撤銷之Proxy')
-            assert.strictEqual(logs.length, 1)
-            assert.ok(!logs[0].msg.includes('boom-secret'))
+            assert.throws(() => resolvePeriods(kp, { kp: rv.proxy, debug: true, funLog }), { message: MSG_KP }, '值為已撤銷之Proxy')
             let inner = { a: {} }
             Object.defineProperty(inner.a, 'len', { enumerable: true, get: thrower })
-            assert.deepStrictEqual(resolvePeriods(kp, { kp: inner }), kp, '值內之存取器拋錯')
+            assert.throws(() => resolvePeriods(kp, { kp: inner }), { message: MSG_KP }, '值內之存取器拋錯')
+            assert.strictEqual(logs.length, 0)
         })
 
-        it('第3參數rd(第934項): 傳入同一個opt之getOptReader讀取器即沿用(警告標籤為其標籤, opt之鍵不再重讀); 非讀取器(false、0、字串、陣列、物件、無strict之函數、undefined、null)視為未給(結果與兩參數呼叫同)', function() {
-            let { logs, funLog } = capture()
+        it('第3參數rd(第934項): 傳入同一個opt之getOptReader讀取器即沿用(opt之鍵不再重讀, 有效與無效之opt.kp皆然); 非讀取器(false、0、字串、陣列、物件、無strict之函數、undefined、null)視為未給(結果與兩參數呼叫同)', function() {
+            let { funLog } = capture()
             let kp = { '1day': 6 }
-            let reads = []
-            let opt = new Proxy({ intervalSec: 86400, kp: { x: 0 }, debug: true, funLog }, {
-                getOwnPropertyDescriptor(t, k) {
-                    reads.push(k)
-                    return Reflect.getOwnPropertyDescriptor(t, k)
-                },
-            })
-            let rd = getOptReader('w-demo caller', opt)
-            assert.deepStrictEqual(resolvePeriods(kp, opt, rd), { '6day': 6 })
-            assert.deepStrictEqual(logs.map((l) => l.meta), [{ fn: 'w-demo caller', reason: 'invalid', key: 'kp' }])
-            assert.ok(logs[0].msg.startsWith('[w-demo caller] invalid opt.kp: '), logs[0].msg)
-            for (let k of ['intervalSec', 'kp', 'debug', 'funLog']) {
-                assert.strictEqual(reads.filter((x) => x === k).length, 1, `opt.${k} 只讀一次`)
+            for (let [kpOpt, exp] of [[{ '3day': 18 }, { '3day': 18 }], [{ x: 0 }, null]]) {
+                let reads = []
+                let opt = new Proxy({ intervalSec: 86400, kp: kpOpt, debug: true, funLog }, {
+                    getOwnPropertyDescriptor(t, k) {
+                        reads.push(k)
+                        return Reflect.getOwnPropertyDescriptor(t, k)
+                    },
+                })
+                let rd = getOptReader('w-demo caller', opt)
+                if (exp === null) {
+                    assert.throws(() => resolvePeriods(kp, opt, rd), { message: MSG_KP })
+                }
+                else {
+                    assert.deepStrictEqual(resolvePeriods(kp, opt, rd), exp)
+                }
+                for (let k of ['intervalSec', 'kp', 'debug', 'funLog']) {
+                    assert.strictEqual(reads.filter((x) => x === k).length, 1, `opt.${k} 只讀一次`)
+                }
             }
             for (let bad of [false, 0, '', 'x', [], {}, () => {}, undefined, null]) {
                 assert.deepStrictEqual(resolvePeriods(kp, { intervalSec: 86400 }, bad), { '6day': 6 }, labelOf(bad))

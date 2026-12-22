@@ -2,6 +2,7 @@ import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
 import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
+import isFiniteNum from './isFiniteNum.mjs'
 
 
 /**
@@ -16,13 +17,11 @@ import chkArr from './chkArr.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcObv.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、Close、Volumn等欄位
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、Close、Volumn等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)，不讀到之根不檢核
  * @param {String} key 輸入計算所用數值欄位名稱字串，目前未實際使用(內部固定採用Close、Volumn)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`，除下列週期換算相關鍵外未讀取其他鍵值(保留參數)
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
- * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給
- * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false
- * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給
+ * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject `invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers`
  * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,OBVnorm,OBVslope,OBVdiv}
  * @example
  *
@@ -87,14 +86,14 @@ let calcObv = (() => {
             let vol = arr[i][kVolumn]
 
             //check
-            if (!isNumber(c)) {
-                throw new Error(`invalid arr[${i}].Close: must be a number`)
+            if (!isFiniteNum(c)) {
+                throw new Error(`invalid arr[${i}].Close: must be a finite number`)
             }
-            if (!isNumber(cPrev)) {
-                throw new Error(`invalid arr[${i - 1}].Close: must be a number`)
+            if (!isFiniteNum(cPrev)) {
+                throw new Error(`invalid arr[${i - 1}].Close: must be a finite number`)
             }
-            if (!isNumber(vol)) {
-                throw new Error(`invalid arr[${i}].Volumn: must be a number`)
+            if (!isFiniteNum(vol)) {
+                throw new Error(`invalid arr[${i}].Volumn: must be a finite number`)
             }
 
             //OBV累積

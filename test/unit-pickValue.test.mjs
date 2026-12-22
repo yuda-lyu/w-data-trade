@@ -13,7 +13,8 @@ let MSG_RANGE = 'invalid arr[0][key]: must be a number with an absolute value of
 //  逐筆取 v.time 與 v[key]:
 //    time 非 string 之列剔除
 //    value (v[key]) 非 wsemi isnum 判定之數值者剔除
-//      isnum 接受數值與可解析之數字字串 (含前後空白 / 科學記號 / 16 進位), 但不接受 NaN / 布林 / 空字串 / null
+//      isnum 接受數值與可解析之數字字串 (含前後空白 / 科學記號), 但不接受 NaN / 布林 / 空字串 / null
+//      十六進位 / 二進位 / 八進位之字串與下溢為 0 之寫法 (isnum 收而 wsemi isenum 不收、Number() 得有限值者) 視為無效值剔除
 //    通過者再經 wsemi cdbl 轉為 number 型別 (故數字字串會被轉成數值; Infinity 會被 cdbl 轉為 Number.MAX_VALUE)
 //    轉型後量級防呆: |value| > 1e15 時 throw (±Infinity 因 cdbl 轉為 ±Number.MAX_VALUE 而在此被擋下)
 //  最終再以 lodash isNumber(value) 過濾一次 (與前段邏輯等價之保險)
@@ -87,21 +88,37 @@ describe('pickValue', function() {
         ])
     })
 
-    it('value 為可解析之數字字串時被接受, 並經 cdbl 轉為 number', function() {
-        //isnum 接受數字字串, cdbl 轉型: '12.5'→12.5, 前後空白可容忍, '1e3'→1000, '0x10'→16
+    it('value 為可解析之十進位數字字串時被接受, 並經 cdbl 轉為 number', function() {
+        //isenum 之字串: '12.5'→12.5, 前後空白可容忍, '1e3'→1000
         let arr = [
             { time: 't1', Close: '12.5' },
             { time: 't2', Close: ' 12.5 ' },
             { time: 't3', Close: '1e3' },
-            { time: 't4', Close: '0x10' },
         ]
         let r = pickValue(arr, 'Close')
         assert.deepStrictEqual(r, [
             { time: 't1', value: 12.5 },
             { time: 't2', value: 12.5 },
             { time: 't3', value: 1000 },
-            { time: 't4', value: 16 },
         ])
+    })
+
+    it('十六進位、二進位、八進位與下溢之數字字串為無效值而剔除(不讀成 16、3、7、0)', function() {
+        let arr = [
+            { time: 't1', Close: '0x10' },
+            { time: 't2', Close: '0b11' },
+            { time: 't3', Close: '0o7' },
+            { time: 't4', Close: ' 0X1F ' },
+            { time: 't5', Close: '1e-400' },
+            { time: 't6', Close: 20 },
+        ]
+        assert.deepStrictEqual(pickValue(arr, 'Close'), [{ time: 't6', value: 20 }])
+    })
+
+    it('±Infinity(含字串 Infinity、-Infinity、1e400)照舊拋量級訊息, 不因十六進位等之略過而改為剔除', function() {
+        for (let v of [Infinity, -Infinity, 'Infinity', '-Infinity', '+Infinity', ' Infinity ', '1e400', '-1e400']) {
+            assert.throws(() => pickValue([{ time: 't1', Close: v }], 'Close'), { message: MSG_RANGE }, String(v))
+        }
     })
 
     it('布林 / 空字串 / null 之列被剔除 (皆非 isnum 認可之數值)', function() {

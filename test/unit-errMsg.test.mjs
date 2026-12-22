@@ -10,7 +10,7 @@ import { genOhlc } from './unit-setup.mjs'
 
 
 //規格來源: 跨套件規格〈輸入參數之檢測機制〉V19(訊息格式 `invalid <名稱>: must be <種類描述>`)、V20(訊息與 console 皆不回顯輸入值; 名稱以位置定位, 陣列帶索引)與排程第 694 項
-//  E1 各 calc 逐根檢核 K 線欄位(`isNumber`)之訊息為 `invalid arr[i].<欄名>: must be a number`: i 為持有無效值之那一根(前一根之欄位用 i - 1), 不含輸入值, 不呼叫輸入值之 toString(符號、BigInt、toString 拋錯之物件亦同), 不以 console 輸出
+//  E1 各 calc 逐根檢核 K 線欄位(`isNumber`)之訊息為 `invalid arr[i].<欄名>: must be a finite number`: i 為持有無效值之那一根(前一根之欄位用 i - 1), 不含輸入值, 不呼叫輸入值之 toString(符號、BigInt、toString 拋錯之物件亦同), 不以 console 輸出
 //  E2 `pickValue` 之量級防呆訊息為 `invalid arr[i][key]: must be a number with an absolute value of at most 1e15`
 //  E3 `dataCalibrate` 之 pairs 元素之訊息為 `invalid pairs[i].keyOutSrc|keyOutRef: must be a non-empty string`
 //  E4 src 內不得有 console 之使用(排程第 694 項件 2: 原 `calcMacd` 之 4 行除錯輸出)
@@ -95,7 +95,7 @@ describe('固定訊息(排程第 694 項件 1、2: V19、V20)', function() {
     describe('E1 各 calc 逐根檢核 K 線欄位之訊息', function() {
 
         ROWS.forEach(({ calc, n, spec }) => {
-            it(`${calc}: 欄位非數值 ⇒ reject 固定訊息 invalid arr[i].欄名: must be a number(i 為持有無效值之根)、不含輸入值、不呼叫 toString、不以 console 輸出`, async function() {
+            it(`${calc}: 欄位非數值 ⇒ reject 固定訊息 invalid arr[i].欄名: must be a finite number(i 為持有無效值之根)、不含輸入值、不呼叫 toString、不以 console 輸出`, async function() {
                 let base = genOhlc(n)
                 let nCase = 0
                 for (let [field, ks] of Object.entries(spec)) {
@@ -104,7 +104,7 @@ describe('固定訊息(排程第 694 項件 1、2: V19、V20)', function() {
                             let arr = base.map((v) => ({ ...v }))
                             arr[k][field] = mk()
                             let { r, outs } = await mute(() => wdt[calc](arr, 'Close'))
-                            let exp = `invalid arr[${k}].${field}: must be a number`
+                            let exp = `invalid arr[${k}].${field}: must be a finite number`
                             let label = `${calc} ${field}[${k}] ${tag}`
                             assert.ok(r.err !== null, `${label}: 應 reject`)
                             assert.ok(r.err.message === exp, `${label}: 訊息(實際 ${r.err.message})`)
@@ -124,7 +124,7 @@ describe('固定訊息(排程第 694 項件 1、2: V19、V20)', function() {
             let arr = genOhlc(len + 1)
             arr[len].Close = null
             let { r, outs } = await mute(() => wdt.calcKeltner(arr, 'Close'))
-            assert.ok(r.err !== null && r.err.message === `invalid arr[${len}].Close: must be a number`, `訊息(實際 ${r.err && r.err.message})`)
+            assert.ok(r.err !== null && r.err.message === `invalid arr[${len}].Close: must be a finite number`, `訊息(實際 ${r.err && r.err.message})`)
             assert.strictEqual(outs.length, 0)
         })
 
@@ -276,18 +276,19 @@ let scanCode = (code) => {
 }
 
 
-//EXPRS, 各檔 `new Error(樣板)` 內運算式之清單(釘住: 皆為位置: 索引 i、i - 1、j、len(arr[...] 之索引)、物件之鍵名 period(`resolvePeriods` 之 kp 為物件, 鍵名為位置, V20 之①)); 新增或消失皆使測試失敗
+//EXPRS, 各檔 `new Error(樣板)` 內運算式之清單(釘住: 皆為位置: 索引 i、i - 1、j、len(arr[...] 之索引)、物件之鍵名 period(`resolvePeriods` 之 kp 為物件, 鍵名為位置, V20 之①)、K 線欄名 k(取自固定之 Open/High/Low/Close 清單)、列索引 len(末列或首個 ATR 列)); 新增或消失皆使測試失敗
 let EXPRS = {
     'calcAdx.mjs': ['i', 'i', 'i - 1', 'i - 1', 'i - 1'],
-    'calcAtr.mjs': ['i', 'i', 'i - 1'],
+    'calcAtr.mjs': ['i', 'i', 'i', 'i - 1', 'len'],
     'calcAts.mjs': ['i', 'i'],
     'calcBbpb.mjs': ['i'],
-    'calcCandle.mjs': ['i', 'i', 'i', 'i'],
+    'calcCandle.mjs': ['i', 'i', 'i', 'i', 'k'],
     'calcCvd.mjs': ['i', 'i'],
     'calcDonchian.mjs': ['j', 'j', 'i'],
-    'calcIchimoku.mjs': ['i'],
+    'calcIchimoku.mjs': ['i', 'j', 'j'],
     'calcKdj.mjs': ['i', 'i', 'i'],
     'calcKeltner.mjs': ['i', 'i', 'i - 1', 'i', 'len', 'i'],
+    'calcKlr.mjs': ['i', 'i', 'i', 'i'],
     'calcMfi.mjs': ['i', 'i', 'i', 'i'],
     'calcObv.mjs': ['i', 'i - 1', 'i'],
     'calcRsi.mjs': ['i - 1', 'i'],
@@ -369,11 +370,11 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
 
     })
 
-    it('掃描範圍: src 內 .mjs 檔 41 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
-        assert.strictEqual(files.length, 41, `掃描檔數(實際 ${files.length})`)
+    it('掃描範圍: src 內 .mjs 檔 43 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
+        assert.strictEqual(files.length, 43, `掃描檔數(實際 ${files.length})`)
         assert.ok(scans['chkArr.mjs'].errArgs.length === 1, 'chkArr 應掃到 Error 站點(arr 之固定訊息)')
         assert.ok(scans['calcAtr.mjs'].errArgs.length >= 4, 'calcAtr 應掃到 Error 站點')
-        assert.deepStrictEqual(scans['calcAtr.mjs'].errArgs.filter((v) => v.kind === 'Template' && v.exprs.length > 0).map((v) => v.exprs[0]), ['i', 'i', 'i - 1'])
+        assert.deepStrictEqual(scans['calcAtr.mjs'].errArgs.filter((v) => v.kind === 'Template' && v.exprs.length > 0).map((v) => v.exprs[0]), ['i', 'i', 'i - 1', 'len', 'i'])
         assert.ok(scans['dataConvert.mjs'].errArgs.length >= 10)
     })
 

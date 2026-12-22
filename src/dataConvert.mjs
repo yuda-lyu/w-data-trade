@@ -24,6 +24,7 @@ import isPathInside from 'wsemi/src/isPathInside.mjs'
 import arrAverage from 'w-statistic/src/arrAverage.mjs'
 import arrStd from 'w-statistic/src/arrStd.mjs'
 import { INTERVAL_SEC_BASE, readIntervalSec } from './resolvePeriods.mjs'
+import snapOpt from './snapOpt.mjs'
 
 
 //MSG_BY_PERIOD, nm.byPeriod無效時之固定訊息(不含輸入值)
@@ -169,6 +170,7 @@ let writeSeries = (fp, vs) => {
  * 全部檢核先於任何計算(含opt.funAddKeysIn與calc)與寫檔：opt.keysIn(有給時，見opt.keysIn；給了而無效即reject `invalid opt.keysIn: must be a non-empty array of non-empty strings`或`invalid opt.keysIn[i]: must be a non-empty string`)、methods各元素(須為物件，method須為字串且存在於kp，deals須為非空陣列，各deal之keyOut須為字串、nm須為物件、nm.avg與nm.std有給時須為有限數值且std大於0(只收typeof為number者，不收數字字串與BigInt；未給或null為avg 0、std 1)、nm.byPeriod有給時須為一般物件(可為空物件)且各值為物件、avg為有限數值、std為有限數值且大於0(同樣只收數值，不收數字字串)，deal.keyIn有指定而不在keysIn內之deal不會被處理故不檢核)、各methods[i].optMethod之intervalSec(每根秒數，見resolvePeriods)，以及period以外組成檔名之段(見上)；任一無效即reject且不寫出任何檔
  * 檢核失敗之訊息皆為固定詞彙(只含位置與期望之種類，不含輸入值)，亦不以console輸出輸入：`invalid methods[i]: must be a non-empty object`、`invalid methods[i].method: must be a non-empty string`、`invalid methods[i].method: must be a key of kp`、`invalid methods[i].deals: must be a non-empty array`、`invalid deal.keyOut: must be a non-empty string`、`invalid deal.nm: must be a non-empty object`、`invalid deal.nm.avg: must be a finite number`、`invalid deal.nm.std: must be a finite number greater than 0`、`invalid deal.nm.byPeriod: must be an object of { avg, std } with a finite avg and a finite std > 0`；nm.avg、nm.std、nm.byPeriod與其各鍵於檢核時只讀取一次(讀取拋錯視為無效)，其後正規化只用檢核時讀得之值
  * 同一次呼叫內各method之optMethod.intervalSec須相同(未給視為14400，數字字串與數值視為同值)，否則reject `invalid methods[i].optMethod.intervalSec: must be the same in every method`(i為第一個與先前不一致者之索引)，以免不同每根時長之序列靜默寫進同一資料夾；各method之optMethod.intervalSec皆未給時行為與既有相同
+ * 各method之optMethod(一般物件者)於入口取一份快照傳給calc：每個鍵於本次呼叫只讀使用端物件一次(入口讀得之值即calc使用之值，跨套件規格V11)。快照與原物件同原型、含其全部自有鍵(本套件不認得之鍵亦保留)，存取器於首次被讀到值時呼叫一次並留存該值(拋錯者照原樣傳出、不留存)，對既有鍵之寫入照舊寫回原物件、刪除鍵只作用於快照；calc收到者不是原物件本身，故calc於其上新增原物件沒有之鍵不會出現在原物件上，同一個物件重複給多個method者共用同一份快照
  * 最終計算全期攤平後序列(各期以其自己之常數正規化後)之avg、std、min、max，另增n、median、q25、q75與periods(依各期次序之陣列，各元素{period,len,n,avg,std,min,max,median,q25,q75}為該期正規化後序列之統計)，彙整為單筆結果；nm為{avg:0,std:1}且未給byPeriod時，periods即為各期原值之統計
  * 回傳列與periods之全部統計(n、avg、std、min、max、median、q25、q75)只取有限數值：NaN、±Infinity與非數值皆不計入(例如nm.std極小使正規化後溢位為±Infinity者亦不計入)，n為有限值之個數，avg與std用w-statistic之arrAverage與arrStd(取用之母體相同)，min與max為有限值中之極值，median、q25、q75為第7型分位數(排序後h=(n-1)*q，x[floor(h)]+(h-floor(h))*(x[floor(h)+1]-x[floor(h)])，n為1時即該值)；n為0者(無有限值)其餘統計欄皆為null，回傳列之min與max亦然；正規化本身不變，非有限之值仍照常逐值寫出
  * 必須參數(name、symbol、interval、cointpe、keyKind、methods、arrOhlc、kp、fdSelfData)給錯值即reject，先於任何計算(含opt.funAddKeysIn與calc)與寫檔(含opt.denyOutput為true時)，依此次序檢核、報第一個無效者；訊息依跨套件規格V19(`invalid <名稱>: must <種類>`，固定詞彙、不含輸入值，不以console輸出)：`invalid name: must be a non-empty string`、`invalid symbol: must be a non-empty string`、`invalid interval: must be a non-empty string`、`invalid cointpe: must be a non-empty string`、`invalid keyKind: must be a non-empty string`(cointpe與keyKind另見上之檔名段規則)、`invalid methods: must be a non-empty array`、`invalid arrOhlc: must be a non-empty array`(此二者為陣列但為空; 不是陣列者為`invalid methods: must be an array`、`invalid arrOhlc: must be an array`)、`invalid kp: must be a non-empty object`、`invalid fdSelfData: must be a non-empty string`與`invalid fdSelfData: must not contain a NUL character`(fdSelfData以wsemi之chkPath判定，判準為非空字串且不含NUL字元)
@@ -300,7 +302,8 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
     }
     let intervalSecFirst = null
     let snaps = new Map() //deal => { keyOut, avg, std, byPeriod }(檢核時讀得且已檢核之值; 每個deal物件只讀取一次)
-    let plans = [] //依methods次序之{ m, method, deals }, method與deals為檢核時讀得者; 計算與寫檔只用此清單(檢測之值即使用之值: method與keyOut組成輸出檔名)
+    let plans = [] //依methods次序之{ method, deals, om }, 皆為檢核時讀得者; 計算與寫檔只用此清單(檢測之值即使用之值: method與keyOut組成輸出檔名)
+    let omSnaps = new Map() //optMethod物件 => 快照(snapOpt: 同一物件於本次呼叫只建一份, 各鍵只讀使用端物件一次)
     each(methods, (m, i) => {
 
         //check
@@ -382,8 +385,11 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
 
         })
 
+        //om, optMethod只讀一次, 一般物件取快照(其後之檢核與計算皆用快照, 同一鍵不再讀使用端物件)
+        let om = snapOpt(get(m, 'optMethod'), omSnaps)
+
         //check, optMethod.intervalSec(每根秒數): 給了而無效即拒(訊息同calc); 各method須同一每根秒數(未給視為14400, 檢測之值即使用之值), 否則不同每根時長之序列會寫進同一資料夾
-        let intervalSec = readIntervalSec(get(m, 'optMethod', {}))
+        let intervalSec = readIntervalSec(om)
         if (intervalSec === null) {
             intervalSec = INTERVAL_SEC_BASE
         }
@@ -395,7 +401,7 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
         }
 
         //plans
-        plans.push({ m, method, deals: Array.from(deals) })
+        plans.push({ method, deals: Array.from(deals), om })
 
     })
 
@@ -470,11 +476,11 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
     await pmSeries(keysIn, async (keyIn) => {
 
         //method, deals, 各檢核已於上方先行完成(先於任何計算與寫檔), 取自檢核時建立之plans(i為methods之索引)
-        await pmSeries(plans, async ({ m, method, deals }, i) => {
+        await pmSeries(plans, async ({ method, deals, om }, i) => {
 
             //optMethod: 由 opt 內 method 區塊指定 (例: opt_index_ohlc_klr 加 plusClose=0.5)
-            //讓不同 cointpe + 指標可以有客製 opt (price 端可不傳, 維持 {} 預設)
-            let optMethod = get(m, 'optMethod', {})
+            //讓不同 cointpe + 指標可以有客製 opt (price 端可不傳, 每次呼叫給新的 {} 預設); 給了者傳入口取得之快照
+            let optMethod = om === undefined ? {} : om
 
             //rrs
             let rrs = await kp[method](arr, keyIn, optMethod)

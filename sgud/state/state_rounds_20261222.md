@@ -276,3 +276,9 @@
 - 工具:eslint(`.eslintrc.js`)對 `src`、`test`、`g.mjs` 0 問題;JSDoc(`jsdoc -c .jsdoc -d <暫存夾>`)無 ERROR/WARN,`@example` 之值以測試案(〈B1 手算例(JSDoc 之例)〉)逐值核對;`Grep "resolvePeriods\(KP, opt\)" src` 28 站、`Grep "opt.intervalSec=14400" src` 31 檔、`Grep "eachPeriod\(kp," src` 37 站、`Grep "getOptReader" src/calcBreakAge.mjs` 0 站、`Grep "Math\." src/calcBreakAge.mjs` 0 站、`Grep "from 'simple-statistics\|from 'jstat\|ml-regression" src` 0 站.
 - 效能(合成資料、len 42、中位數;本機、Node 24;依機器而異):2,971 根約 1 毫秒、20,000 根約 4 毫秒、200,000 根約 36 毫秒;len 5000 於 20,000 根約 3 毫秒(單調佇列,與 len 無關).
 - 去識別:新增之 JSDoc、README、帳本與狀態無使用端之專案名、個別標的之名、本機路徑、內網位址與研究之數字與日期.
+
+## 最近一次驗證(dt1450,2026-12-22;`opt.normBase` 併 `rd.strictEnum`／`rd.enum`;對版本 1.0.108)
+
+- 範圍:四函數增 `opt.normBase`;`calcBreakAge`、`calcRangeCover`、`calcRsi` 之列舉讀取改用 wsemi 現成函數(改前改後 588 案對拍差異 0).
+- 全套 `npm test` 1594 通過、1 略過;改前 `src` 配新測試紅 36 案;eslint、JSDoc、readme-lint 通過.
+- 未做:未派外審(任務書未列外審段);`dist` 於發布時重建.

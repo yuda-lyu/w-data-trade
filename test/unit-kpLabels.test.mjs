@@ -6,7 +6,7 @@ import { genOhlc } from './unit-setup.mjs'
 
 //規格來源: src/resolvePeriods.mjs 之 JSDoc(週期表之期別)
 //  K1 週期表(kp 與 opt.kp)之期別 = 自有且可列舉之字串鍵(Object.keys 之次序), 鍵名不作特別解讀: '__proto__'、'constructor'、'toString'、'hasOwnProperty'、'length' 皆為一般期別標籤
-//  K2 Symbol 鍵、不可列舉鍵、繼承鍵不屬期別; 表本身須為一般物件(lodash isPlainObject; 原型上另有鍵之物件非一般物件: opt.kp 視為未給、kp 拋錯)
+//  K2 Symbol 鍵、不可列舉鍵、繼承鍵不屬期別; 表本身須為一般物件(lodash isPlainObject; 原型上另有鍵之物件非一般物件: opt.kp 與 kp 皆拋錯)
 //  K3 回傳表之各期一律為其自有屬性
 //  K4 經 resolvePeriods 之各 calc 同一行為: 特殊鍵名之期別, 其輸出與同值之一般鍵名者相同(只差 period); 值之檢核亦同
 //  K5 一般鍵名之結果與改前相同(鍵序、數字字串轉數值、完整錯誤訊息之固定預期值)
@@ -26,6 +26,9 @@ let own = (pairs, proto = Object.prototype) => {
 let entries = (r) => Object.keys(r).map((k) => [k, r[k]])
 
 let BASE = { '12hr': 3, '7day': 42 }
+
+//MSG_KP, opt.kp 給了而無效之固定訊息(K3 之例外)
+let MSG_KP = 'invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers'
 
 
 describe('週期表之鍵名(resolvePeriods)', function() {
@@ -65,10 +68,10 @@ describe('週期表之鍵名(resolvePeriods)', function() {
         }
     })
 
-    it('K1 鍵名之值無效 ⇒ 整張 opt.kp 視為未給(同一般鍵名)', function() {
+    it('K1 鍵名之值無效 ⇒ 整張 opt.kp 拒絕(同一般鍵名)', function() {
         for (let key of SPECIAL) {
-            assert.deepStrictEqual(resolvePeriods(BASE, { kp: own([['a', 3], [key, 0]]) }), BASE, key)
-            assert.deepStrictEqual(resolvePeriods(BASE, { kp: own([[key, 'x']]) }), BASE, key)
+            assert.throws(() => resolvePeriods(BASE, { kp: own([['a', 3], [key, 0]]) }), { message: MSG_KP }, key)
+            assert.throws(() => resolvePeriods(BASE, { kp: own([[key, 'x']]) }), { message: MSG_KP }, key)
         }
     })
 
@@ -78,7 +81,7 @@ describe('週期表之鍵名(resolvePeriods)', function() {
         let r = resolvePeriods(BASE, { kp: t })
         assert.deepStrictEqual(entries(r), [['a', 4]])
         assert.strictEqual(Object.getOwnPropertySymbols(r).length, 0)
-        assert.deepStrictEqual(resolvePeriods(BASE, { kp: { [sym]: 3 } }), BASE)
+        assert.throws(() => resolvePeriods(BASE, { kp: { [sym]: 3 } }), { message: MSG_KP })
         assert.throws(() => resolvePeriods({ [sym]: 3 }), (e) => e.message === 'invalid kp: must be a non-empty object')
 
         let h = { a: 4 }
@@ -91,7 +94,7 @@ describe('週期表之鍵名(resolvePeriods)', function() {
         assert.deepStrictEqual(entries(resolvePeriods(hz)), [['a', 4]])
         let h0 = {}
         Object.defineProperty(h0, 'hidden', { value: 3, enumerable: false })
-        assert.deepStrictEqual(resolvePeriods(BASE, { kp: h0 }), BASE)
+        assert.throws(() => resolvePeriods(BASE, { kp: h0 }), { message: MSG_KP })
     })
 
     it('K5 一般鍵名(改前之固定預期值): 整數形鍵名在前、其餘依插入序, 數字字串轉數值, 各期值相異不錯置; 換算分支與錯誤訊息逐字', function() {
@@ -104,11 +107,11 @@ describe('週期表之鍵名(resolvePeriods)', function() {
         assert.throws(() => resolvePeriods({}), (e) => e.message === 'invalid kp: must be a non-empty object')
     })
 
-    it('K2 繼承鍵: 原型上另有鍵之表非一般物件(opt.kp 視為未給、第 1 參數拋錯), 不取原型上之鍵', function() {
+    it('K2 繼承鍵: 原型上另有鍵之表非一般物件(opt.kp 與第 1 參數皆拋錯), 不取原型上之鍵', function() {
         for (let proto of [{ x: 3 }, { length: 2 }]) {
             let t = Object.create(proto)
             t.a = 4
-            assert.deepStrictEqual(resolvePeriods(BASE, { kp: t }), BASE)
+            assert.throws(() => resolvePeriods(BASE, { kp: t }), { message: MSG_KP })
             assert.throws(() => resolvePeriods(t), (e) => e.message === 'invalid kp: must be a non-empty object')
         }
     })

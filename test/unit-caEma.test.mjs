@@ -94,15 +94,26 @@ describe('caEma', function() {
         assert.strictEqual(rs[0].time, times[1])
     })
 
-    it('len 非數值時 throw', function() {
+    it('len 非正整數時 throw 固定訊息(0、負、小數、非有限、非數字字串、非數值)', function() {
         let times = genTimes(4)
         let vs = toVs(times, [1, 2, 3, 4])
-        assert.throws(() => {
-            caEma(vs, '2')
-        }, /len is not a number/)
-        assert.throws(() => {
-            caEma(vs, undefined)
-        }, /len is not a number/)
+        for (let len of [0, -1, 1.5, Infinity, -Infinity, NaN, undefined, null, '', 'abc', '0', '1.5', '0x2', true, [], {}, Object(2)]) {
+            assert.throws(() => {
+                caEma(vs, len)
+            }, { message: 'invalid len: must be a positive integer' }, String(len))
+        }
+    })
+
+    it('len 為 1 時可用: alpha=1, param 即現值', function() {
+        let vs = toVs(genTimes(4), [1, 2, 3, 4])
+        assert.deepStrictEqual(caEma(vs, 1).map((v) => v.param), [1, 2, 3, 4])
+    })
+
+    it('len 為數字字串時轉為數值使用(結果同數值)', function() {
+        let times = genTimes(4)
+        let vs = toVs(times, [1, 2, 3, 4])
+        assert.deepStrictEqual(caEma(vs, '2'), caEma(vs, 2))
+        assert.deepStrictEqual(caEma(vs, ' 3 '), caEma(vs, 3))
     })
 
     it('逐點比對合成資料之 EMA 數值 (len=5, 非 norm)', function() {

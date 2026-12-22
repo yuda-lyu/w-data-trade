@@ -3,7 +3,7 @@ import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import rollingCorr from 'w-statistic/src/rollingCorr.mjs'
-import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
+import { resolvePeriodsBy, KP_RULE_INT2, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
 
 
@@ -17,6 +17,7 @@ import chkArr from './chkArr.mjs'
  * len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject)，rsq於資料充足時為有限數值(不輸出NaN或Infinity)
  * 證據之等級(供參考之實例，不是對任何標的皆成立之結論)：使用端之研究以加密貨幣(USDT計價現貨K線)之數十個標的，經設計段、時間上不重疊之確認段(含未參與設計之標的)與更早之前段共三段之檢定，確認rsq較低者較常處於「無趨勢」之狀態(rsq為趨勢存在與否之線索，方向為越低越可能無趨勢)，情境有二：(1)每根4hr、len為42根(期別'7day')；(2)每根1day、7根(以opt.kp: { '7day': 7 }自訂)
  * 兩個情境之真值之標註皆為w-trade-trend之trendSegments(對日線收盤(台北日界)之對數分段，尺度為7日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬7日尺度之無趨勢」(trendStates為0)；rsq先換成同標的、同日內相位、前180日之滾動位階再判定；兩個情境之區隔力於三段皆另勝過calcMomz之er欄(效率比)：情境(1)對期別'7day'之er(同為42根，與rsq同窗長)，rsq對er以近180日(含當根)之滾動線性迴歸之殘差，殘差較低者仍較常處於無趨勢；情境(2)對6日之er，在er之位階之同一層內及對其滾動迴歸之殘差，rsq較低者皆仍較常處於無趨勢
+ * 解讀之但書：目標由事後真值而來(分段之真值用到當根前後之走勢，條件取自當根以前之價格，兩者共用同一段走勢)，本指標只能用來推估「當下多半會被事後標為何種狀態」，不是對其後走勢之推估；在毫無方向結構之價格(每根報酬之正負號隨機翻轉後整條重算)上，同樣出現區隔與對簡單基準之增量；當初之對照為循環位移與同結構之合成分數，未以整條重算為對照，不足以稱「市場有此特性」
  * 其他期別之rsq未經檢定；標的(市場、資產類別、流動性)、週期、資料期間，或真值之標註方法與參數不同時，結果可能不同甚至相反，使用方須以自己之資料與真值之定義重新檢驗；本套件只提供計算，不保證於其他資料或用途仍成立
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcLinFit.test.mjs Github}
@@ -25,9 +26,7 @@ import chkArr from './chkArr.mjs'
  * @param {String} key 輸入計算所用數值欄位名稱字串，如'Close'，須為非空字串，否則reject
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`，除下列週期換算相關鍵外本指標無其他可用設定鍵
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
- * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，預設採內建週期表，非預期之輸入(非物件、空物件、任一值非正整數)視為未給；值為正整數但小於2或為參數物件者reject(給了而不適用於本指標之週期表若改用內建表，期別與標籤將與呼叫端所要不同，故不依非預期視為未給)；整張表先判是否非預期(任一值非正整數且非根數欄有效之參數物件即整張視為未給)，通過後才檢各值是否至少為2
- * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次
- * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給
+ * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非至少為2之整數，含參數物件)即reject `invalid opt.kp: must be an object of integers >= 2`
  * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,rsq}
  * @example
  *
@@ -108,15 +107,8 @@ let calcLinFit = (() => {
             throw new Error(`invalid key: must be a non-empty string`)
         }
 
-        //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用; opt.intervalSec無效即拋)
-        let kp = resolvePeriods(KP, opt)
-
-        //check, 各期之值須為至少2之整數(直線至少需2點; opt.kp之值為參數物件或小於2者於此拒絕)
-        eachPeriod(kp, (len) => {
-            if (!(Number.isInteger(len) && len >= 2)) {
-                throw new Error(`invalid opt.kp: must be an object of integers >= 2`)
-            }
-        })
+        //kp, 週期表(opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用, 給了而無效或各期值非至少2之整數(直線至少需2點)即拋; opt.intervalSec無效即拋)
+        let kp = resolvePeriodsBy(KP, opt, null, KP_RULE_INT2)
 
         //n
         let n = size(arr)

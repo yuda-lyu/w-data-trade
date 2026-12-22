@@ -1,4 +1,8 @@
 import assert from 'assert'
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import * as acorn from 'acorn'
 import calcMacd from '../src/calcMacd.mjs'
 import { genOhlc, genFlat, genUp, ohlcFromCloses, valuesOf, pickPeriod, assertRrsShape, assertTimeAlign, assertNear, assertNearAll } from './unit-setup.mjs'
 
@@ -208,6 +212,101 @@ describe('calcMacd', function() {
         let rrs0 = await calcMacd(arr, 'Close')
         let rrs1 = await calcMacd(arr, 'Close', { norm: true })
         assert.deepStrictEqual(rrs1, rrs0)
+    })
+
+    it('有列不入序列(缺Close、Close非數值、整列null、time非字串)者照舊reject invalid data, 不因取不到元素而成TypeError', async function() {
+        //不入序列之列使序列短於列數, 逐根取值會取到不存在之元素, 須得預設值null而走invalid data
+        let base = genOhlc(80)
+        let at = (i, f) => base.map((o, j) => (j === i ? f({ ...o }) : o))
+        let cases = [
+            ['缺Close(中段)', at(40, (o) => ({ time: o.time }))],
+            ['Close非數值(首根)', at(0, (o) => ({ ...o, Close: 'x' }))],
+            ['整列null(末根)', at(79, () => null)],
+            ['time非字串(中段)', at(40, (o) => ({ ...o, time: 5 }))],
+        ]
+        for (let [name, arr] of cases) {
+            await assert.rejects(() => calcMacd(arr, 'Close'), { name: 'Error', message: 'invalid data' }, name)
+        }
+    })
+
+})
+
+
+//逐根取值之寫法守門(Gitea #389): lodash get 之路徑引數若逐根組出字串(含運算式之樣板、字串相加), 每次皆須重新解析, 萬根級K線耗時約十倍
+//  以acorn掃描; 盲點: 路徑先存入變數再傳入者靜態認不出(以審查處置)
+let findBuiltPathGets = (code) => {
+    let ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'module' })
+    let names = new Set() //lodash get 於本檔之區域名
+    ast.body.filter((n) => n.type === 'ImportDeclaration').forEach((n) => {
+        let src = n.source.value
+        n.specifiers.forEach((s) => {
+            let deep = s.type === 'ImportDefaultSpecifier' && /^lodash(-es)?\/get(\.js)?$/.test(src)
+            let named = s.type === 'ImportSpecifier' && /^lodash(-es)?$/.test(src) && s.imported.name === 'get'
+            if (deep || named) {
+                names.add(s.local.name)
+            }
+        })
+    })
+    let calls = 0
+    let built = []
+    let walk = (node) => {
+        if (node === null || typeof node !== 'object') {
+            return
+        }
+        if (Array.isArray(node)) {
+            node.forEach(walk)
+            return
+        }
+        if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && names.has(node.callee.name)) {
+            calls++
+            let p = node.arguments[1]
+            if (p !== undefined && ((p.type === 'TemplateLiteral' && p.expressions.length > 0) || (p.type === 'BinaryExpression' && p.operator === '+'))) {
+                built.push(code.slice(p.start, p.end))
+            }
+        }
+        Object.values(node).forEach(walk)
+    }
+    walk(ast)
+    return { calls, built }
+}
+
+
+describe('src: lodash get 之路徑不得逐根組出字串(Gitea #389)', function() {
+
+    it('掃描器自測: 預設匯入、別名、具名匯入、CRLF之組字串路徑皆抓得到; 固定鍵、陣列路徑、非lodash之get不計', function() {
+        let a = findBuiltPathGets([
+            `import get from 'lodash-es/get.js'`,
+            `let x = get(a, \`\${i}.time\`, null)`,
+            `let y = get(a, i + '.v')`,
+            `let z = get(a[i], 'v', null)`,
+        ].join('\r\n'))
+        assert.deepStrictEqual(a, { calls: 3, built: [`\`\${i}.time\``, `i + '.v'`] })
+        let b = findBuiltPathGets([
+            `import g from 'lodash/get'`,
+            `let x = g(a, \`\${i}\`)`,
+            `let y = g(a, [i, 'v'])`,
+            `let z = g(a, \`time\`)`,
+        ].join('\n'))
+        assert.deepStrictEqual(b, { calls: 3, built: [`\`\${i}\``] })
+        let c = findBuiltPathGets([`import { get as pick } from 'lodash-es'`, `let x = pick(a, \`k.\${i}\`)`].join('\n'))
+        assert.deepStrictEqual(c, { calls: 1, built: [`\`k.\${i}\``] })
+        let d = findBuiltPathGets([`let m = new Map()`, `let x = m.get(\`\${i}.v\`)`].join('\n'))
+        assert.deepStrictEqual(d, { calls: 0, built: [] })
+    })
+
+    it('src內0處(掃到之lodash get呼叫數非0, 先驗掃描範圍)', function() {
+        let rootSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src')
+        let calls = 0
+        let got = {}
+        for (let f of fs.readdirSync(rootSrc).filter((v) => v.endsWith('.mjs')).sort()) {
+            let r = findBuiltPathGets(fs.readFileSync(path.join(rootSrc, f), 'utf8'))
+            calls += r.calls
+            if (r.built.length > 0) {
+                got[f] = r.built
+            }
+        }
+        assert.ok(calls >= 30, `掃到之get呼叫數(實際 ${calls})`)
+        assert.deepStrictEqual(got, {})
     })
 
 })

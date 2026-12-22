@@ -1,7 +1,6 @@
 import assert from 'assert'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
-import getOptReader from 'wsemi/src/getOptReader.mjs'
 import wdt from '../src/WDataTrade.mjs'
 import * as rp from '../src/resolvePeriods.mjs'
 import { genOhlc, assertNear } from './unit-setup.mjs'
@@ -390,15 +389,13 @@ describe('opt.intervalSec(根數為本: 根數不變、期別標籤依根數×�
             assert.strictEqual(wdt.periodInfo(rb[0].period, { intervalSec: 86400 }).bars, rb[0].len)
         })
 
-        it('opt.kp非預期時改用內建表並依intervalSec換算標籤; opt.debug警告opt.kp', function() {
-            getOptReader.resetWarned()
+        it('opt.kp非預期即throw固定訊息(K3之例外), 與intervalSec併給亦然, opt.debug為true亦不警告', function() {
             let logs = []
             let funLog = (msg, meta) => {
                 logs.push(meta.key)
             }
-            assert.deepStrictEqual(rp.default({ '12hr': 3, '1day': 6 }, { kp: { a: 0 }, intervalSec: 86400, debug: true, funLog }), { '3day': 3, '6day': 6 })
-            assert.deepStrictEqual(logs, ['kp']) //行為改變(第688項): 警告之鍵名改為getOptReader之形式(不含opt.前綴; 原為'opt.kp')
-            getOptReader.resetWarned()
+            assert.throws(() => rp.default({ '12hr': 3, '1day': 6 }, { kp: { a: 0 }, intervalSec: 86400, debug: true, funLog }), { message: 'invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers' })
+            assert.deepStrictEqual(logs, [])
         })
 
         it('根數為本之結果為新物件, 參數物件亦複製, 不改寫輸入(凍結之kp與opt可執行)', function() {

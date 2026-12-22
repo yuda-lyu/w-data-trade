@@ -9,7 +9,7 @@ import { genOhlc, assertNear } from './unit-setup.mjs'
 //  1. 21個calc(calcOrig除外)之內建週期表之標籤以每根4hr寫定: 未給opt.intervalSec(或給14400)時輸出與1.0.33逐位相同; 已移除之opt.barsPerDay視為未知鍵而忽略(輸出同未給)
 //  2. 給opt.intervalSec時各期根數不變, len與vs與未給時逐筆相同, 只有period(標籤 = 根數 × 每根秒數)不同
 //  4. opt.kp直接採用(標籤與值皆原樣), 同時給intervalSec亦不換算
-//  5. dataConvert之optMethod、dataCalibrate之optMethodInit/optMethodRef原樣傳入calc, 併入intervalSec即生效
+//  5. dataConvert之optMethod、dataCalibrate之optMethodInit/optMethodRef之內容傳入calc(快照), 併入intervalSec即生效
 
 
 //SNAP, 改動前(1.0.33)之快照: 各calc對genOhlc(1200)以key='Close'、不給opt之輸出的sha256(JSON.stringify)與內建週期表(period:len)
@@ -130,7 +130,7 @@ describe('各calc之週期表(opt.intervalSec / opt.kp)', function() {
             undefined,
             {},
             { kp: undefined },
-            { kp: {} },
+            //晚於1.0.109(dt1456): { kp: {} } 由「取內建表」改為reject(opt.kp給了而無效即拒), 案例見 unit-kpStrict
             { intervalSec: 14400 }, //根數為本之每根4hr: 標籤與根數皆同內建表
             { intervalSec: '14400' },
             { intervalSec: null },

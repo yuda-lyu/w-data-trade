@@ -15,8 +15,8 @@ import { assertOptK3, labelOf } from './unit-setupFeat.mjs'
 //  O3 合法值之輸出不變(R-PER-02 恆等; 另見各 calc 既有測試與 unit-calcPeriods 之 1.0.33 快照)
 //  O4 站點全集: 各 calc 讀取 opt 之鍵 ⊆ { kp, intervalSec, debug, funLog } ∪ 其宣告之選項, 且宣告之選項皆被讀取(以記錄讀取之 Proxy 驗證, 不依原始碼掃描;
 //     wsemi 1.9.91 起 getOptReader 只以 getOwnPropertyDescriptor 讀自有屬性, 故記錄 get、getOwnPropertyDescriptor、has 三種陷阱)
-//  O6 每鍵只讀一次(V11; 第 934 項): 各 calc 單次呼叫內 opt 之每個鍵(含 debug、funLog)只讀一次; 有宣告選項之 calc 以自己之讀取器傳給 resolvePeriods, opt.kp 之警告標籤為該 calc, 其餘 calc 仍為 'w-data-trade resolvePeriods'
-//  O5 opt 之敵意輸入: opt.intervalSec(K3 之例外, 決定資料口徑)給了而無效即 reject, 讀取拋錯亦然(固定訊息、不洩漏拋出之訊息); opt 為已撤銷之 Proxy 即 reject `invalid opt: must be a readable object`(第 795 項,跨套件規格 V4, rd.strict; 非一般物件之 opt 之全套見 unit-optStrict); 其餘鍵(含 opt.kp)讀取拋錯視為未給
+//  O6 每鍵只讀一次(V11; 第 934 項): 各 calc 單次呼叫內 opt 之每個鍵(含 debug、funLog)只讀一次; 有宣告選項之 calc 以自己之讀取器傳給 resolvePeriods; opt.kp 給了而無效即 reject(K3 之例外)且不警告, 亦只讀一次
+//  O5 opt 之敵意輸入: opt.intervalSec 與 opt.kp(K3 之例外, 決定資料口徑)給了而無效即 reject, 讀取拋錯亦然(固定訊息、不洩漏拋出之訊息); opt 為已撤銷之 Proxy 即 reject `invalid opt: must be a readable object`(第 795 項,跨套件規格 V4, rd.strict; 非一般物件之 opt 之全套見 unit-optStrict); 其餘鍵讀取拋錯視為未給
 
 
 let arr = genOhlc(120)
@@ -363,7 +363,7 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
 
     })
 
-    describe('O5 opt 之敵意輸入: opt.intervalSec(K3 之例外)給了而無效即 reject、讀取拋錯亦然; 其餘鍵讀取拋錯視為未給', function() {
+    describe('O5 opt 之敵意輸入: opt.intervalSec 與 opt.kp(K3 之例外)給了而無效即 reject、讀取拋錯亦然; 其餘鍵讀取拋錯視為未給', function() {
 
         let withOpt = CALCS.filter((c) => c !== 'calcOrig') //calcOrig 不讀 opt
 
@@ -393,7 +393,7 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
                 await assert.rejects(wdt[c](arr, 'Close', rv.proxy), (e) => e.message === MSG_OPT_READABLE)
             })
 
-            it(`${c}: opt.kp 或 opt.debug、opt.funLog 之存取器拋錯 ⇒ 視為未給(同未給之結果、不 reject、不洩漏)`, async function() {
+            it(`${c}: opt.debug、opt.funLog 之存取器拋錯 ⇒ 視為未給(同未給之結果、不 reject); opt.kp 之存取器或其值內存取器拋錯 ⇒ reject 固定訊息(不洩漏拋出之訊息)`, async function() {
                 let base = await wdt[c](arr, 'Close')
                 let thrower = {
                     enumerable: true,
@@ -401,15 +401,18 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
                         throw new Error('SECRET-boom')
                     },
                 }
-                for (let k of ['kp', 'debug', 'funLog']) {
+                for (let k of ['debug', 'funLog']) {
                     let o = {}
                     Object.defineProperty(o, k, thrower)
                     assert.deepStrictEqual(await wdt[c](arr, 'Close', o), base, k)
                 }
-                //opt.kp 之值內存取器拋錯(參數物件之欄位)亦視為非預期 ⇒ 改用內建表
                 let inner = {}
                 Object.defineProperty(inner, 'len', thrower)
-                assert.deepStrictEqual(await wdt[c](arr, 'Close', { kp: { a: inner } }), base)
+                let o = {}
+                Object.defineProperty(o, 'kp', thrower)
+                for (let x of [o, { kp: { a: inner } }]) {
+                    await assert.rejects(wdt[c](arr, 'Close', x), (e) => e.message.startsWith('invalid opt.kp: ') && !e.message.includes('SECRET'))
+                }
             })
 
         })
@@ -461,7 +464,8 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
             })
         }
 
-        let KP_DESC = 'a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers'
+        //KP_MSG_HEAD, opt.kp 之拒絕訊息開頭(各 calc 之完整訊息見 unit-kpStrict)
+        let KP_MSG_HEAD = 'invalid opt.kp: '
 
         it('前提: 各站點皆有合格值; 計次之 Proxy 抓得到第二次讀取(鑑別力自測)', function() {
             CALCS.forEach((c) => {
@@ -475,9 +479,9 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
         })
 
         CALCS.forEach((c) => {
-            it(`${c}: 單次呼叫(帶其宣告之全部選項、非預期之 opt.kp、debug 為 true、funLog)內 opt 之每個鍵各讀 1 次; opt.kp 之警告 fn 與訊息前綴為${OTHER_KEYS[c].length > 0 ? '本函數' : 'resolvePeriods(無宣告選項者)'}`, async function() {
+            it(`${c}: 單次呼叫(帶其宣告之全部選項、opt.kp 為 null、debug 為 true、funLog)內 opt 之每個鍵各讀 1 次; opt.kp 給了而無效即 reject(讀 1 次、不警告)`, async function() {
                 let logs = []
-                let target = { kp: { x: 0 }, intervalSec: 86400, debug: true, funLog: (m, info) => logs.push([m, info]) }
+                let target = { kp: null, intervalSec: 86400, debug: true, funLog: (m, info) => logs.push([m, info]) }
                 OTHER_KEYS[c].forEach((k) => {
                     target[k] = validOf(c, k)
                 })
@@ -490,19 +494,23 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
                     assert.strictEqual(reads[k], 1, `${c}: opt.${k} 讀 ${reads[k]} 次(須恰 1 次)`)
                 })
                 assert.deepStrictEqual(Object.keys(reads).filter((k) => !keys.includes(k)), [], `${c}: 讀取了清單外之鍵`)
+                assert.deepStrictEqual(logs, [])
 
-                //opt.kp 之警告(calcOrig 不讀 opt 故無)
+                //calcOrig 不讀 opt 故到此
                 if (c === 'calcOrig') {
-                    assert.deepStrictEqual(logs, [])
                     return
                 }
-                let tag = OTHER_KEYS[c].length > 0 ? `w-data-trade ${c}` : 'w-data-trade resolvePeriods'
-                assert.deepStrictEqual(logs.map((l) => l[1]), [{ fn: tag, reason: 'invalid', key: 'kp' }])
-                assert.strictEqual(logs[0][0], `[${tag}] invalid opt.kp: must be ${KP_DESC}, using default the built-in table`)
+
+                //opt.kp 給了而無效: reject, 只讀 1 次, 不警告
+                let readsBad = {}
+                let tBad = { ...target, kp: { x: 0 } }
+                await assert.rejects(wdt[c](arr, 'Close', countOpt(tBad, readsBad)), (e) => e.message.startsWith(KP_MSG_HEAD))
+                assert.strictEqual(readsBad.kp, 1, `${c}: 無效之 opt.kp 讀 ${readsBad.kp} 次`)
+                assert.deepStrictEqual(logs, [])
 
                 //debug 未給: funLog 不讀, 其餘各 1 次
                 let reads2 = {}
-                let t2 = { kp: { x: 0 }, funLog: () => {} }
+                let t2 = { kp: null, funLog: () => {} }
                 OTHER_KEYS[c].forEach((k) => {
                     t2[k] = validOf(c, k)
                 })
@@ -513,13 +521,13 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
             })
         })
 
-        it('opt.kp 警告之去重以「函數標籤 × 鍵」計: 有自有選項之 calc 各自警告一次, 共用 resolvePeriods 標籤之 calc 合計一次(README 之敘述)', async function() {
+        it('opt.kp 給了而無效一律 reject, debug 為 true 亦不警告(README 之敘述)', async function() {
             let logs = []
             let opt = () => ({ kp: { x: 0 }, debug: true, funLog: (m, info) => logs.push(info.fn) })
             for (let c of ['calcRsi', 'calcRsi', 'calcMa', 'calcMa', 'calcAdx', 'calcAts', 'calcAdx']) {
-                await wdt[c](arr, 'Close', opt())
+                await assert.rejects(wdt[c](arr, 'Close', opt()), (e) => e.message.startsWith('invalid opt.kp: '))
             }
-            assert.deepStrictEqual(logs, ['w-data-trade calcRsi', 'w-data-trade calcMa', 'w-data-trade resolvePeriods'])
+            assert.deepStrictEqual(logs, [])
         })
 
         it('各選項給了非預期值(嚴格鍵除外)且 debug 為 true: 每個鍵仍只讀 1 次, 各鍵之警告各一次且 fn 為本函數', async function() {

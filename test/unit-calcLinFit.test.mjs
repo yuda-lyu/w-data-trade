@@ -1,6 +1,5 @@
 import assert from 'assert'
 import rollingCorr from 'w-statistic/src/rollingCorr.mjs'
-import getOptReader from 'wsemi/src/getOptReader.mjs'
 import calcLinFit from '../src/calcLinFit.mjs'
 import wdt from '../src/WDataTrade.mjs'
 import { genOhlc, genFlat, genUp, genDown, ohlcFromCloses, valuesOf, pickPeriod, assertRrsShape, assertTimeAlign, assertNear } from './unit-setup.mjs'
@@ -362,19 +361,18 @@ describe('calcLinFit', function() {
         await assertCausal((a) => calcLinFit(a, 'Close', { kp: { x: 4, y: 12 } }), a2, 100, [60, 130], '小參數')
     })
 
-    it('L3/L5 opt.kp: 原樣採用(標籤與值、數字字串轉數值)、結果同暴力計算; 非預期之輸入視為未給; 值小於 2 或為參數物件 ⇒ reject', async function() {
+    it('L3/L5 opt.kp: 原樣採用(標籤與值、數字字串轉數值)、結果同暴力計算; 給了而無效(含值小於 2 或為參數物件) ⇒ reject', async function() {
         let rrs = await calcLinFit(arr, 'Close', { kp: { a: 4, b: '7', c: 2 }, intervalSec: 86400 })
         assert.deepStrictEqual(rrs.map((r) => [r.period, r.len]), [['a', 4], ['b', 7], ['c', 2]])
         rrs.forEach((r) => {
             assertSameAsRef(r.vs, arr, refLinFit(cs, r.len), `kp ${r.period}`)
         })
         let base = await calcLinFit(arr, 'Close')
-        for (let kp of [{}, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: 5, b: 0 }, 'x', 4, [4], null]) {
-            assert.deepStrictEqual(await calcLinFit(arr, 'Close', { kp }), base, `kp ${JSON.stringify(kp)}`)
-        }
-        for (let kp of [{ a: 1 }, { a: 5, b: 1 }, { a: '1' }, { a: { len: 5 } }, { a: 5, b: { mult: 2 } }]) {
+        assert.deepStrictEqual(await calcLinFit(arr, 'Close', { kp: null }), base, 'kp null')
+        for (let kp of [{}, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: 'abc' }, { a: 5, b: 0 }, 'x', 4, [4], { a: 1 }, { a: 5, b: 1 }, { a: '1' }, { a: { len: 5 } }, { a: 5, b: { mult: 2 } }]) {
             await assert.rejects(calcLinFit(arr, 'Close', { kp }), (e) => e.message === msgKp, `kp ${JSON.stringify(kp)}`)
         }
+        //值小於 2 或為參數物件者併入上列 reject 清單
     })
 
     it('L4 opt.intervalSec = 86400: 期別標籤為 3day … 180day, 根數與各值同預設(含 3600、數字字串、14400); 日線之 7 根以 opt.kp 自訂; 無效 ⇒ reject(先於 opt.kp 與資料之檢核)', async function() {
@@ -462,43 +460,29 @@ describe('calcLinFit', function() {
         }
     })
 
-    it('L3/L5 期別之邊界: 超過筆數之大根數 ⇒ vs 為 []; 超出安全整數之根數、根數欄無效之參數物件屬非預期之輸入 ⇒ 視為未給(同 resolvePeriods)', async function() {
+    it('L3/L5 期別之邊界: 超過筆數之大根數 ⇒ vs 為 []; 超出安全整數之根數、根數欄無效之參數物件即 reject(同 resolvePeriods)', async function() {
         let a = mkBars(60, 2)
         for (let len of [61, 1000000, Number.MAX_SAFE_INTEGER]) {
             let rrs = await calcLinFit(a, 'Close', { kp: { x: len } })
             assert.deepStrictEqual(rrs, [{ period: 'x', len, vs: [] }], `len ${len}`)
         }
-        let base = await calcLinFit(a, 'Close')
-        //整張表先判是否非預期(任一值非正整數即整張視為未給), 通過後才檢各值至少為 2: 故值 1 與 0 並列者不 reject 而用內建表
         for (let kp of [{ x: 2 ** 60 }, { x: Infinity }, { x: { len: 0 } }, { x: { len: -1 } }, { x: 1, y: 0 }, { x: 5, y: 0 }]) {
-            assert.deepStrictEqual(await calcLinFit(a, 'Close', { kp }), base)
+            await assert.rejects(calcLinFit(a, 'Close', { kp }), (e) => e.message === msgKp, `kp ${String(Object.values(kp))}`)
         }
     })
 
-    it('L3 opt.debug 與 opt.funLog 經週期表之讀取生效: 非預期之 opt.kp 警告一次(固定詞彙、不含標籤與值)、仍用內建表; funLog 拋錯不影響結果', async function() {
-        getOptReader.resetWarned() //警告每行程同一鍵只發一次(wsemi), 先清除
+    it('L3 opt.debug 不因 opt.kp 而警告(K3 之例外): 給了而無效即 reject, debug、funLog(含拋錯之 funLog)不影響', async function() {
         let a = mkBars(60, 2)
-        let base = await calcLinFit(a, 'Close')
         let logs = []
         let funLog = (msg, meta) => {
             logs.push({ msg, meta })
         }
-        for (let k = 0; k < 2; k++) {
-            assert.deepStrictEqual(await calcLinFit(a, 'Close', { kp: { secretLabel: 0 }, debug: true, funLog }), base)
-        }
-        assert.strictEqual(logs.length, 1)
-        assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade resolvePeriods', reason: 'invalid', key: 'kp' })
-        assert.ok(logs[0].msg.startsWith('[w-data-trade resolvePeriods] invalid opt.kp: '))
-        assert.ok(!logs[0].msg.includes('secretLabel'))
-        getOptReader.resetWarned()
-        let n = 0
+        await assert.rejects(calcLinFit(a, 'Close', { kp: { secretLabel: 0 }, debug: true, funLog }), (e) => e.message === msgKp && !e.message.includes('secretLabel'))
+        assert.strictEqual(logs.length, 0)
         let funThrow = () => {
-            n++
             throw new Error('from funLog')
         }
-        assert.deepStrictEqual(await calcLinFit(a, 'Close', { kp: { secretLabel: 0 }, debug: true, funLog: funThrow }), base)
-        assert.strictEqual(n, 1)
-        getOptReader.resetWarned()
+        await assert.rejects(calcLinFit(a, 'Close', { kp: { secretLabel: 0 }, debug: true, funLog: funThrow }), (e) => e.message === msgKp)
     })
 
     it('L4 非陣列值(數字、布林、空字串、函數、非空字串、Map、物件)一律 reject(排程第 880 項; 原 size 為 0 者回空結果), 同既有 calcMomz', async function() {

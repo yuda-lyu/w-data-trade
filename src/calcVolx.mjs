@@ -3,7 +3,7 @@ import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
-import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
+import { resolvePeriodsBy, KP_RULE_INT2, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
 
 
@@ -36,9 +36,9 @@ import chkArr from './chkArr.mjs'
  * @param {Number|String} [opt.vovLen=6] 輸入波動之波動中逐根波動所用之根數，至少為2之整數(數值或數字字串，數字字串轉為數值使用)，預設6，非預期之輸入視為未給而改用預設
  * @param {Number|String} [opt.eps=1e-12] 輸入波動取對數前之下限，有限且大於0之數值(數值或數字字串，數字字串轉為數值使用)，預設1e-12，非預期之輸入(含0、負數、非有限數、非數值)視為未給而改用預設
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
- * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，預設採內建週期表，非預期之輸入(非物件、空物件、任一值非正整數)視為未給；值為正整數但小於2或為參數物件者reject
- * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp、opt.longMult、opt.vrLag、opt.vovLen、opt.eps出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次
- * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcVolx'，含opt.kp之警告)，未給則用console.warn，預設未給
+ * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非至少為2之整數，含參數物件)即reject `invalid opt.kp: must be an object of integers >= 2`
+ * @param {Boolean} [opt.debug=false] 輸入是否於opt.longMult、opt.vrLag、opt.vovLen、opt.eps出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次
+ * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcVolx')，未給則用console.warn，預設未給
  * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,rv,park,gk,rs,rvRatio,chop,downShare,jumpShare,varRatio,volOfVol}
  * @example
  *
@@ -212,17 +212,10 @@ let calcVolx = (() => {
 
     let caVolxs = (arr, opt = {}) => {
 
-        //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用; opt.intervalSec無效即拋)
-        //rd, opt之讀取器(opt之每個鍵單次呼叫只取一次: resolvePeriods之opt.intervalSec、opt.kp與本函數之選項共用同一個, opt.debug與opt.funLog只讀一次; opt.kp之警告標籤亦為本函數)
+        //kp, 週期表(opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用, 給了而無效或各期值非至少2之整數(chop除以log10(len))即拋; opt.intervalSec無效即拋)
+        //rd, opt之讀取器(opt之每個鍵單次呼叫只取一次: resolvePeriods之opt.intervalSec、opt.kp與本函數之選項共用同一個, opt.debug與opt.funLog只讀一次)
         let rd = getOptReader('w-data-trade calcVolx', opt)
-        let kp = resolvePeriods(KP, opt, rd)
-
-        //check, 各期之值須為至少2之整數(chop除以log10(len); opt.kp之值為參數物件或小於2者於此拒絕)
-        eachPeriod(kp, (len) => {
-            if (!(Number.isInteger(len) && len >= 2)) {
-                throw new Error(`invalid opt.kp: must be an object of integers >= 2`)
-            }
-        })
+        let kp = resolvePeriodsBy(KP, opt, rd, KP_RULE_INT2)
 
         //longMult、vrLag、vovLen、eps, opt各鍵經getOptReader讀取(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用
         let longMult = rd.int('longMult', LONG_MULT_DEF, { min: 2 }, 'an integer >= 2')

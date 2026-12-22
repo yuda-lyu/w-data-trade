@@ -1,6 +1,5 @@
 import assert from 'assert'
 import crypto from 'crypto'
-import getOptReader from 'wsemi/src/getOptReader.mjs'
 import calcRangeCover from '../src/calcRangeCover.mjs'
 import calcBreakAge from '../src/calcBreakAge.mjs'
 import calcDonchian from '../src/calcDonchian.mjs'
@@ -16,7 +15,7 @@ import { mkBars, mkRand, labelOf, assertFiniteRrs, assertCausal } from './unit-s
 //  C2 輸出之範圍: vs 自輸入索引 len 起逐根連續至最後一根(n − len 筆); n 不大於 len 者為 []; 輸出為 0 ~ 1 之有限數且為(整數 ÷ len)
 //  C3 退化與極端: 高低收全同(零寬區間)、全同之 K 線; 單根、筆數不足; len 為 1、len 等於與大於筆數
 //  C4 比較之精確性: 只作比較與計數、不作價格之算術, 故與價格之量級及相鄰兩值之相對差(至 1 ulp)無關
-//  C5 週期表(值為根數): 內建 { '7day': 42 }; opt.intervalSec 根數不變、標籤換算; opt.kp 直接採用(值為正整數根數; 為參數物件者 reject; 非預期之整張表視為未給)
+//  C5 週期表(值為根數): 內建 { '7day': 42 }; opt.intervalSec 根數不變、標籤換算; opt.kp 直接採用(值為正整數根數); 給了而無效(含為參數物件者)即 reject(K3 之例外)
 //  C6 輸入: arr 須為陣列(否則 reject `invalid arr: must be an array`; 空陣列為無資料); High、Low、Close 須為正之有限數且 Low <= Close <= High, 任一根無效即整批 reject; 無其他選項
 //  C7 因果: 只用當根與其前之資料
 
@@ -822,24 +821,20 @@ describe('calcRangeCover', function() {
         }
     })
 
-    it('C3 對抗③opt.kp 之 len 非正整數(0、負、小數、非有限、非數字字串、布林等)⇒ 整張表視為未給而改用內建表(K3, 同 calcBreakAge 與其他 calc), 不 reject; opt.debug 恰為 true 時警告一次(固定詞彙、不含值)', async function() {
+    it('C3 對抗③opt.kp 之 len 非正整數(0、負、小數、非有限、非數字字串、布林等)⇒ reject(固定訊息、不含值, 不改用內建表; K3 之例外); null、undefined 取預設; opt.debug 為 true 亦不警告', async function() {
         let base = await calcRangeCover(arr, 'Close')
-        for (let kp of [{}, 'x', 4, [4], null, undefined, true, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: '1.5' }, { a: 'abc' }, { a: '' }, { a: NaN }, { a: Infinity }, { a: 2 ** 53 }, { a: true }, { a: null }, { a: [] }, { a: 5, b: 0 }, { a: 5, b: -1 }, { a: { len: 0 } }, { a: { len: 1.5 } }, { a: { len: -5, cap: 5 } }]) {
-            assert.deepStrictEqual(await calcRangeCover(arr, 'Close', { kp }), base, `kp ${JSON.stringify(kp)}`)
+        for (let kp of [null, undefined]) {
+            assert.deepStrictEqual(await calcRangeCover(arr, 'Close', { kp }), base, `kp ${String(kp)}`)
         }
-        getOptReader.resetWarned()
+        for (let kp of [{}, 'x', 4, [4], true, { a: 0 }, { a: -4 }, { a: 1.5 }, { a: '1.5' }, { a: 'abc' }, { a: '' }, { a: NaN }, { a: Infinity }, { a: 2 ** 53 }, { a: true }, { a: null }, { a: [] }, { a: 5, b: 0 }, { a: 5, b: -1 }, { a: { len: 0 } }, { a: { len: 1.5 } }, { a: { len: -5, cap: 5 } }]) {
+            await assert.rejects(calcRangeCover(arr, 'Close', { kp }), (e) => e.message === msgKp, `kp ${JSON.stringify(kp)}`)
+        }
         let logs = []
         let funLog = (msg, meta) => {
             logs.push({ msg, meta })
         }
-        for (let k = 0; k < 2; k++) {
-            assert.deepStrictEqual(await calcRangeCover(arr, 'Close', { kp: { secretLabel: 0 }, debug: true, funLog }), base)
-        }
-        assert.strictEqual(logs.length, 1)
-        assert.deepStrictEqual(logs[0].meta, { fn: 'w-data-trade calcRangeCover', reason: 'invalid', key: 'kp' }) //第 934 項: 本函數之讀取器傳給 resolvePeriods, 警告標籤為本函數
-        assert.ok(logs[0].msg.startsWith('[w-data-trade calcRangeCover] invalid opt.kp: '), logs[0].msg)
-        assert.ok(!logs[0].msg.includes('secretLabel'))
-        getOptReader.resetWarned()
+        await assert.rejects(calcRangeCover(arr, 'Close', { kp: { secretLabel: 0 }, debug: true, funLog }), (e) => e.message === msgKp && !e.message.includes('secretLabel'))
+        assert.strictEqual(logs.length, 0)
     })
 
     it('C6 opt 各型: undefined、null、{}、Object.create(null) 取預設; 無其他選項(len、cap、window、excludeCurrent 等鍵不影響); 非一般物件 ⇒ reject, 先於資料之檢核', async function() {
@@ -1718,16 +1713,12 @@ describe('calcRangeCover opt.weight', function() {
         let odd = SETS_W.隨機.slice(0, 80).map((b, i) => ({ ...b, time: i % 2 ? `2020-01-0${(i % 9) + 1}T00:00:00` : '1577836800000' }))
         let vo = await vsW(odd, 14, 'volume')
         assert.deepStrictEqual(vo.map((v) => v.time), odd.slice(14).map((b) => b.time))
-        //期別值為參數物件者(含 weight 鍵)照舊 reject; 非預期之 opt.kp 照舊視為未給
+        //期別值為參數物件者(含 weight 鍵)照舊 reject; 其他非預期之 opt.kp 亦 reject(K3 之例外)且不警告
         await assert.rejects(calcRangeCover(a, 'Close', { kp: { x: { len: 7 } }, weight: 'volume' }), (e) => e.message === msgKp)
-        assert.deepStrictEqual(await calcRangeCover(a, 'Close', { kp: { x: 0 }, weight: 'volume' }), await calcRangeCover(a, 'Close', { weight: 'volume' }))
-        //opt.debug 為 true 時 opt.kp 之警告照舊(固定詞彙、不含值), weight 之 reject 不警告
-        getOptReader.resetWarned()
+        await assert.rejects(calcRangeCover(a, 'Close', { kp: { x: 0 }, weight: 'volume' }), (e) => e.message === msgKp)
         let logs = []
-        await calcRangeCover(a, 'Close', { kp: { x: 0 }, weight: 'volume', debug: true, funLog: (m) => logs.push(m) })
-        assert.strictEqual(logs.length, 1)
-        assert.ok(logs[0].includes('opt.kp'))
-        getOptReader.resetWarned()
+        await assert.rejects(calcRangeCover(a, 'Close', { kp: { x: 0 }, weight: 'volume', debug: true, funLog: (m) => logs.push(m) }), (e) => e.message === msgKp)
+        assert.strictEqual(logs.length, 0)
     })
 
     it('C8-12 因果(volume 與 range): 只用當根(含)以前之資料(含量), 第 t 根之後依根而異地改動, 其前之輸出逐值不變而其後有變; 以第 t 根截斷之輸出同完整序列之前段', async function() {
