@@ -144,7 +144,7 @@
 <p>平滑係數alpha=2/(len+1)；種子ema0為輸入前len筆value之簡單算術平均，對應輸出第0筆，其time為vs[len-1].time
 第0筆物件僅有{time,param}(無value/diff/ratio，為既有現象)；第1筆起(對應輸入索引len起)物件為{time,value,diff,ratio,param}，diff為ema減現值，ratio為diff除以現值(現值為0時給0)
 opt.norm為true時param改為偏離比例，其分母由opt.normBase決定；diff與ratio不受opt.normBase影響(ratio恆為diff除以現值)
-vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array</code>，含未給、null、{}、數字、字串、類陣列物件與TypedArray等，先於len與opt之檢核)；輸入vs筆數不足len(含空陣列)時回傳空陣列；len非數值時拋出例外</p>
+vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array</code>，含未給、null、{}、數字、字串、類陣列物件與TypedArray等，先於len與opt之檢核)；輸入vs筆數不足len(含空陣列)時回傳空陣列；len不是正整數(數值或數字字串)時throw <code>invalid len: must be a positive integer</code></p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-caEma.test.mjs">Github</a></p></li></ul></dd>
     
 
@@ -275,6 +275,9 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
             
                 
 <span class="param-type">Number</span>
+|
+
+<span class="param-type">String</span>
 
 
 
@@ -297,7 +300,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
                 </td>
             
 
-            <td class="description last"><p>輸入計算所用之期數(K線根數)</p></td>
+            <td class="description last"><p>輸入計算所用之期數(K線根數)，須為正整數(數值或數字字串，數字字串轉為數值使用)，否則throw <code>invalid len: must be a positive integer</code>(含0、負數、非整數、Infinity、NaN、包裝物件)</p></td>
         </tr>
 
     
@@ -598,7 +601,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcAdx.mjs.html">calcAdx.mjs</a>, <a href="calcAdx.mjs.html#line50">line 50</a>
+        <a href="calcAdx.mjs.html">calcAdx.mjs</a>, <a href="calcAdx.mjs.html#line49">line 49</a>
     </li></ul></dd>
     
 
@@ -708,7 +711,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -888,85 +891,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -1046,7 +971,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcAtr.mjs.html">calcAtr.mjs</a>, <a href="calcAtr.mjs.html#line52">line 52</a>
+        <a href="calcAtr.mjs.html">calcAtr.mjs</a>, <a href="calcAtr.mjs.html#line53">line 53</a>
     </li></ul></dd>
     
 
@@ -1156,7 +1081,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -1336,7 +1261,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -1376,7 +1301,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.plusClose出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於opt.plusClose出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -1414,7 +1339,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcAtr'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcAtr')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -1537,7 +1462,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcAts.mjs.html">calcAts.mjs</a>, <a href="calcAts.mjs.html#line47">line 47</a>
+        <a href="calcAts.mjs.html">calcAts.mjs</a>, <a href="calcAts.mjs.html#line46">line 46</a>
     </li></ul></dd>
     
 
@@ -1647,7 +1572,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、QuoteAssetVolume、NumberOfTrades欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、QuoteAssetVolume、NumberOfTrades欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -1827,85 +1752,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -1986,7 +1833,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcBbpb.mjs.html">calcBbpb.mjs</a>, <a href="calcBbpb.mjs.html#line56">line 56</a>
+        <a href="calcBbpb.mjs.html">calcBbpb.mjs</a>, <a href="calcBbpb.mjs.html#line57">line 57</a>
     </li></ul></dd>
     
 
@@ -2096,7 +1943,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與計算所用之數值欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與計算所用之數值欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -2276,7 +2123,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -2316,7 +2163,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp與下列數值選項出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於下列數值選項出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -2354,7 +2201,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcBbpb'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcBbpb')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -2653,6 +2500,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
 使用端之研究以加密貨幣(USDT計價現貨K線)之數十個標的，經設計段、時間上不重疊之確認段(含未參與設計之標的)與更早之前段共三段之檢定，確認breakAge較大者較常處於「7日尺度之無趨勢」之狀態(breakAge為趨勢存在與否之線索，方向為根數越多越可能無趨勢)，兩個週期皆經確認：(1)日線(台北時間日界)之len=7、cap=60(須以opt.kp: { '7day': { len: 7, cap: 60 } }自訂，不在內建表)；(2)每根4小時之len=42、cap=360(內建表之'7day'；兩者皆為7日與60日之等時長)
 真值之標註為w-trade-trend之trendSegments(對日線對數收盤，尺度為7日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬7日尺度之無趨勢」(trendStates為0)；4小時線以其所屬之日對位；breakAge先換成同標的、前180日之滾動位階再判定
 評估之方法：扣除簡單基準(-|ln(收盤÷7日均收盤)|)之分層AUC增量、對參照指標之增量、循環位移與合成資料之對照，三段皆通過
+解讀之但書：目標由事後真值而來(分段之真值用到當根前後之走勢，條件取自當根以前之價格，兩者共用同一段走勢)，本指標只能用來推估「當下多半會被事後標為何種狀態」，不是對其後走勢之推估；在毫無方向結構之價格(每根報酬之正負號隨機翻轉後整條重算)上，同樣出現區隔與對簡單基準之增量；當初之對照為循環位移與同結構之合成分數，未以整條重算為對照，不足以稱「市場有此特性」
 對參數之依賴(方向性之描述)：前段區間之窗(len)等於目標之尺度(7日)時區隔最強，窗為尺度之約一半或兩倍時減弱；上限(cap)不小於尺度時保留突破後停留之久暫，上限過小(如1)則退化為當根是否突破；其他窗、其他上限未經逐一檢定
 上限於驗證之資料上未生效：兩個經確認之設定(上限60、360)於驗證之各段資料上皆無任何值達到上限，經確認者實際上等於未封頂之齡，上限之值本身未經檢定；上限只在更長之無突破段(如停滯、流動性低之標的)才生效
 已知限制：增量集中於收盤接近同尺度均線之根；未曾突破前無值；路徑相依程度低(每根之窗只看其前len根，每根之值只取決於當根與其前cap+len根之資料與「是否曾有突破」：更早之資料只決定長期無突破時之值為cap或無值；起點較晚之序列只是較晚才有值，有值之處與完整序列逐位相同)
@@ -2661,6 +2509,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
 <p>區間之來源為'close'之證據之等級(供參考之實例，非對任何標的皆成立；換標的、週期、期間或真值之標註方法與參數，結果可能不同甚至相反，使用方須以自己之資料與真值之定義重驗)：
 驗證之情境：使用端之研究以加密貨幣(USDT計價現貨K線)之數十個標的，經三段時間上不重疊之期間(確認段含未參與設計之標的)之檢定，確認日線(台北時間日界)之len=7、cap=60(須以opt.kp: { '7day': { len: 7, cap: 60 } }自訂，不在內建表)、opt.rangeSrc為'close'時，breakAge較大者較常處於「7日尺度之無趨勢」之狀態(breakAge為趨勢存在與否之線索，方向為根數越多越可能無趨勢)，證據之等級為三段確認；且對參照指標另有增量(參照指標：既有指標〔本套件各計算函數之各欄、兩個方向〕中，於設計段對同一目標區隔最強者)
 真值之標註：w-trade-trend之trendSegments(以對數收盤之分段直線標註，尺度為7日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬7日尺度之無趨勢」(trendStates為0)
+解讀之但書：目標由事後真值而來(分段之真值用到當根前後之走勢，條件取自當根以前之價格，兩者共用同一段走勢)，本指標只能用來推估「當下多半會被事後標為何種狀態」，不是對其後走勢之推估；在毫無方向結構之價格(每根報酬之正負號隨機翻轉後整條重算)上，同樣出現區隔與對簡單基準之增量；當初之對照為循環位移與同結構之合成分數，未以整條重算為對照，不足以稱「市場有此特性」
 上限於驗證之資料上未生效：經確認之設定(上限60)於驗證之各段資料上皆無任何值達到上限，經確認者實際上等於未封頂之齡，上限之值本身未經檢定；上限只在更長之無突破段(如停滯、流動性低之標的)才生效
 一般化之觀察：收盤區間之版本與高低區間之版本為不同之量(二者之相關低)，各於所述情境經三段確認，可並用(以不同之opt.rangeSrc分別呼叫、各取其欄)；一者之確認不代表另一者亦然，亦不互相取代
 範圍之限制：只確認日線之len=7、cap=60一組設定；其他週期(含每根4小時)、其他窗與上限於'close'未經逐一檢定，對參數之依賴與已知限制不得由'hl'之敘述類推；換標的或換真值時須重驗之項目同上
@@ -2961,7 +2810,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為{ len, cap }參數物件(len為至少1之整數根數，數字字串轉為數值；cap為根數之上限，須為至少1之整數(數值或數字字串)，數字字串轉為數值，不可缺，可小於len)，給予時不換算，預設採內建週期表{ '7day': { len: 42, cap: 360 } }，非預期之輸入(非物件、空物件、任一值非正整數且非根數欄有效之參數物件)視為未給；值為正整數(無cap)、或參數物件之len缺漏、cap缺漏或無效者reject(給了而不適用於本指標之週期表若改用內建表，期別與標籤將與呼叫端所要不同，故不依非預期視為未給)；整張表先判是否非預期，通過後才檢各值</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為{ len, cap }參數物件(len為至少1之整數根數，數字字串轉為數值；cap為根數之上限，須為至少1之整數(數值或數字字串)，數字字串轉為數值，不可缺，可小於len)，給予時不換算，預設採內建週期表{ '7day': { len: 42, cap: 360 } }，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、值為正整數(無cap)、參數物件之len缺漏、cap缺漏或無效、任一根數欄給了而無效)即reject <code>invalid opt.kp: must be an object of { len, cap } with a positive integer len and a positive integer cap</code></p></td>
         </tr>
 
     
@@ -3001,85 +2850,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入前段區間之來源字串，須恰為'hl'(取前段之最高High與最低Low)或'close'(取前段之最高Close與最低Close)，區分大小寫、只收原始字串(包裝物件不收)，各期共用同一來源，undefined與null視為未給(取預設'hl')；給了而無效者reject <code>invalid opt.rangeSrc: must be one of 'hl', 'close'</code>(訊息不含傳入之值；決定突破之定義，屬跨套件規格K3之例外，不改用預設)，預設'hl'(與未有此選項之版本逐位相同)</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcBreakAge'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p><code>invalid opt.rangeSrc: must be one of 'hl', 'close'</code>(訊息不含傳入之值；決定突破之定義，屬跨套件規格K3之例外，不改用預設)，預設'hl'(與未有此選項之版本逐位相同)</p></td>
         </tr>
 
     
@@ -3160,7 +2931,7 @@ engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcCandle.mjs.html">calcCandle.mjs</a>, <a href="calcCandle.mjs.html#line47">line 47</a>
+        <a href="calcCandle.mjs.html">calcCandle.mjs</a>, <a href="calcCandle.mjs.html#line45">line 45</a>
     </li></ul></dd>
     
 
@@ -3270,7 +3041,7 @@ engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -3450,85 +3221,7 @@ engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -3609,7 +3302,7 @@ cvdSlope=(cvd(i)-cvd(i-3))/3，固定回看3根(根數，與內建表最短期�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcCvd.mjs.html">calcCvd.mjs</a>, <a href="calcCvd.mjs.html#line51">line 51</a>
+        <a href="calcCvd.mjs.html">calcCvd.mjs</a>, <a href="calcCvd.mjs.html#line50">line 50</a>
     </li></ul></dd>
     
 
@@ -3719,7 +3412,7 @@ cvdSlope=(cvd(i)-cvd(i-3))/3，固定回看3根(根數，與內建表最短期�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Volumn、TakerBuyBaseAssetVolume欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Volumn、TakerBuyBaseAssetVolume欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -3899,85 +3592,7 @@ cvdSlope=(cvd(i)-cvd(i-3))/3，固定回看3根(根數，與內建表最短期�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -4065,7 +3680,7 @@ dirAge為自最近一次確認起經過之根數，確認當根為0
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcDirChange.mjs.html">calcDirChange.mjs</a>, <a href="calcDirChange.mjs.html#line60">line 60</a>
+        <a href="calcDirChange.mjs.html">calcDirChange.mjs</a>, <a href="calcDirChange.mjs.html#line58">line 58</a>
     </li></ul></dd>
     
 
@@ -4355,85 +3970,7 @@ dirAge為自最近一次確認起經過之根數，確認當根為0
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之門檻表物件，鍵為標籤，值為門檻百分比之正整數(數字字串轉為數值)，給予時標籤與值皆原樣採用，預設採內建門檻表，非預期之輸入(非物件、空物件、任一值非正整數)視為未給(同resolvePeriods)；值為物件者(其他calc之參數物件)reject</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false；警告文字沿用resolvePeriods之固定詞彙(其中提及之參數物件於本函式為reject，見opt.kp)，同一個鍵每個行程只警告一次</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之門檻表物件，鍵為標籤，值為門檻百分比之正整數(數字字串轉為數值)，給予時標籤與值皆原樣採用，未給(undefined、null)採內建門檻表，給了而無效(非物件、空物件、任一值非正整數，含其他calc之參數物件)即reject <code>invalid opt.kp: must be an object of positive integer percentages</code></p></td>
         </tr>
 
     
@@ -4525,6 +4062,7 @@ Close/tp溢位或下溢(兩者相差逾雙精度範圍，如1e-300與1e300)：�
 使用端之研究以加密貨幣(USDT計價現貨K線)之數十個標的，每根1day(台北時間日界)，經設計段、時間上不重疊之確認段(含未參與設計之標的)與更早之前段共三段之檢定，確認dirRun較低者較常處於「14日尺度之無趨勢」之狀態(dirRun為趨勢存在與否之線索，方向為越低越可能無趨勢)，所用參數為len=14、mult=1(日線之14根，須以opt.kp: { '14day': { len: 14, mult: 1 } }自訂，不在內建表)
 真值之標註為w-trade-trend之trendSegments(對日線對數收盤，尺度為14日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬14日尺度之無趨勢」(trendStates為0)；dirRun先換成同標的、前180日之滾動位階再判定
 評估之方法：扣除簡單基準(-|ln(收盤÷14日均收盤)|)之分層AUC增量、對參照指標之增量、循環位移與合成資料之對照，三段皆通過
+解讀之但書：目標由事後真值而來(分段之真值用到當根前後之走勢，條件取自當根以前之價格，兩者共用同一段走勢)，本指標只能用來推估「當下多半會被事後標為何種狀態」，不是對其後走勢之推估；在毫無方向結構之價格(每根報酬之正負號隨機翻轉後整條重算)上，同樣出現區隔與對簡單基準之增量；當初之對照為循環位移與同結構之合成分數，未以整條重算為對照，不足以稱「市場有此特性」
 對參數之依賴(方向性之描述)：門檻倍數mult須使狀態機之段長短於目標之尺度(14日)；mult約0.5至1有效，mult為2時區隔消失；len與其他倍數、其他期別未經檢定
 已知限制：路徑相依(見上，狀態自序列之首起算，起點不同之序列最初數段之翻轉可能不同)；第一次翻轉前無值(不輸出)
 換標的或換真值時須重驗之項目：標的之類型與流動性；K線週期(本函數之內建表為每根4hr之84根，未經檢定，經確認者只有日線14根)；資料期間；真值之標註方法與參數(趨勢之尺度、q、minSlope、minR2)與目標之定義；位階之處理(滾動窗長、是否分相位)；簡單基準之選擇；對參照指標之增量；mult與len之選擇；序列起點對最初數段之影響
@@ -4535,7 +4073,7 @@ Close/tp溢位或下溢(兩者相差逾雙精度範圍，如1e-300與1e300)：�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcDirChangeAdp.mjs.html">calcDirChangeAdp.mjs</a>, <a href="calcDirChangeAdp.mjs.html#line75">line 75</a>
+        <a href="calcDirChangeAdp.mjs.html">calcDirChangeAdp.mjs</a>, <a href="calcDirChangeAdp.mjs.html#line74">line 74</a>
     </li></ul></dd>
     
 
@@ -4825,85 +4363,7 @@ Close/tp溢位或下溢(兩者相差逾雙精度範圍，如1e-300與1e300)：�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為{ len, mult }參數物件(len為至少1之整數根數，數字字串轉為數值；mult為門檻倍數，須為有限且大於0之數值或數字字串，數字字串轉為數值，不可缺)，給予時不換算，預設採內建週期表{ '14day': { len: 84, mult: 1 } }，非預期之輸入(非物件、空物件、任一值非正整數且非根數欄有效之參數物件)視為未給；值為正整數(無mult)、或參數物件之len缺漏、mult缺漏或無效者reject(給了而不適用於本指標之週期表若改用內建表，期別與標籤將與呼叫端所要不同，故不依非預期視為未給)；整張表先判是否非預期，通過後才檢各值</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為{ len, mult }參數物件(len為至少1之整數根數，數字字串轉為數值；mult為門檻倍數，須為有限且大於0之數值或數字字串，數字字串轉為數值，不可缺)，給予時不換算，預設採內建週期表{ '14day': { len: 84, mult: 1 } }，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、值為正整數(無mult)、參數物件之len缺漏、mult缺漏或無效、任一根數欄給了而無效)即reject <code>invalid opt.kp: must be an object of { len, mult } with a positive integer len and a positive number mult</code></p></td>
         </tr>
 
     
@@ -4984,7 +4444,7 @@ opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcDonchian.mjs.html">calcDonchian.mjs</a>, <a href="calcDonchian.mjs.html#line58">line 58</a>
+        <a href="calcDonchian.mjs.html">calcDonchian.mjs</a>, <a href="calcDonchian.mjs.html#line59">line 59</a>
     </li></ul></dd>
     
 
@@ -5094,7 +4554,7 @@ opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -5274,7 +4734,7 @@ opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -5314,7 +4774,7 @@ opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp與下列選項出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於下列選項出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -5352,7 +4812,7 @@ opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcDonchian'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcDonchian')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -6025,7 +5485,7 @@ crashN=W(i,len)內「σ(j)大於0且r(j)/σ(j)不大於-opt.crashK」之根數�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數，給予時不換算，預設採內建週期表，非預期之輸入(非物件、空物件、任一值非正整數)視為未給；值為參數物件者reject</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非正整數，含參數物件)即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -6065,7 +5525,7 @@ crashN=W(i,len)內「σ(j)大於0且r(j)/σ(j)不大於-opt.crashK」之根數�
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.volLen、opt.crashK出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
+            <td class="description last"><p>輸入是否於opt.volLen、opt.crashK出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
         </tr>
 
     
@@ -6103,7 +5563,7 @@ crashN=W(i,len)內「σ(j)大於0且r(j)/σ(j)不大於-opt.crashK」之根數�
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcDown'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcDown')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -6474,7 +5934,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -6514,7 +5974,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.norm出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於opt.norm出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -6552,7 +6012,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcEma'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcEma')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -7093,7 +6553,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數，給予時不換算，預設採內建週期表，非預期之輸入(非物件、空物件、任一值非正整數)視為未給；值為參數物件者reject</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非正整數，含參數物件)即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -7133,7 +6593,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.scaleWin、opt.scaleMin出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
+            <td class="description last"><p>輸入是否於opt.scaleWin、opt.scaleMin出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
         </tr>
 
     
@@ -7171,7 +6631,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcFlow'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcFlow')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -7259,7 +6719,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcIchimoku.mjs.html">calcIchimoku.mjs</a>, <a href="calcIchimoku.mjs.html#line77">line 77</a>
+        <a href="calcIchimoku.mjs.html">calcIchimoku.mjs</a>, <a href="calcIchimoku.mjs.html#line78">line 78</a>
     </li></ul></dd>
     
 
@@ -7369,7 +6829,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；Close之讀到者須為有限數值，High、Low為數值型而非有限(NaN、±Infinity)者亦reject(訊息<code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>；High、Low之其他型別不檢核)</p></td>
         </tr>
 
     
@@ -7549,7 +7009,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -7589,7 +7049,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp與下列數值選項出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於下列數值選項出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -7627,7 +7087,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcIchimoku'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcIchimoku')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -7881,7 +7341,7 @@ opt目前未被讀取(本函式尚未提供可調整之設定項)</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcKdj.mjs.html">calcKdj.mjs</a>, <a href="calcKdj.mjs.html#line53">line 53</a>
+        <a href="calcKdj.mjs.html">calcKdj.mjs</a>, <a href="calcKdj.mjs.html#line52">line 52</a>
     </li></ul></dd>
     
 
@@ -7991,7 +7451,7 @@ opt目前未被讀取(本函式尚未提供可調整之設定項)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -8171,85 +7631,7 @@ opt目前未被讀取(本函式尚未提供可調整之設定項)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -8339,7 +7721,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcKeltner.mjs.html">calcKeltner.mjs</a>, <a href="calcKeltner.mjs.html#line62">line 62</a>
+        <a href="calcKeltner.mjs.html">calcKeltner.mjs</a>, <a href="calcKeltner.mjs.html#line63">line 63</a>
     </li></ul></dd>
     
 
@@ -8449,7 +7831,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -8629,7 +8011,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -8669,7 +8051,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.plusMiddle出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於opt.plusMiddle出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -8707,7 +8089,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcKeltner'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcKeltner')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -8830,7 +8212,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcKlr.mjs.html">calcKlr.mjs</a>, <a href="calcKlr.mjs.html#line51">line 51</a>
+        <a href="calcKlr.mjs.html">calcKlr.mjs</a>, <a href="calcKlr.mjs.html#line52">line 52</a>
     </li></ul></dd>
     
 
@@ -8940,7 +8322,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位，四欄為數值型而非有限(NaN、±Infinity)者reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>(其餘型別不檢核)</p></td>
         </tr>
 
     
@@ -9120,7 +8502,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -9160,7 +8542,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.plusClose出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於opt.plusClose出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -9198,7 +8580,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcKlr'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcKlr')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -9319,6 +8701,7 @@ rsq=決定係數R²=[Σ(x-mean(x))(y-mean(y))]²÷[Σ(x-mean(x))²×Σ(y-mean(y)
 len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject)，rsq於資料充足時為有限數值(不輸出NaN或Infinity)
 證據之等級(供參考之實例，不是對任何標的皆成立之結論)：使用端之研究以加密貨幣(USDT計價現貨K線)之數十個標的，經設計段、時間上不重疊之確認段(含未參與設計之標的)與更早之前段共三段之檢定，確認rsq較低者較常處於「無趨勢」之狀態(rsq為趨勢存在與否之線索，方向為越低越可能無趨勢)，情境有二：(1)每根4hr、len為42根(期別'7day')；(2)每根1day、7根(以opt.kp: { '7day': 7 }自訂)
 兩個情境之真值之標註皆為w-trade-trend之trendSegments(對日線收盤(台北日界)之對數分段，尺度為7日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬7日尺度之無趨勢」(trendStates為0)；rsq先換成同標的、同日內相位、前180日之滾動位階再判定；兩個情境之區隔力於三段皆另勝過calcMomz之er欄(效率比)：情境(1)對期別'7day'之er(同為42根，與rsq同窗長)，rsq對er以近180日(含當根)之滾動線性迴歸之殘差，殘差較低者仍較常處於無趨勢；情境(2)對6日之er，在er之位階之同一層內及對其滾動迴歸之殘差，rsq較低者皆仍較常處於無趨勢
+解讀之但書：目標由事後真值而來(分段之真值用到當根前後之走勢，條件取自當根以前之價格，兩者共用同一段走勢)，本指標只能用來推估「當下多半會被事後標為何種狀態」，不是對其後走勢之推估；在毫無方向結構之價格(每根報酬之正負號隨機翻轉後整條重算)上，同樣出現區隔與對簡單基準之增量；當初之對照為循環位移與同結構之合成分數，未以整條重算為對照，不足以稱「市場有此特性」
 其他期別之rsq未經檢定；標的(市場、資產類別、流動性)、週期、資料期間，或真值之標註方法與參數不同時，結果可能不同甚至相反，使用方須以自己之資料與真值之定義重新檢驗；本套件只提供計算，不保證於其他資料或用途仍成立</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcLinFit.test.mjs">Github</a></p></li></ul></dd>
     
@@ -9326,7 +8709,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcLinFit.mjs.html">calcLinFit.mjs</a>, <a href="calcLinFit.mjs.html#line59">line 59</a>
+        <a href="calcLinFit.mjs.html">calcLinFit.mjs</a>, <a href="calcLinFit.mjs.html#line58">line 58</a>
     </li></ul></dd>
     
 
@@ -9616,85 +8999,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，預設採內建週期表，非預期之輸入(非物件、空物件、任一值非正整數)視為未給；值為正整數但小於2或為參數物件者reject(給了而不適用於本指標之週期表若改用內建表，期別與標籤將與呼叫端所要不同，故不依非預期視為未給)；整張表先判是否非預期(任一值非正整數且非根數欄有效之參數物件即整張視為未給)，通過後才檢各值是否至少為2</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非至少為2之整數，含參數物件)即reject <code>invalid opt.kp: must be an object of integers &gt;= 2</code></p></td>
         </tr>
 
     
@@ -10063,7 +9368,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -10103,7 +9408,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.norm出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於opt.norm出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -10141,7 +9446,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcMa'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcMa')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -10302,7 +9607,7 @@ DIF(快線)為收盤價快線EMA減慢線EMA，DEM(慢線，即訊號線)為DIF�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcMacd.mjs.html">calcMacd.mjs</a>, <a href="calcMacd.mjs.html#line50">line 50</a>
+        <a href="calcMacd.mjs.html">calcMacd.mjs</a>, <a href="calcMacd.mjs.html#line48">line 48</a>
     </li></ul></dd>
     
 
@@ -10592,85 +9897,7 @@ DIF(快線)為收盤價快線EMA減慢線EMA，DEM(慢線，即訊號線)為DIF�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -10753,7 +9980,7 @@ MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcMfi.mjs.html">calcMfi.mjs</a>, <a href="calcMfi.mjs.html#line50">line 50</a>
+        <a href="calcMfi.mjs.html">calcMfi.mjs</a>, <a href="calcMfi.mjs.html#line51">line 51</a>
     </li></ul></dd>
     
 
@@ -10863,7 +10090,7 @@ MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close、Volumn等欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close、Volumn等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -11043,7 +10270,7 @@ MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -11083,7 +10310,7 @@ MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.eps出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於opt.eps出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -11121,7 +10348,7 @@ MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcMfi'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcMfi')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -11583,7 +10810,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，預設採內建週期表，非預期之輸入(非物件、空物件、任一值非正整數)視為未給；值為正整數但小於2或為參數物件者reject(給了而不適用於本指標之週期表若改用內建表，期別與標籤將與呼叫端所要不同，故不依非預期視為未給)</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非至少為2之整數，含參數物件)即reject <code>invalid opt.kp: must be an object of integers &gt;= 2</code></p></td>
         </tr>
 
     
@@ -11623,7 +10850,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.volLen出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
+            <td class="description last"><p>輸入是否於opt.volLen出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
         </tr>
 
     
@@ -11661,7 +10888,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcMomz'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcMomz')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -11744,7 +10971,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcObv.mjs.html">calcObv.mjs</a>, <a href="calcObv.mjs.html#line47">line 47</a>
+        <a href="calcObv.mjs.html">calcObv.mjs</a>, <a href="calcObv.mjs.html#line46">line 46</a>
     </li></ul></dd>
     
 
@@ -11854,7 +11081,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close、Volumn等欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close、Volumn等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -12034,85 +11261,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -12384,6 +11533,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
 <p>證據之等級(供參考之實例，非對任何標的皆成立；換標的、週期、期間或真值之標註方法與參數，結果可能不同甚至相反，使用方須以自己之資料與真值之定義重驗)：
 使用端之研究以數十個加密貨幣標的之K線，經三段時間上不重疊之期間(設計段、確認段〔含未參與設計之標的〕與更早之前段)之檢定，三段皆確認coverFrac較高者較常處於「7日尺度之無趨勢」之狀態(coverFrac為趨勢存在與否之線索，方向為比例越高越可能無趨勢)，兩個設定皆經確認：(1)每根4小時之len=42(內建表之'7day'，前段為7日)；(2)日線(台北時間日界)之len=14(前段為14日，須以opt.kp: { '14day': 14 }自訂，不在內建表)；兩個設定且各對參照指標另有增量(參照指標：既有指標〔本套件各計算函數之各欄、兩個方向〕中，於設計段對同一目標區隔最強者)
 真值之標註為w-trade-trend之trendSegments(對日線之對數收盤作分段直線標註，尺度為7日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬7日尺度之無趨勢」(trendStates為0)；4小時線以其所屬之日對位
+解讀之但書：目標由事後真值而來(分段之真值用到當根前後之走勢，條件取自當根以前之價格，兩者共用同一段走勢)，本指標只能用來推估「當下多半會被事後標為何種狀態」，不是對其後走勢之推估；在毫無方向結構之價格(每根報酬之正負號隨機翻轉後整條重算)上，同樣出現區隔與對簡單基準之增量；當初之對照為循環位移與同結構之合成分數，未以整條重算為對照，不足以稱「市場有此特性」
 對參數之依賴：只於上列兩個設定經確認，其他len(窗)未經逐一檢定，窗與目標之尺度之比之影響未有結論，使用方須自行檢定
 已知限制：方向性(比例越高越可能無趨勢)只於上列真值之定義下經確認；比例為離散值(整數÷len)，len小時階層少
 換標的或換真值時須重驗之項目：標的之類型與流動性；K線週期(內建表為每根4小時之42根，日線之14根須以opt.kp自訂)；資料期間；真值之標註方法與參數(趨勢之尺度、q、minSlope、minR2)與目標；分數之後處理(如位階之滾動窗長、是否分相位)；簡單基準之選擇；len之選擇(窗與目標尺度之比)
@@ -12393,6 +11543,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
 'volume'：使用端之研究以數十個加密貨幣標的之日線(台北時間日界)，前段為28日(len=28，須以opt.kp: { '28day': 28 }自訂，不在內建表)、opt.weight為'volume'，經三段時間上不重疊之期間之檢定，於所述情境經三段確認coverFrac較高者較常處於「14日尺度之無趨勢」之狀態(方向為比例越高越可能無趨勢)；真值之標註為w-trade-trend之trendSegments(對日線之對數收盤作分段直線標註，尺度為14日，q為1、minSlope為ln(1.0005)、minR2為0.5)，目標為「當下屬14日尺度之無趨勢」(trendStates為0)；只確認此一組設定，其他len、其他週期(含每根4小時)、其他目標之尺度未經檢定，不得由'time'之敘述類推
 研究上之拆解(限制)：'volume'相對'time'之增量，與以日內振幅為權重('range')者之增量無從分辨，故不宜把'volume'之表現歸於成交量之價位分布(如價格於被大量成交之價位停留)，其機制未定；使用方須以'range'作對照，分辨增量是否只來自各根之振幅
 'range'：未經確認，只作對照之用(用以與'volume'比較)，不宣稱為有效之量
+上列'time'、'volume'、'range'三段同適用之解讀之但書：目標由事後真值而來(分段之真值用到當根前後之走勢，條件取自當根以前之價格，兩者共用同一段走勢)，本指標只能用來推估「當下多半會被事後標為何種狀態」，不是對其後走勢之推估；在毫無方向結構之價格(每根報酬之正負號隨機翻轉後整條重算)上，同樣出現區隔與對簡單基準之增量；當初之對照為循環位移與同結構之合成分數，未以整條重算為對照，不足以稱「市場有此特性」
 換標的或換真值時，另須重驗：權重之選擇('volume'與'range'之對照)；量之口徑(同一標的之量之單位、是否含大額或異常之單根)；零量之窗之比例(退回等權之根數)</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcRangeCover.test.mjs">Github</a></p></li></ul></dd>
     
@@ -12692,7 +11843,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為前段區間之根數(至少為1之整數，數字字串轉為數值)，給予時不換算，預設採內建週期表{ '7day': 42 }，非預期之輸入(非物件、空物件、任一值非正整數且非根數欄有效之參數物件)視為未給；值為參數物件(如{ len: 14 })者reject(給了而不適用於本指標之週期表若改用內建表，期別與標籤將與呼叫端所要不同，故不依非預期視為未給)；整張表先判是否非預期，通過後才檢各值</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為前段區間之根數(至少為1之整數，數字字串轉為數值)，給予時不換算，預設採內建週期表{ '7day': 42 }，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -12732,85 +11883,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入前段區間各根之權重字串，須恰為'time'(每根權重1，即涵蓋之根數÷len)、'volume'(以各根之Volumn為權重)或'range'(以各根之ln(High÷Low)為權重)，區分大小寫、只收原始字串(包裝物件不收)，各期共用同一種，undefined與null視為未給(取預設'time')；給了而無效者reject <code>invalid opt.weight: must be one of 'time', 'volume', 'range'</code>(訊息不含傳入之值；決定本指標之量之定義，屬跨套件規格K3之例外，不改用預設)；預設'time'(與未有此選項之版本逐位相同)；'volume'與'range'下前段各根之權重和為0者退回等權(見上列)；'range'之權重取Math.log(High÷Low)(High÷Low溢位之極端情形改取ln(High)-ln(Low))，價格之量級遠大於日內振幅時(如價格1e12而High與Low只差個位數)High÷Low之捨入使權重量化(相對誤差可達1e-4之量級)，涵蓋之判定則仍為精確之比較</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcRangeCover'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p><code>invalid opt.weight: must be one of 'time', 'volume', 'range'</code>(訊息不含傳入之值；決定本指標之量之定義，屬跨套件規格K3之例外，不改用預設)；預設'time'(與未有此選項之版本逐位相同)；'volume'與'range'下前段各根之權重和為0者退回等權(見上列)；'range'之權重取Math.log(High÷Low)(High÷Low溢位之極端情形改取ln(High)-ln(Low))，價格之量級遠大於日內振幅時(如價格1e12而High與Low只差個位數)High÷Low之捨入使權重量化(相對誤差可達1e-4之量級)，涵蓋之判定則仍為精確之比較</p></td>
         </tr>
 
     
@@ -12894,7 +11967,7 @@ avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcRsi.mjs.html">calcRsi.mjs</a>, <a href="calcRsi.mjs.html#line52">line 52</a>
+        <a href="calcRsi.mjs.html">calcRsi.mjs</a>, <a href="calcRsi.mjs.html#line53">line 53</a>
     </li></ul></dd>
     
 
@@ -13004,7 +12077,7 @@ avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close等欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -13184,7 +12257,7 @@ avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -13224,7 +12297,7 @@ avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.seed、opt.eps出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於opt.seed、opt.eps出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -13262,7 +12335,7 @@ avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcRsi'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcRsi')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -13431,7 +12504,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcSupertrend.mjs.html">calcSupertrend.mjs</a>, <a href="calcSupertrend.mjs.html#line54">line 54</a>
+        <a href="calcSupertrend.mjs.html">calcSupertrend.mjs</a>, <a href="calcSupertrend.mjs.html#line55">line 55</a>
     </li></ul></dd>
     
 
@@ -13541,7 +12614,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close等欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -13721,7 +12794,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -13761,7 +12834,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.plusClose出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於opt.plusClose出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -13799,7 +12872,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcSupertrend'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcSupertrend')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -14211,7 +13284,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -14251,7 +13324,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.norm出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
+            <td class="description last"><p>輸入是否於opt.norm出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
         </tr>
 
     
@@ -14289,7 +13362,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcVec'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcVec')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -14923,7 +13996,7 @@ len須為至少2之整數(chop除以log10(len))，內建週期表皆符合；opt
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，預設採內建週期表，非預期之輸入(非物件、空物件、任一值非正整數)視為未給；值為正整數但小於2或為參數物件者reject</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為至少為2之整數根數，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非至少為2之整數，含參數物件)即reject <code>invalid opt.kp: must be an object of integers &gt;= 2</code></p></td>
         </tr>
 
     
@@ -14963,7 +14036,7 @@ len須為至少2之整數(chop除以log10(len))，內建週期表皆符合；opt
                 </td>
             
 
-            <td class="description last"><p>輸入是否於opt.kp、opt.longMult、opt.vrLag、opt.vovLen、opt.eps出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
+            <td class="description last"><p>輸入是否於opt.longMult、opt.vrLag、opt.vovLen、opt.eps出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次</p></td>
         </tr>
 
     
@@ -15001,7 +14074,7 @@ len須為至少2之整數(chop除以log10(len))，內建週期表皆符合；opt
                 </td>
             
 
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcVolx'，含opt.kp之警告)，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcVolx')，未給則用console.warn，預設未給</p></td>
         </tr>
 
     
@@ -15081,7 +14154,7 @@ sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcVortex.mjs.html">calcVortex.mjs</a>, <a href="calcVortex.mjs.html#line53">line 53</a>
+        <a href="calcVortex.mjs.html">calcVortex.mjs</a>, <a href="calcVortex.mjs.html#line52">line 52</a>
     </li></ul></dd>
     
 
@@ -15191,7 +14264,7 @@ sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -15371,85 +14444,7 @@ sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -15530,7 +14525,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcVwap.mjs.html">calcVwap.mjs</a>, <a href="calcVwap.mjs.html#line52">line 52</a>
+        <a href="calcVwap.mjs.html">calcVwap.mjs</a>, <a href="calcVwap.mjs.html#line51">line 51</a>
     </li></ul></dd>
     
 
@@ -15640,7 +14635,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close、Volumn欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close、Volumn欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -15820,85 +14815,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，預設採內建週期表，非預期之輸入視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -15976,7 +14893,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line114">line 114</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line123">line 123</a>
     </li></ul></dd>
     
 
@@ -16142,6 +15059,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
 防churn: 需(score0-scoreBest)/score0 &gt; threshold，且(score0-scoreBest) &gt; thresholdAbs，兩者皆達門檻才採納搜尋結果，否則optMethod維持optMethodInit
 opt.params與opt.keyIn決定搜尋之參數與傳入calcFn之欄位，屬跨套件規格K3之例外：給了而無效即reject固定訊息(不含輸入值)、不改用預設；其餘opt鍵經wsemi之getOptReader宣告(K3、K4、V11)：非預期之opt輸入視為未給、改用預設
 optMethodInit與opt.optMethodRef之intervalSec(每根秒數，見resolvePeriods)給了而無效時，於任何計算(calcFn之呼叫)之前即reject(訊息同calc)，兩者須為一般物件(原型為Object.prototype或null；類別實例等非一般物件reject <code>invalid opt: must be a readable object</code>，同calc)；未給時行為與既有相同；intervalSec為固定之每根時長，不是校正參數，須以opt.params排除(預設params為optMethodInit全部鍵)
+optMethodInit與opt.optMethodRef(一般物件者)各於入口取一份快照：每個鍵於本次呼叫只讀使用端物件一次(跨套件規格V11)，calcFn與回傳之optMethod皆由快照而來；快照與原物件同原型、含其全部自有鍵(本套件不認得之鍵亦保留)，存取器於首次被讀到值時呼叫一次並留存該值(拋錯者照原樣傳出、不留存)，對既有鍵之寫入照舊寫回原物件、刪除鍵只作用於快照；calcFn自optMethodRef取得者不是原物件本身，於其上新增原物件沒有之鍵不會出現在原物件上
 必須參數(calcFn、arrSrc、arrRef、pairs、optMethodInit)給錯值即reject，依此次序檢核、報第一個無效者，先於pairs元素與opt之檢核及任何計算(calcFn不被呼叫)；訊息依跨套件規格V19(<code>invalid &lt;名稱&gt;: must &lt;種類&gt;</code>，固定詞彙、不含輸入值)：<code>invalid calcFn: must be a function</code>、<code>invalid arrSrc: must be a non-empty array</code>、<code>invalid arrRef: must be a non-empty array</code>、<code>invalid pairs: must be a non-empty array</code>、<code>invalid optMethodInit: must be a non-empty object</code>(arrSrc、arrRef、pairs不是陣列者之訊息為<code>invalid &lt;名稱&gt;: must be an array</code>，上列non-empty之訊息只用於是陣列但為空者, 含只有一個無效元素之陣列如[null])</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-dataCalibrate.test.mjs">Github</a></p></li></ul></dd>
     
@@ -16149,7 +15067,7 @@ optMethodInit與opt.optMethodRef之intervalSec(每根秒數，見resolvePeriods)
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dataCalibrate.mjs.html">dataCalibrate.mjs</a>, <a href="dataCalibrate.mjs.html#line95">line 95</a>
+        <a href="dataCalibrate.mjs.html">dataCalibrate.mjs</a>, <a href="dataCalibrate.mjs.html#line97">line 97</a>
     </li></ul></dd>
     
 
@@ -16907,6 +15825,7 @@ deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別�
 全部檢核先於任何計算(含opt.funAddKeysIn與calc)與寫檔：opt.keysIn(有給時，見opt.keysIn；給了而無效即reject <code>invalid opt.keysIn: must be a non-empty array of non-empty strings</code>或<code>invalid opt.keysIn[i]: must be a non-empty string</code>)、methods各元素(須為物件，method須為字串且存在於kp，deals須為非空陣列，各deal之keyOut須為字串、nm須為物件、nm.avg與nm.std有給時須為有限數值且std大於0(只收typeof為number者，不收數字字串與BigInt；未給或null為avg 0、std 1)、nm.byPeriod有給時須為一般物件(可為空物件)且各值為物件、avg為有限數值、std為有限數值且大於0(同樣只收數值，不收數字字串)，deal.keyIn有指定而不在keysIn內之deal不會被處理故不檢核)、各methods[i].optMethod之intervalSec(每根秒數，見resolvePeriods)，以及period以外組成檔名之段(見上)；任一無效即reject且不寫出任何檔
 檢核失敗之訊息皆為固定詞彙(只含位置與期望之種類，不含輸入值)，亦不以console輸出輸入：<code>invalid methods[i]: must be a non-empty object</code>、<code>invalid methods[i].method: must be a non-empty string</code>、<code>invalid methods[i].method: must be a key of kp</code>、<code>invalid methods[i].deals: must be a non-empty array</code>、<code>invalid deal.keyOut: must be a non-empty string</code>、<code>invalid deal.nm: must be a non-empty object</code>、<code>invalid deal.nm.avg: must be a finite number</code>、<code>invalid deal.nm.std: must be a finite number greater than 0</code>、<code>invalid deal.nm.byPeriod: must be an object of { avg, std } with a finite avg and a finite std &gt; 0</code>；nm.avg、nm.std、nm.byPeriod與其各鍵於檢核時只讀取一次(讀取拋錯視為無效)，其後正規化只用檢核時讀得之值
 同一次呼叫內各method之optMethod.intervalSec須相同(未給視為14400，數字字串與數值視為同值)，否則reject <code>invalid methods[i].optMethod.intervalSec: must be the same in every method</code>(i為第一個與先前不一致者之索引)，以免不同每根時長之序列靜默寫進同一資料夾；各method之optMethod.intervalSec皆未給時行為與既有相同
+各method之optMethod(一般物件者)於入口取一份快照傳給calc：每個鍵於本次呼叫只讀使用端物件一次(入口讀得之值即calc使用之值，跨套件規格V11)。快照與原物件同原型、含其全部自有鍵(本套件不認得之鍵亦保留)，存取器於首次被讀到值時呼叫一次並留存該值(拋錯者照原樣傳出、不留存)，對既有鍵之寫入照舊寫回原物件、刪除鍵只作用於快照；calc收到者不是原物件本身，故calc於其上新增原物件沒有之鍵不會出現在原物件上，同一個物件重複給多個method者共用同一份快照
 最終計算全期攤平後序列(各期以其自己之常數正規化後)之avg、std、min、max，另增n、median、q25、q75與periods(依各期次序之陣列，各元素{period,len,n,avg,std,min,max,median,q25,q75}為該期正規化後序列之統計)，彙整為單筆結果；nm為{avg:0,std:1}且未給byPeriod時，periods即為各期原值之統計
 回傳列與periods之全部統計(n、avg、std、min、max、median、q25、q75)只取有限數值：NaN、±Infinity與非數值皆不計入(例如nm.std極小使正規化後溢位為±Infinity者亦不計入)，n為有限值之個數，avg與std用w-statistic之arrAverage與arrStd(取用之母體相同)，min與max為有限值中之極值，median、q25、q75為第7型分位數(排序後h=(n-1)<em>q，x[floor(h)]+(h-floor(h))</em>(x[floor(h)+1]-x[floor(h)])，n為1時即該值)；n為0者(無有限值)其餘統計欄皆為null，回傳列之min與max亦然；正規化本身不變，非有限之值仍照常逐值寫出
 必須參數(name、symbol、interval、cointpe、keyKind、methods、arrOhlc、kp、fdSelfData)給錯值即reject，先於任何計算(含opt.funAddKeysIn與calc)與寫檔(含opt.denyOutput為true時)，依此次序檢核、報第一個無效者；訊息依跨套件規格V19(<code>invalid &lt;名稱&gt;: must &lt;種類&gt;</code>，固定詞彙、不含輸入值，不以console輸出)：<code>invalid name: must be a non-empty string</code>、<code>invalid symbol: must be a non-empty string</code>、<code>invalid interval: must be a non-empty string</code>、<code>invalid cointpe: must be a non-empty string</code>、<code>invalid keyKind: must be a non-empty string</code>(cointpe與keyKind另見上之檔名段規則)、<code>invalid methods: must be a non-empty array</code>、<code>invalid arrOhlc: must be a non-empty array</code>(此二者為陣列但為空; 不是陣列者為<code>invalid methods: must be an array</code>、<code>invalid arrOhlc: must be an array</code>)、<code>invalid kp: must be a non-empty object</code>、<code>invalid fdSelfData: must be a non-empty string</code>與<code>invalid fdSelfData: must not contain a NUL character</code>(fdSelfData以wsemi之chkPath判定，判準為非空字串且不含NUL字元)</p></li></ul></dd>
@@ -16915,7 +15834,7 @@ deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dataConvert.mjs.html">dataConvert.mjs</a>, <a href="dataConvert.mjs.html#line239">line 239</a>
+        <a href="dataConvert.mjs.html">dataConvert.mjs</a>, <a href="dataConvert.mjs.html#line241">line 241</a>
     </li></ul></dd>
     
 
@@ -17908,14 +16827,15 @@ opt.intervalSec未給時視為每根4hr：每根1day之標籤須給opt.intervalS
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>由K線陣列取出指定欄位之數值序列(各calc轉換輸入資料所用之helper)</p>
-<p>逐根取time(須為字串)與key欄之值(須為有效數字，數字字串轉為數值)，time非字串或值非有效數字之根略過；有效值之絕對值超過1e15即throw
+<p>逐根取time(須為字串)與key欄之值(須為有效數字，數字字串轉為數值)，time非字串或值非有效數字之根略過；有效值之絕對值超過1e15即throw(含Infinity、-Infinity、'1e400'等量值無限者，資料損壞須出聲)
+數字字串依wsemi之isenum判定：十進位與科學記號寫法(含前後空白，如' 20 ')收，十六進位('0x10')、二進位('0b11')、八進位('0o7')與下溢為0之寫法('1e-400')視為無效值而略過；NaN、非字串非數值者略過
 必須參數給錯值即throw，依此次序檢核、先檢arr再檢key，訊息依跨套件規格V19(固定詞彙、不含輸入值)：<code>invalid arr: must be an array</code>(arr不是陣列)、<code>invalid arr: must be a non-empty array</code>(arr是陣列但為空，含只有一個無效元素之陣列如[null])、<code>invalid key: must be a non-empty string</code>、<code>invalid arr[i][key]: must be a number with an absolute value of at most 1e15</code>(i為原陣列索引)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="pickValue.mjs.html">pickValue.mjs</a>, <a href="pickValue.mjs.html#line29">line 29</a>
+        <a href="pickValue.mjs.html">pickValue.mjs</a>, <a href="pickValue.mjs.html#line31">line 31</a>
     </li></ul></dd>
     
 
@@ -18106,7 +17026,7 @@ opt給了而非一般物件(陣列、函數、數字、字串、布林、類別�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line141">line 141</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line150">line 150</a>
     </li></ul></dd>
     
 
@@ -18383,16 +17303,16 @@ opt給了而非一般物件(陣列、函數、數字、字串、布林、類別�
 opt.intervalSec未給時視為每根4hr(14400)：各期原樣回傳(新物件)；給14400時標籤亦逐一重現內建表之標籤，與未給之輸出完全相同
 opt.kp給予時直接採用該表(標籤與值皆原樣，根數之數字字串轉為數值；同時給opt.intervalSec亦不換算標籤)，優先於opt.intervalSec之換算；自訂週期表之標籤由呼叫端自負其義，不保證等於根數×每根時長(periodInfo不適用)
 opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
-週期表(kp與opt.kp)之期別 = 自有且可列舉之字串鍵(Object.keys之次序)，鍵名不作特別解讀：'<strong>proto</strong>'(以計算屬性名建立者為自有鍵)、'constructor'、'toString'、'hasOwnProperty'、'length'皆為一般期別標籤；Symbol鍵、不可列舉鍵與繼承鍵不屬期別；表本身須為一般物件(以lodash之isPlainObject判定；類別實例、陣列、Map、原型上另有鍵之物件等非一般物件，opt.kp視為未給、kp拋錯)；回傳表之各期一律為其自有屬性(鍵序依一般物件之規則，整數形之鍵名在前)</p>
-<p>輸入檢核：kp為必須參數，無效時throw；opt.intervalSec給了而無效時throw(見readIntervalSec，錯誤之每根秒數會使標籤即鍵名靜默錯置，故不改用預設，且先於其他處理)；opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)亦throw <code>invalid opt: must be a readable object</code>(跨套件規格V4：讀K3例外之鍵者拒非一般物件之opt)；opt.kp為opt類參數(經wsemi之getOptReader讀取)，給了非預期之輸入(含任一值無效、讀取拋錯)視為未給、改用內建表不拋錯，opt.debug為true時另輸出警告
-呼叫端自有其他opt鍵要讀時(有宣告選項之calc)，須先建同一個opt之getOptReader讀取器並傳入第3參數rd：opt之每個鍵(含debug與funLog)單次呼叫只取一次(跨套件規格V11)，opt.kp之警告標籤(funLog之fn與訊息前綴)即該讀取器之標籤；未傳時自建標籤為'w-data-trade resolvePeriods'之讀取器
+週期表(kp與opt.kp)之期別 = 自有且可列舉之字串鍵(Object.keys之次序)，鍵名不作特別解讀：'<strong>proto</strong>'(以計算屬性名建立者為自有鍵)、'constructor'、'toString'、'hasOwnProperty'、'length'皆為一般期別標籤；Symbol鍵、不可列舉鍵與繼承鍵不屬期別；表本身須為一般物件(以lodash之isPlainObject判定；類別實例、陣列、Map、原型上另有鍵之物件等非一般物件，opt.kp與kp皆拋錯)；回傳表之各期一律為其自有屬性(鍵序依一般物件之規則，整數形之鍵名在前)</p>
+<p>輸入檢核：kp為必須參數，無效時throw；opt.intervalSec給了而無效時throw(見readIntervalSec，錯誤之每根秒數會使標籤即鍵名靜默錯置，故不改用預設，且先於其他處理)；opt給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)亦throw <code>invalid opt: must be a readable object</code>(跨套件規格V4：讀K3例外之鍵者拒非一般物件之opt)；opt.kp為K3之例外(週期表是呼叫端指定之口徑，錯誤之值若改用內建表，期別、根數與標籤整張靜默換掉)：給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本calc用不用〕、讀取拋錯)即throw，不改用內建表
+呼叫端自有其他opt鍵要讀時(有宣告選項之calc)，須先建同一個opt之getOptReader讀取器並傳入第3參數rd：opt之每個鍵(含debug與funLog)單次呼叫只取一次(跨套件規格V11)；未傳時自建
 根數為本時(給opt.intervalSec，含14400)kp之標籤須為4hr之整數倍之標準標籤(各calc之內建表皆是)，否則throw；未給opt.intervalSec時不檢核標籤、原樣回傳(訊息皆不含傳入之值)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line271">line 271</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line331">line 331</a>
     </li></ul></dd>
     
 
@@ -18646,85 +17566,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件(根數類欄位須為正整數)，給予時標籤與值皆原樣採用，預設採內建週期表，非預期之輸入(含任一值無效)視為未給</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>debug</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">Boolean</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                    <code>false</code>
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入是否於opt.kp出現非預期輸入時輸出警告布林值，須恰為true才生效(非布林視為false)，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false</p></td>
-        </tr>
-
-    
-
-        <tr>
-            
-                <td class="name"><code>funLog</code></td>
-            
-
-            <td class="type">
-            
-                
-<span class="param-type">function</span>
-
-
-
-            
-            </td>
-
-            
-                <td class="attributes">
-                
-                    &lt;optional><br>
-                
-
-                
-
-                
-                </td>
-            
-
-            
-                <td class="default">
-                
-                </td>
-            
-
-            <td class="description last"><p>輸入警告出口函數，以(msg, { fn: 'w-data-trade resolvePeriods', reason: 'invalid', key: 'kp' })呼叫(傳了rd者fn為該讀取器之標籤)，未給則用console.warn，其拋錯一律忽略，預設未給</p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件(根數類欄位須為正整數)，給予時標籤與值皆原樣採用，未給(undefined、null)採內建週期表，給了而無效即throw <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
         </tr>
 
     
@@ -18841,7 +17683,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line45">line 45</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line54">line 54</a>
     </li></ul></dd>
     
 
@@ -19005,7 +17847,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line76">line 76</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line85">line 85</a>
     </li></ul></dd>
     
 
@@ -19170,7 +18012,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 22 2026 11:03:06 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 22 2026 16:49:02 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
