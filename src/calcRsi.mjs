@@ -186,7 +186,7 @@ let calcRsi = (() => {
         let kp = resolvePeriods(KP, opt, rd)
 
         //seed、eps, opt各鍵經getOptReader讀取一次(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用, seed只收SEEDS內之字串(區分大小寫)
-        let seed = rd('seed', SEEDS[0], (v) => typeof v === 'string' && SEEDS.includes(v), `one of 'sma', 'first'`, `'sma'`)
+        let seed = rd.enum('seed', SEEDS[0], SEEDS)
         let eps = Number(rd('eps', EPS_DEF, (v) => isenum(v, { min: 0 }), 'a non-negative number', `${EPS_DEF}`))
 
         //rrs

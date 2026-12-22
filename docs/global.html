@@ -143,6 +143,7 @@
     <dd class="tag-description"><ul class="dummy"><li><p>計算指數移動平均EMA(Exponential Moving Average)序列</p>
 <p>平滑係數alpha=2/(len+1)；種子ema0為輸入前len筆value之簡單算術平均，對應輸出第0筆，其time為vs[len-1].time
 第0筆物件僅有{time,param}(無value/diff/ratio，為既有現象)；第1筆起(對應輸入索引len起)物件為{time,value,diff,ratio,param}，diff為ema減現值，ratio為diff除以現值(現值為0時給0)
+opt.norm為true時param改為偏離比例，其分母由opt.normBase決定；diff與ratio不受opt.normBase影響(ratio恆為diff除以現值)
 vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array</code>，含未給、null、{}、數字、字串、類陣列物件與TypedArray等，先於len與opt之檢核)；輸入vs筆數不足len(含空陣列)時回傳空陣列；len非數值時拋出例外</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-caEma.test.mjs">Github</a></p></li></ul></dd>
     
@@ -150,7 +151,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="caEma.mjs.html">caEma.mjs</a>, <a href="caEma.mjs.html#line42">line 42</a>
+        <a href="caEma.mjs.html">caEma.mjs</a>, <a href="caEma.mjs.html#line45">line 45</a>
     </li></ul></dd>
     
 
@@ -336,7 +337,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，預設{}</p>
+            <td class="description last"><p>輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)throw <code>invalid opt: must be a readable object</code>(因本函數讀取嚴格鍵opt.normBase)</p>
                 <h6>Properties</h6>
                 
 
@@ -400,6 +401,46 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
             
 
             <td class="description last"><p>輸入是否將param改為(EMA-現值)/現值布林值，預設false；只收true與false(不收1、0、'true'、'y'等)，非預期之輸入視為未給而改用預設，opt.debug恰為true時警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn)</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>normBase</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>'value'</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入opt.norm為true時偏離比例之分母字串，須恰為'value'(現值，現值為0時給0；只適用於恆正之欄位)或'meanAbs'(絕對值之EMA，種子與平滑係數同本函數之EMA，不小於0，為0時給0；供會變號或可接近0之欄位使用，例如買量減賣量之差及其占比)，區分大小寫、只收原始字串，undefined與null視為未給(取預設'value')；給了而無效者throw <code>invalid opt.normBase: must be one of 'value', 'meanAbs'</code>(訊息不含傳入之值)；不論opt.norm之值一律檢核，opt.norm不為true時不影響輸出</p></td>
         </tr>
 
     
@@ -6143,7 +6184,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcEma.mjs.html">calcEma.mjs</a>, <a href="calcEma.mjs.html#line45">line 45</a>
+        <a href="calcEma.mjs.html">calcEma.mjs</a>, <a href="calcEma.mjs.html#line47">line 47</a>
     </li></ul></dd>
     
 
@@ -6552,6 +6593,46 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
             
 
             <td class="description last"><p>輸入是否將param改為EMA與現值之偏離比例(EMA-現值)/現值布林值，預設false；只收true與false(不收1、0、'true'、'y'等)，非預期之輸入視為未給而改用預設</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>normBase</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>'value'</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入opt.norm為true時偏離比例之分母字串，須恰為'value'(現值，現值為0時給0；只適用於恆正之欄位)或'meanAbs'(絕對值之EMA，種子與平滑係數同EMA，不小於0，為0時給0；供會變號或可接近0之欄位使用，例如買量減賣量之差及其占比)，區分大小寫、只收原始字串，undefined與null視為未給(取預設'value')；給了而無效者reject <code>invalid opt.normBase: must be one of 'value', 'meanAbs'</code>(訊息不含傳入之值)；不論opt.norm之值一律檢核，opt.norm不為true時不影響輸出</p></td>
         </tr>
 
     
@@ -9692,7 +9773,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcMa.mjs.html">calcMa.mjs</a>, <a href="calcMa.mjs.html#line50">line 50</a>
+        <a href="calcMa.mjs.html">calcMa.mjs</a>, <a href="calcMa.mjs.html#line52">line 52</a>
     </li></ul></dd>
     
 
@@ -10101,6 +10182,46 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
             
 
             <td class="description last"><p>輸入是否將param改為均線與現值之偏離比例(MA-現值)/現值布林值，預設false；只收true與false(不收1、0、'true'、'y'等)，非預期之輸入視為未給而改用預設</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>normBase</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>'value'</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入opt.norm為true時偏離比例之分母字串，須恰為'value'(現值，現值為0時給0；只適用於恆正之欄位)或'meanAbs'(同一視窗len根之絕對值之平均，不小於0，為0時給0；供會變號或可接近0之欄位使用，例如買量減賣量之差及其占比)，區分大小寫、只收原始字串，undefined與null視為未給(取預設'value')；給了而無效者reject <code>invalid opt.normBase: must be one of 'value', 'meanAbs'</code>(訊息不含傳入之值)；不論opt.norm之值一律檢核，opt.norm不為true時不影響輸出</p></td>
         </tr>
 
     
@@ -13800,7 +13921,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcVec.mjs.html">calcVec.mjs</a>, <a href="calcVec.mjs.html#line54">line 54</a>
+        <a href="calcVec.mjs.html">calcVec.mjs</a>, <a href="calcVec.mjs.html#line58">line 58</a>
     </li></ul></dd>
     
 
@@ -14209,6 +14330,46 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
             
 
             <td class="description last"><p>輸入是否將param改為差值對現值之比例(value[i]-value[i-len])/value[i]布林值，預設false；只收true與false(不收1、0、'true'、'y'等)，非預期之輸入視為未給而改用預設</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>normBase</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>'value'</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入opt.norm為true時偏離比例之分母字串，須恰為'value'(現值value[i]，現值為0時給0；只適用於恆正之欄位)或'meanAbs'(第i-len至i根共len+1根之絕對值之平均，不小於0，為0時給0；供會變號或可接近0之欄位使用，例如買量減賣量之差及其占比)，區分大小寫、只收原始字串，undefined與null視為未給(取預設'value')；給了而無效者reject <code>invalid opt.normBase: must be one of 'value', 'meanAbs'</code>(訊息不含傳入之值)；不論opt.norm之值一律檢核，opt.norm不為true時不影響輸出</p></td>
         </tr>
 
     
@@ -19009,7 +19170,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Sun Dec 20 2026 17:56:41 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 22 2026 11:03:06 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

@@ -222,8 +222,8 @@ let calcRangeCover = (() => {
             }
         })
 
-        //weight, 前段區間各根之權重('time'每根1、'volume'為Volumn、'range'為ln(High÷Low); K3之例外, 決定本指標之量之定義: 給了而非此三者即拋, 不改用預設, 訊息不含傳入之值; rd.strict嚴格讀取, opt只取一次; 先於資料之檢核)
-        let weight = rd.strict('weight', WEIGHT_DEF, (v) => v === 'time' || v === 'volume' || v === 'range', `one of 'time', 'volume', 'range'`)
+        //weight, 前段區間各根之權重('time'每根1、'volume'為Volumn、'range'為ln(High÷Low); K3之例外, 決定本指標之量之定義: 給了而非此三者即拋, 不改用預設, 訊息不含傳入之值; rd.strictEnum嚴格讀取, opt只取一次; 先於資料之檢核)
+        let weight = rd.strictEnum('weight', WEIGHT_DEF, ['time', 'volume', 'range'])
 
         //n
         let n = size(arr)

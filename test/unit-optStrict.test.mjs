@@ -10,7 +10,7 @@ import { genOhlc } from './unit-setup.mjs'
 
 
 //規格來源: 跨套件規格〈輸入參數之檢測機制〉§4 V4(opt 須為一般物件、只讀自有屬性、每鍵只取一次; K3 例外之鍵以嚴格讀取〔wsemi getOptReader 之 rd.strict〕讀者, opt 給了而非一般物件或不可讀即拒 `invalid opt: must be a readable object`)、K3 之例外(決定資料口徑之 opt: 給了而無效即拒)、V19(訊息固定、不含輸入值)與第 795 項
-//  P1 讀 K3 例外之鍵(opt.intervalSec、dataConvert 之 opt.keysIn、dataCalibrate 之 opt.params 與 opt.keyIn)之函數, opt 給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、原型非 Object.prototype 與 null 者、Map、Date、已撤銷之 Proxy、判型拋錯之 Proxy)即 reject `invalid opt: must be a readable object`, 先於任何計算與寫檔; 含 resolvePeriods、periodInfo、readIntervalSec、30 個 calc(calcOrig 不讀 opt)、dataConvert 之 opt 與各 method 之 optMethod、dataCalibrate 之 opt 與 optMethodInit、opt.optMethodRef
+//  P1 讀 K3 例外之鍵(opt.intervalSec、dataConvert 之 opt.keysIn、dataCalibrate 之 opt.params 與 opt.keyIn、caEma 之 opt.normBase)之函數, opt 給了而非一般物件(陣列、函數、數字、字串、布林、類別實例、原型非 Object.prototype 與 null 者、Map、Date、已撤銷之 Proxy、判型拋錯之 Proxy)即 reject `invalid opt: must be a readable object`(caEma 為同步拋錯), 先於任何計算與寫檔; 含 resolvePeriods、periodInfo、readIntervalSec、30 個 calc(calcOrig 不讀 opt)、caEma、dataConvert 之 opt 與各 method 之 optMethod、dataCalibrate 之 opt 與 optMethodInit、opt.optMethodRef
 //  P2 undefined、null、一般物件(含 Object.create(null))照常: opt.intervalSec 有效值生效、未給取預設
 //  P3 每鍵只取一次(V11): resolvePeriods、calcDirChange、periodInfo 之單次呼叫內, opt 之每個鍵只被讀取一次(共用同一個 getOptReader, 不為 intervalSec 另建讀取器而使 debug 讀兩次)
 //  P4 合法輸入之輸出不變(R-PER-02): 不另列, 見既有之 unit-calc*、unit-intervalSec、unit-optIo 等
@@ -140,6 +140,16 @@ describe('K3 例外之鍵以 rd.strict 讀取(跨套件規格 V4): opt 非一般
                 for (let [label, o] of BAD_OPTS) {
                     await expectOpt(`${k} ${label}`, () => wdt[k](arr, 'Close', o))
                 }
+            }
+        })
+
+        it('caEma(同步)之 opt 為非一般物件 ⇒ throw; 讀嚴格鍵 opt.normBase 者', async function() {
+            let vs = genOhlc(10).map((v) => ({ time: v.time, value: v.Close }))
+            for (let [label, o] of BAD_OPTS) {
+                await expectOpt(`caEma ${label}`, () => wdt.caEma(vs, 3, o))
+            }
+            for (let [label, o] of OK_OPTS) {
+                assert.ok(wdt.caEma(vs, 3, o).length > 0, `caEma ${label}`)
             }
         })
 

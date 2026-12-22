@@ -173,8 +173,8 @@ let calcBreakAge = (() => {
             cfgs.push({ period, len: cfg.len, cap: Number(cfg.cap) })
         })
 
-        //rangeSrc, 前段區間之來源(K3之例外, 決定突破之定義: 給了而非'hl'與'close'即拋, 不改用預設, 訊息不含傳入之值; rd.strict嚴格讀取, opt只取一次; 先於資料之檢核)
-        let rangeSrc = rd.strict('rangeSrc', RANGE_SRC_DEF, (v) => v === 'hl' || v === 'close', `one of 'hl', 'close'`)
+        //rangeSrc, 前段區間之來源(K3之例外, 決定突破之定義: 給了而非'hl'與'close'即拋, 不改用預設, 訊息不含傳入之值; rd.strictEnum嚴格讀取, opt只取一次; 先於資料之檢核)
+        let rangeSrc = rd.strictEnum('rangeSrc', RANGE_SRC_DEF, ['hl', 'close'])
 
         //n
         let n = size(arr)

@@ -106,10 +106,13 @@ let SITES_FEAT = [
     ['calcFlow', 'scaleMin'],
 ]
 
-//SITES_STRICT, 以 rd.strict 嚴格讀取之選項站點(K3 之例外, 決定資料口徑: 給了而無效即 reject、不改用預設, 故不入 SITES 之 K3 測試; 各選項之測試見 unit-calcBreakAge 之 B8、unit-calcRangeCover 之 C8)
+//SITES_STRICT, 以 rd.strict 系(rd.strict、rd.strictEnum)嚴格讀取之選項站點(K3 之例外, 決定資料口徑或輸出之定義: 給了而無效即 reject、不改用預設, 故不入 SITES 之 K3 測試; 各選項之測試見 unit-calcBreakAge 之 B8、unit-calcRangeCover 之 C8、unit-normBase)
 let SITES_STRICT = [
     ['calcBreakAge', 'rangeSrc'],
     ['calcRangeCover', 'weight'],
+    ['calcMa', 'normBase'],
+    ['calcEma', 'normBase'],
+    ['calcVec', 'normBase'],
 ]
 
 //OTHER_KEYS, 各 calc 於 kp、intervalSec、debug、funLog 之外所宣告之選項(由 SITES、SITES_FEAT 與 SITES_STRICT 導出; 無選項者為空陣列)
@@ -150,7 +153,7 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
 
     describe('O4 站點全集: 各 calc 讀取 opt 之鍵', function() {
 
-        it('站點表涵蓋之 calc 全為聚合匯出之 calc(31 個); 選項共 35 站(既有 calc 24 站 + 特徵族 9 站 + 嚴格讀取 2 站), 無重複', function() {
+        it('站點表涵蓋之 calc 全為聚合匯出之 calc(31 個); 選項共 38 站(既有 calc 24 站 + 特徵族 9 站 + 嚴格讀取 5 站), 無重複', function() {
             assert.strictEqual(CALCS.length, 31)
             SITES.forEach((s) => {
                 assert.ok(CALCS.includes(s.calc), `${s.calc} 不在聚合匯出內`)
@@ -163,9 +166,9 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
             })
             assert.strictEqual(SITES.length, 24)
             assert.strictEqual(SITES_FEAT.length, 9)
-            assert.strictEqual(SITES_STRICT.length, 2)
+            assert.strictEqual(SITES_STRICT.length, 5)
             let all = [...SITES.map((s) => `${s.calc}.${s.key}`), ...SITES_FEAT.map((s) => `${s[0]}.${s[1]}`), ...SITES_STRICT.map((s) => `${s[0]}.${s[1]}`)]
-            assert.strictEqual(new Set(all).size, 35)
+            assert.strictEqual(new Set(all).size, 38)
             //有宣告選項之 calc 共 18 個(既有 12 個 + 特徵族 4 個 + calcBreakAge 1 個 + calcRangeCover 1 個); 其餘 13 個(含 calcDirChange、calcDirChangeAdp、calcLinFit、calcOrig)只有 kp、intervalSec、debug、funLog
             let withOpt = CALCS.filter((c) => OTHER_KEYS[c].length > 0)
             assert.strictEqual(withOpt.length, 18)
@@ -308,11 +311,15 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
             assert.strictEqual(logs.length, 1)
             assert.strictEqual(logs[0][0], '[w-data-trade caEma] invalid opt.norm: must be a boolean, using default false')
             assert.deepStrictEqual(logs[0][1], { fn: 'w-data-trade caEma', reason: 'invalid', key: 'norm' })
-            //opt 非物件、已撤銷之 Proxy: 視為未給
+            //opt 為 undefined、null: 視為未給
+            for (let o of [undefined, null]) {
+                assert.deepStrictEqual(caEma(vs, 3, o), base)
+            }
+            //opt 非一般物件、已撤銷之 Proxy: 本函數讀嚴格鍵 opt.normBase, 故即拋(跨套件規格 V4; 其餘形狀見 unit-normBase)
             let rv = Proxy.revocable({}, {})
             rv.revoke()
-            for (let o of [undefined, null, 5, 'x', rv.proxy]) {
-                assert.deepStrictEqual(caEma(vs, 3, o), base)
+            for (let o of [5, 'x', rv.proxy]) {
+                assert.throws(() => caEma(vs, 3, o), (e) => e.message === MSG_OPT_READABLE, labelOf(o === rv.proxy ? 'revoked' : o))
             }
         })
 
@@ -424,6 +431,9 @@ describe('opt 之檢測(getOptReader 宣告; 第 688 項)', function() {
             'calcFlow.scaleMin': 10,
             'calcBreakAge.rangeSrc': 'close',
             'calcRangeCover.weight': 'volume',
+            'calcMa.normBase': 'meanAbs',
+            'calcEma.normBase': 'meanAbs',
+            'calcVec.normBase': 'meanAbs',
         }
         let validOf = (c, k) => {
             let s = SITES.find((x) => x.calc === c && x.key === k)

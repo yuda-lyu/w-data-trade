@@ -1,9 +1,12 @@
 import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
+import slice from 'lodash-es/slice.js'
+import meanBy from 'lodash-es/meanBy.js'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import pickValue from './pickValue.mjs'
 import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
+import NORM_BASES from './normBases.mjs'
 
 
 /**
@@ -22,6 +25,7 @@ import chkArr from './chkArr.mjs'
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp、opt.norm出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
  * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcVec'，含opt.kp之警告)，未給則用console.warn，預設未給
  * @param {Boolean} [opt.norm=false] 輸入是否將param改為差值對現值之比例(value[i]-value[i-len])/value[i]布林值，預設false；只收true與false(不收1、0、'true'、'y'等)，非預期之輸入視為未給而改用預設
+ * @param {String} [opt.normBase='value'] 輸入opt.norm為true時偏離比例之分母字串，須恰為'value'(現值value[i]，現值為0時給0；只適用於恆正之欄位)或'meanAbs'(第i-len至i根共len+1根之絕對值之平均，不小於0，為0時給0；供會變號或可接近0之欄位使用，例如買量減賣量之差及其占比)，區分大小寫、只收原始字串，undefined與null視為未給(取預設'value')；給了而無效者reject `invalid opt.normBase: must be one of 'value', 'meanAbs'`(訊息不含傳入之值)；不論opt.norm之值一律檢核，opt.norm不為true時不影響輸出
  * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,param}
  * @example
  *
@@ -67,8 +71,8 @@ let calcVec = (() => {
         '30day': 180, // 30 days = 180 * 4 hours
     }
 
-    //norm, 由caVecs經getOptReader讀取一次(見其處)
-    let caVec = (vs, len, norm) => {
+    //norm, normBase, 由caVecs經getOptReader讀取一次(見其處)
+    let caVec = (vs, len, norm, normBase) => {
 
         //check
         if (!isNumber(len)) {
@@ -110,6 +114,13 @@ let calcVec = (() => {
             if (norm) {
                 param = ratioVec
             }
+            if (norm && normBase === 'meanAbs') {
+
+                //mabs, 前次至現在共len+1根之絕對值平均(不小於0; 為0即各根全為0, 差值亦為0)
+                let mabs = meanBy(slice(vs, i0, i1 + 1), (v) => Math.abs(v.value))
+
+                param = mabs === 0 ? 0 : vec / mabs
+            }
 
             //r
             let r = {
@@ -135,12 +146,15 @@ let calcVec = (() => {
         //norm, opt各鍵經getOptReader讀取一次(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 布林只收true與false
         let norm = rd('norm', false, (v) => typeof v === 'boolean', 'a boolean', 'false')
 
+        //normBase, 差值比例之分母('value'為現值, 'meanAbs'為前次至現在各根之絕對值平均; K3之例外, 決定偏離比例之分母之定義: 給了而非此二者即拋, 不改用預設, 訊息不含傳入之值), 不論norm之值一律檢核
+        let normBase = rd.strictEnum('normBase', NORM_BASES[0], NORM_BASES)
+
         //rrs
         let rrs = []
         eachPeriod(kp, (len, period) => {
 
             //caVec
-            let rs = caVec(vs, len, norm)
+            let rs = caVec(vs, len, norm, normBase)
 
             //push
             rrs.push({

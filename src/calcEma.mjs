@@ -3,6 +3,7 @@ import pickValue from './pickValue.mjs'
 import caEma from './caEma.mjs'
 import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
+import NORM_BASES from './normBases.mjs'
 
 
 /**
@@ -23,6 +24,7 @@ import chkArr from './chkArr.mjs'
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.kp、opt.norm出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
  * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcEma'，含opt.kp之警告)，未給則用console.warn，預設未給
  * @param {Boolean} [opt.norm=false] 輸入是否將param改為EMA與現值之偏離比例(EMA-現值)/現值布林值，預設false；只收true與false(不收1、0、'true'、'y'等)，非預期之輸入視為未給而改用預設
+ * @param {String} [opt.normBase='value'] 輸入opt.norm為true時偏離比例之分母字串，須恰為'value'(現值，現值為0時給0；只適用於恆正之欄位)或'meanAbs'(絕對值之EMA，種子與平滑係數同EMA，不小於0，為0時給0；供會變號或可接近0之欄位使用，例如買量減賣量之差及其占比)，區分大小寫、只收原始字串，undefined與null視為未給(取預設'value')；給了而無效者reject `invalid opt.normBase: must be one of 'value', 'meanAbs'`(訊息不含傳入之值)；不論opt.norm之值一律檢核，opt.norm不為true時不影響輸出
  * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,param}(第1筆種子值僅含{time,param}，其後各筆另含{value,diff,ratio})
  * @example
  *
@@ -63,12 +65,15 @@ let calcEma = (() => {
         //norm, opt各鍵經getOptReader讀取一次(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 布林只收true與false, 讀得之值交caEma(其再檢測為有效, 不重複警告)
         let norm = rd('norm', false, (v) => typeof v === 'boolean', 'a boolean', 'false')
 
+        //normBase, 偏離比例之分母('value'為現值, 'meanAbs'為絕對值之EMA; K3之例外, 決定偏離比例之分母之定義: 給了而非此二者即拋, 不改用預設, 訊息不含傳入之值), 不論norm之值一律檢核
+        let normBase = rd.strictEnum('normBase', NORM_BASES[0], NORM_BASES)
+
         //rrs
         let rrs = []
         eachPeriod(kp, (len, period) => {
 
             //caEma
-            let rs = caEma(vs, len, { norm })
+            let rs = caEma(vs, len, { norm, normBase })
 
             //push
             rrs.push({
