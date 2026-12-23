@@ -207,7 +207,7 @@ let writeSeries = (fp, vs) => {
  *
  * 若opt.funAddKeysIn為函式，會先逐筆對arrOhlc呼叫該函式(可回傳Promise)以轉換/擴增輸入資料
  * 對keysIn(輸入計算所用數值欄位名稱)與methods(指標方法設定)做雙層迴圈，各methods[i]需含method(對應kp之鍵)、deals(輸出設定陣列)、optMethod(傳入calc函式之opt，可選，預設{})
- * 呼叫kp[method](arr,keyIn,optMethod)取得rrs(各期{period,len,vs}結果)後，對每個deal依其keyOut取值並以(值-avg)/std正規化，若deal.keyIn有指定則僅處理keyIn相符者，其餘略過
+ * 呼叫kp[method](arr,keyIn,optMethod)取得rrs(各期{period,len,vs}結果)後，對每個deal依其keyOut取值並以(值-avg)/std正規化，若deal.keyIn有指定則僅處理keyIn相符者，其餘略過(deal.keyIn於本次呼叫只讀一次，同一deal物件重複出現者亦同，是否處理與比對皆用讀得之值)
  * deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別標籤(即各期之period)、值為{avg,std}：某期別於byPeriod有自己之鍵(自有且可列舉者，與檢核所走訪之鍵相同)者用其avg與std正規化，否則用nm.avg與nm.std；byPeriod之各鍵與各值於檢核時只讀取一次(讀取拋錯視為無效)，其後正規化用檢核時讀得之值；未給byPeriod時行為與既有相同
  * 除非opt.denyOutput為true，否則會將各期正規化後之序列以檔名`${cointpe}_${keyKind}_${keyIn}_${keyOut}_${method}_${period}.json`寫入fdSelfData資料夾(不存在時建立)
  * 組成檔名之各段(cointpe、keyKind、keysIn之元素、各methods[i].method、會處理之deal之keyOut、各期之period)須可作為檔名之一段(wsemi之chkPath之segment，固定套Windows之嚴格規則而不依執行環境，同一值於各平台之結果相同)：非空字串、不含NUL字元、不含'/'與反斜線、不為'.'與'..'、不含控制字元(0x00~0x1F)與`&lt; > : " | ? *`(冒號含磁碟機代號，如'D:')、尾端非點或空白、不為Windows保留裝置名(CON、PRN、AUX、NUL、COM0~COM9、LPT0~LPT9等，大小寫不分，含加副檔名者如'nul.txt')(空白、中文、'..'起首之一般名稱可用，如'..a'與'a b')；period須為非空字串或有限數(含bigint，以其字串檢核)。period以外各段於任何計算(含opt.funAddKeysIn與calc)與寫檔前檢核；period於該次calc回傳後、寫出其任何檔前檢核(先前之calc已寫出之檔保留)；opt.denyOutput為true時亦檢核。不合即reject chkPath之說明字串(格式`invalid &lt;名稱>: must …`，名稱依位置為`cointpe`、`keyKind`、`opt.keysIn[i]`、`methods[i].method`、`deal.keyOut`、`methods[i].result[j].period`，i、j為索引；非字串或空字串為`must be a non-empty string`，含NUL為`must not contain a NUL character`，其餘為`must be a single file or folder name (no path separators, not '.' or '..', no control characters or &lt;>:"|?*, no trailing dot or space, not a Windows reserved device name)`；訊息不含輸入值)。method、deals、keyOut與period各以檢核時讀得之值使用。寫每檔前另以wsemi之isPathInside確認組好之完整路徑位於fdSelfData內，否則reject `invalid output file: must be inside fdSelfData`
@@ -348,8 +348,9 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
         keysIn = keysInSnap
     }
     let intervalSecFirst = null
+    let keyIns = new Map() //deal => keyIn(檢核時讀得之原值; 每個deal物件只讀取一次)
     let snaps = new Map() //deal => { keyOut, avg, std, byPeriod }(檢核時讀得且已檢核之值; 每個deal物件只讀取一次)
-    let plans = [] //依methods次序之{ method, deals, om }, 皆為檢核時讀得者; 計算與寫檔只用此清單(檢測之值即使用之值: method與keyOut組成輸出檔名)
+    let plans = [] //依methods次序之{ method, deals, om }, 皆為檢核時讀得者(deals為會處理之deal之{ keyIn, keyOut, avg, std, byPeriod }); 計算與寫檔只用此清單(檢測之值即使用之值: method、keyIn與keyOut組成輸出檔名或決定是否處理)
     let omSnaps = new Map() //optMethod物件 => 快照(snapOpt: 同一物件於本次呼叫只建一份, 各鍵只讀使用端物件一次)
     each(methods, (m, i) => {
 
@@ -383,10 +384,14 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
         }
 
         //check, 各deal
+        let picked = [] //本method會處理之deal
         each(deals, (deal) => {
 
-            //_keyIn
-            let _keyIn = get(deal, 'keyIn')
+            //_keyIn, 同一deal物件只讀取一次
+            if (!keyIns.has(deal)) {
+                keyIns.set(deal, get(deal, 'keyIn'))
+            }
+            let _keyIn = keyIns.get(deal)
 
             //check, 有指定keyIn且不在keysIn內者不會被處理
             if (isestr(_keyIn) &amp;&amp; !keysIn.includes(_keyIn)) {
@@ -430,6 +435,9 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
                 snaps.set(deal, { keyOut, avg: a.v, std: s.v, byPeriod: snap })
             }
 
+            //picked
+            picked.push({ keyIn: _keyIn, ...snaps.get(deal) })
+
         })
 
         //om, optMethod只讀一次, 一般物件取快照(其後之檢核與計算皆用快照, 同一鍵不再讀使用端物件)
@@ -448,7 +456,7 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
         }
 
         //plans
-        plans.push({ method, deals: Array.from(deals), om })
+        plans.push({ method, deals: picked, om })
 
     })
 
@@ -545,10 +553,8 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
                 j++
             })
 
-            await pmSeries(deals, async(deal) => {
-
-                //_keyIn
-                let _keyIn = get(deal, 'keyIn')
+            //keyIn(_keyIn)、keyOut、avg、std、byPeriod, 各檢核已於上方先行完成(先於任何計算與寫檔), 此處只用檢核時取得之快照(不再讀取呼叫端之物件); 未給avg與std為0與1, 未給byPeriod(null與undefined)為null
+            await pmSeries(deals, async({ keyIn: _keyIn, keyOut, avg, std, byPeriod }) => {
 
                 //check
                 if (isestr(_keyIn)) { //若有指定keyIn才比對
@@ -556,9 +562,6 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
                         return
                     }
                 }
-
-                //keyOut、avg、std、byPeriod, 各檢核已於上方先行完成(先於任何計算與寫檔), 此處只用檢核時取得之快照(不再讀取呼叫端之物件); 未給avg與std為0與1, 未給byPeriod(null與undefined)為null
-                let { keyOut, avg, std, byPeriod } = snaps.get(deal)
 
                 //funOut
                 let funOut = (v, vs, ps) => {
@@ -651,7 +654,7 @@ export default dataConvert
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 22 2026 16:49:02 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 20:31:54 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

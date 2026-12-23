@@ -45,14 +45,13 @@
     
     <section>
         <article>
-            <pre class="prettyprint source linenums"><code>import isNumber from 'lodash-es/isNumber.js'
-import size from 'lodash-es/size.js'
+            <pre class="prettyprint source linenums"><code>import size from 'lodash-es/size.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import diviProt from './diviProt.mjs'
-import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
+import { resolvePeriodsBy, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum, { isNonFiniteNum } from './isFiniteNum.mjs'
+import isFiniteNum from './isFiniteNum.mjs'
 
 
 /**
@@ -72,11 +71,11 @@ import isFiniteNum, { isNonFiniteNum } from './isFiniteNum.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcIchimoku.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；Close之讀到者須為有限數值，High、Low為數值型而非有限(NaN、±Infinity)者亦reject(訊息`invalid arr[i].&lt;欄位>: must be a finite number`；High、Low之其他型別不檢核)
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject `invalid arr[i].&lt;欄位>: must be a finite number`，i為該根之索引)，某期資料根數不足startIdx+1時該期不讀任何欄位。掃描次序(每期依週期表之次序)：先自第0根起逐根依High、Low之次序檢核全部根，全部通過後才依索引檢核輸出根(自startIdx起)之Close
  * @param {String} key 輸入計算所用數值欄位名稱字串，例如'Close'(僅供介面一致性，本函式實際計算取用High/Low/Close)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
- * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject `invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers`
+ * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為{ tenkan, kijun, senkouB }參數物件(三者皆為至少1之整數根數，數字字串轉為數值，不可缺)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、值為正整數、參數物件缺任一欄、任一根數欄給了而非正整數)即reject `invalid opt.kp: must be an object of { tenkan, kijun, senkouB } with positive integers`
  * @param {Boolean} [opt.debug=false] 輸入是否於下列數值選項出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
  * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcIchimoku')，未給則用console.warn，預設未給
  * @param {Number|String} [opt.plusClose=0] 輸入偏移Close之量，用於穩定cloudDistMod、cloudThickMod、tkDiffMod之分母，須為有效數字(有限數值或數字字串，數字字串轉為數值使用)，預設0，非預期之輸入(含NaN、Infinity、非數字字串、布林、物件)視為未給而改用預設
@@ -152,6 +151,9 @@ let calcIchimoku = (() => {
         '30day': { tenkan: 31, kijun: 90, senkouB: 180 },
     }
 
+    //KP_RULE, opt.kp之訊息與值之限制: 各期須為{ tenkan, kijun, senkouB }參數物件(chkKp已保證給了之三欄為至少1之整數並將數字字串轉為數值, 故缺欄者之值為undefined、正整數之值亦然)
+    let KP_RULE = { desc: 'an object of { tenkan, kijun, senkouB } with positive integers', ok: (cfg) => Number.isInteger(cfg.tenkan) &amp;&amp; Number.isInteger(cfg.kijun) &amp;&amp; Number.isInteger(cfg.senkouB) }
+
 
     //hhll: 取得 arr[startIdx..endIdx] (inclusive) 之 (max High + min Low) / 2
     let hhll = (arr, startIdx, endIdx, kHigh, kLow) => {
@@ -181,17 +183,6 @@ let calcIchimoku = (() => {
     //    t 與 k 同步偏移, 維持 (t-k) 之 sign, 但讓兩者基準遠離 0 → 比例變化變平緩
     let caIchimoku = (arr, tenkan, kijun, senkouB, o) => {
 
-        //check
-        if (!isNumber(tenkan)) {
-            throw new Error(`tenkan is not a number`)
-        }
-        if (!isNumber(kijun)) {
-            throw new Error(`kijun is not a number`)
-        }
-        if (!isNumber(senkouB)) {
-            throw new Error(`senkouB is not a number`)
-        }
-
         let { plusClose, plusCloudMid, plusBandWidth, plusTenkans } = o
 
         //n
@@ -211,12 +202,12 @@ let calcIchimoku = (() => {
         let kLow = 'Low'
         let kClose = 'Close'
 
-        //check, High、Low為數值型而非有限(NaN、±Infinity)即拒(其餘型別照舊; 先於滑動窗之取極值, 以免非有限值混入各線)
+        //check, 全部根之High、Low須為有限數值(先於滑動窗之取極值, 以免非數值或非有限值混入各線)
         for (let j = 0; j &lt; n; j++) {
-            if (isNonFiniteNum(arr[j][kHigh])) {
+            if (!isFiniteNum(arr[j][kHigh])) {
                 throw new Error(`invalid arr[${j}].High: must be a finite number`)
             }
-            if (isNonFiniteNum(arr[j][kLow])) {
+            if (!isFiniteNum(arr[j][kLow])) {
                 throw new Error(`invalid arr[${j}].Low: must be a finite number`)
             }
         }
@@ -317,7 +308,7 @@ let calcIchimoku = (() => {
         //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用)
         //rd, opt之讀取器(opt之每個鍵單次呼叫只取一次: resolvePeriods之opt.intervalSec、opt.kp與本函數之選項共用同一個, opt.debug與opt.funLog只讀一次)
         let rd = getOptReader('w-data-trade calcIchimoku', opt)
-        let kp = resolvePeriods(KP, opt, rd)
+        let kp = resolvePeriodsBy(KP, opt, rd, KP_RULE)
 
         //o, opt各鍵經getOptReader讀取一次(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用
         let isNum = (v) => isenum(v)
@@ -382,7 +373,7 @@ export default calcIchimoku
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 22 2026 16:49:02 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 20:31:54 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

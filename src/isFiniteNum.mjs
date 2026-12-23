@@ -6,9 +6,4 @@ import isNumber from 'lodash-es/isNumber.js'
 let isFiniteNum = (v) => Number.isFinite(v) || (isNumber(v) && isFinite(v))
 
 
-//isNonFiniteNum, 數值型而非有限(NaN、±Infinity); 供原本不檢型別之欄位(calcKlr之Open、High、Low、Close與calcIchimoku之High、Low)只拒此類, 其餘型別照舊
-let isNonFiniteNum = (v) => isNumber(v) && !isFinite(v)
-
-
-export { isNonFiniteNum }
 export default isFiniteNum

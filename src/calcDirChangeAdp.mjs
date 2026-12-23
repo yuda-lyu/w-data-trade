@@ -1,8 +1,7 @@
 import isNumber from 'lodash-es/isNumber.js'
 import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
-import isenum from 'wsemi/src/isenum.mjs'
-import { resolvePeriodsBy, eachPeriod } from './resolvePeriods.mjs'
+import { resolvePeriodsBy, KP_RULE_LEN_MULT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
 
 
@@ -76,9 +75,6 @@ let calcDirChangeAdp = (() => {
     let KP = { //內建週期表(值為{ len, mult }: len為根數, mult為門檻倍數; 標籤以每根4hr寫定: '14day'=84根), 實際週期表由resolvePeriods依opt.intervalSec(根數與倍數不變、標籤換算)或opt.kp決定
         '14day': { len: 84, mult: 1 },
     }
-
-    //KP_RULE, opt.kp之訊息與值之限制: 各期須為{ len, mult }參數物件; len為整數(chkKp已保證給了之len為至少1之整數並將數字字串轉為數值, 故正整數之值與缺len者之len為undefined), mult為有限且大於0之數值或數字字串
-    let KP_RULE = { desc: 'an object of { len, mult } with a positive integer len and a positive number mult', ok: (cfg) => Number.isInteger(cfg.len) && isenum(cfg.mult) && Number(cfg.mult) > 0 }
 
     //caDirChangeAdp, rr為各根之振幅比(High-Low)/Close, cl為各根之Close(皆已檢核), 傳回該期之vs
     let caDirChangeAdp = (arr, rr, cl, len, mult) => {
@@ -176,7 +172,7 @@ let calcDirChangeAdp = (() => {
     let caDirChangeAdps = (arr, opt = {}) => {
 
         //kp, 週期表(opt.intervalSec根數與倍數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用, 給了而無效或值不適用本指標即拋; opt.intervalSec無效即拋)
-        let kp = resolvePeriodsBy(KP, opt, null, KP_RULE)
+        let kp = resolvePeriodsBy(KP, opt, null, KP_RULE_LEN_MULT)
 
         //cfgs
         let cfgs = []

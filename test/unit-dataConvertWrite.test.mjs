@@ -728,6 +728,36 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             assert.deepStrictEqual(ls(fd), ['fx', 'gx'].flatMap((m) => ['a', 'b', 'c'].map((p) => fnOf(p, m))).sort())
         })
 
+        it('keyIn 為存取器(第 2 次起回傳另一個 keysIn 內之值): 比對與檔名用第 1 次讀得之值, 兩個 keyIn、兩個 method 共用同一 deal 之全程只讀 1 次', async function() {
+            let fd = fresh()
+            let deal = { keyOut: 'X', nm: { avg: 1, std: 2 } }
+            let sKeyIn = flip(deal, 'keyIn', 'k1', 'k2')
+            let rs = await callNames(fd, { methods: [{ method: 'fx', deals: [deal] }, { method: 'gx', deals: [deal] }], opt: { keysIn: ['k1', 'k2'] } })
+            assert.deepStrictEqual(rs.map((r) => [r.method, r.keyIn]), [['fx', 'k1'], ['gx', 'k1']])
+            assert.deepStrictEqual(ls(fd), ['fx', 'gx'].flatMap((m) => ['a', 'b', 'c'].map((p) => fnOf(p, m, 'k1'))).sort())
+            assert.strictEqual(sKeyIn.n, 1)
+        })
+
+        it('keyIn 第 1 次讀得不在 keysIn 內(不處理、不檢核), 其後回傳 keysIn 內之值: 仍不處理', async function() {
+            let fd = fresh()
+            let skipped = { nm: 'not-checked' }
+            let sKeyIn = flip(skipped, 'keyIn', 'zzz', 'k1')
+            let kept = { keyOut: 'X', nm: { avg: 1, std: 2 } }
+            let rs = await callNames(fd, { methods: [{ method: 'fx', deals: [skipped, kept] }] })
+            assert.deepStrictEqual(rs.map((r) => [r.method, r.keyIn]), [['fx', 'k1']])
+            assert.deepStrictEqual(ls(fd), ['a', 'b', 'c'].map((p) => fnOf(p)).sort())
+            assert.strictEqual(sKeyIn.n, 1)
+        })
+
+        it('keyIn 第 1 次讀得未給(處理全部 keyIn), 其後回傳 keysIn 外之值: 仍處理全部 keyIn', async function() {
+            let fd = fresh()
+            let deal = { keyOut: 'X', nm: { avg: 1, std: 2 } }
+            let sKeyIn = flip(deal, 'keyIn', undefined, 'zzz')
+            let rs = await callNames(fd, { methods: [{ method: 'fx', deals: [deal] }], opt: { keysIn: ['k1', 'k2'] } })
+            assert.deepStrictEqual(rs.map((r) => r.keyIn), ['k1', 'k2'])
+            assert.strictEqual(sKeyIn.n, 1)
+        })
+
         it('檢核後(funAddKeysIn 執行時)於 methods、deals 增加元素: 不處理新增者', async function() {
             let d = fresh()
             let fd = path.join(d, 'out')

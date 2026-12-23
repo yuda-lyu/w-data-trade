@@ -3,10 +3,10 @@ import wdt from '../src/WDataTrade.mjs'
 import { genOhlc } from './unit-setup.mjs'
 
 
-//規格來源: K線欄位之值須為有限數(isNumber且有限); NaN、Infinity、-Infinity不得傳入遞迴與累加而使輸出靜默成NaN／Infinity
-//站點全集: 聚合匯出之每個calc, 其讀取之欄位於執行期以原始資料之屬性存取記錄盤點(非手抄清單); 每個calc × 欄位 × 三值 × 首中末根逐格有案
+//規格來源: K線欄位之值須為有限數(isNumber且有限); NaN、Infinity、-Infinity、null、undefined、數字字串與缺欄一律不得進入運算(不靜默成NaN／Infinity、亦不發生字串相加)
+//站點全集: 聚合匯出之每個calc, 其讀取之欄位於執行期以原始資料之屬性存取記錄盤點(非手抄清單); 每個calc × 欄位 × 七值 × 首中末根逐格有案
 //判準(逐格): 原始資料上該列該欄曾被讀取者須reject; 未曾讀取者(如僅作前一根之首根High)輸出須與原始資料逐位相同
-//例外(另有既定行為者): calcEma、calcMa、calcVec經pickValue取值(NaN略過該根; ±Infinity依量級上限拋錯), calcMacd之NaN為invalid data, calcOrig為原值複製不檢核
+//刻意不套(各有既定行為者): calcEma、calcMa、calcVec經pickValue取值(非數值〔NaN、null、undefined、缺欄〕略過該根, 數字字串照收, ±Infinity依量級上限拋錯), calcMacd經pickValue取值(略過之根使序列出現缺值而報invalid data, 數字字串照收, ±Infinity同上), calcOrig為原值複製不檢核
 
 
 let CALCS = Object.keys(wdt).filter((k) => /^calc[A-Z]/.test(k)).sort()
@@ -17,7 +17,9 @@ let PER_ROW = ['calcAdx', 'calcAtr', 'calcAts', 'calcBbpb', 'calcCandle', 'calcC
 let N = 420
 let BASE = genOhlc(N)
 let POS = [['首根', 0], ['中段', Math.floor(N / 2)], ['末根', N - 1]]
-let BAD = [NaN, Infinity, -Infinity]
+let MISSING = Symbol('missing') //缺欄
+let BAD = [NaN, Infinity, -Infinity, null, undefined, '5', MISSING]
+let nameOf = (v) => (v === MISSING ? '缺欄' : typeof v === 'string' ? `'${v}'` : String(v))
 
 let hasNonFinite = (rs) => rs.some((r) => r.vs.some((v) => Object.values(v).some((x) => typeof x === 'number' && !Number.isFinite(x))))
 
@@ -38,7 +40,16 @@ let recordReads = async (calc) => {
     return { reads, fields: [...fields].sort() }
 }
 
-let inject = (pos, f, v) => BASE.map((o, i) => (i === pos ? { ...o, [f]: v } : o))
+let inject = (pos, f, v) => BASE.map((o, i) => {
+    if (i !== pos) {
+        return o
+    }
+    let r = { ...o, [f]: v }
+    if (v === MISSING) {
+        delete r[f]
+    }
+    return r
+})
 
 let msgOf = async (fn) => {
     try {
@@ -51,7 +62,7 @@ let msgOf = async (fn) => {
 }
 
 
-describe('K線欄位之NaN、±Infinity: 全部calc × 讀取之欄位 × 三值 × 首中末根', function() {
+describe('K線欄位之非有限數值: 全部calc × 讀取之欄位 × 七值 × 首中末根', function() {
 
     it('站點全集: 聚合匯出之calc共31個', function() {
         assert.strictEqual(CALCS.length, 31)
@@ -68,12 +79,12 @@ describe('K線欄位之NaN、±Infinity: 全部calc × 讀取之欄位 × 三值
             for (let f of fields) {
                 for (let v of BAD) {
                     for (let [pn, pos] of POS) {
-                        let at = `${calc} ${f}=${String(v)} ${pn}`
+                        let at = `${calc} ${f}=${nameOf(v)} ${pn}`
                         let arr = inject(pos, f, v)
                         if (calc === 'calcOrig') {
                             let rs = await wdt[calc](arr, 'Close', {})
                             //calcOrig原樣複製輸入值為param(其JSDoc), 不做合法性篩選
-                            assert.ok(Object.is(rs[0].vs[pos].param, v), at)
+                            assert.ok(Object.is(rs[0].vs[pos].param, v === MISSING ? undefined : v), at)
                             continue
                         }
                         let msg = await msgOf(async () => wdt[calc](arr, 'Close', {}))
@@ -82,20 +93,31 @@ describe('K線欄位之NaN、±Infinity: 全部calc × 讀取之欄位 × 三值
                             assert.strictEqual(JSON.stringify(await wdt[calc](arr, 'Close', {})), base, at)
                             continue
                         }
+                        let overLimit = v === Infinity || v === -Infinity //pickValue之量級上限
+                        let skipped = !overLimit && v !== '5' //pickValue略過(NaN、null、undefined、缺欄), '5'照收
                         if (PICK.includes(calc)) {
-                            if (Number.isNaN(v)) {
-                                assert.strictEqual(msg, null, at)
-                                assert.strictEqual(hasNonFinite(await wdt[calc](arr, 'Close', {})), false, at)
-                            }
-                            else {
+                            if (overLimit) {
                                 assert.strictEqual(msg, `invalid arr[${pos}][key]: must be a number with an absolute value of at most 1e15`, at)
                                 nRej++
+                            }
+                            else {
+                                assert.strictEqual(msg, null, at)
+                                assert.strictEqual(hasNonFinite(await wdt[calc](arr, 'Close', {})), false, at)
                             }
                             continue
                         }
                         if (calc === 'calcMacd') {
-                            assert.strictEqual(msg, Number.isNaN(v) ? 'invalid data' : `invalid arr[${pos}][key]: must be a number with an absolute value of at most 1e15`, at)
-                            nRej++
+                            if (overLimit) {
+                                assert.strictEqual(msg, `invalid arr[${pos}][key]: must be a number with an absolute value of at most 1e15`, at)
+                                nRej++
+                            }
+                            else if (skipped) {
+                                assert.strictEqual(msg, 'invalid data', at)
+                                nRej++
+                            }
+                            else {
+                                assert.strictEqual(msg, null, at)
+                            }
                             continue
                         }
                         assert.ok(msg !== null, `${at} 應reject(否則非有限值傳入輸出)`)
@@ -149,8 +171,14 @@ describe('K線欄位之NaN、±Infinity: 全部calc × 讀取之欄位 × 三值
         let kps = { calcAtr: { x: 3 }, calcKeltner: { x: { len: 3, mult: 1.5 } } }
         for (let calc of Object.keys(kps)) {
             for (let v of BAD) {
-                let arr = genOhlc(4).map((o, i) => (i === 3 ? { ...o, Close: v } : o))
-                await assert.rejects(async () => wdt[calc](arr, 'Close', { kp: kps[calc] }), { message: 'invalid arr[3].Close: must be a finite number' }, `${calc} ${v}`)
+                let arr = genOhlc(4)
+                if (v === MISSING) {
+                    delete arr[3].Close
+                }
+                else {
+                    arr[3] = { ...arr[3], Close: v }
+                }
+                await assert.rejects(async () => wdt[calc](arr, 'Close', { kp: kps[calc] }), { message: 'invalid arr[3].Close: must be a finite number' }, `${calc} ${nameOf(v)}`)
             }
         }
     })
@@ -177,10 +205,69 @@ describe('K線欄位之NaN、±Infinity: 全部calc × 讀取之欄位 × 三值
         await assert.rejects(async () => wdt.calcDonchian(arr, 'Close', {}), { message: 'invalid arr[5].Low: must be a finite number' })
     })
 
-    //現行行為(改前即然, 本輪只拒NaN、±Infinity): 下列欄位之字串不檢, 列入待主控裁示
-    it('現行行為: calcKlr之Open為數字字串照舊不拒', async function() {
-        let msg = await msgOf(async () => wdt.calcKlr(inject(3, 'Open', '5'), 'Close', {}))
-        assert.strictEqual(msg, null)
+    it('calcKlr、calcCandle(首根)、calcIchimoku、calcAtr(末根): 原本照收之字串、null、缺欄亦拒(訊息含欄名與該根索引)', async function() {
+        let at = Math.floor(N / 2)
+        await assert.rejects(async () => wdt.calcKlr(inject(3, 'Open', '5'), 'Close', {}), { message: 'invalid arr[3].Open: must be a finite number' })
+        await assert.rejects(async () => wdt.calcKlr(inject(at, 'High', null), 'Close', {}), { message: `invalid arr[${at}].High: must be a finite number` })
+        await assert.rejects(async () => wdt.calcKlr(inject(at, 'Low', MISSING), 'Close', {}), { message: `invalid arr[${at}].Low: must be a finite number` })
+        await assert.rejects(async () => wdt.calcKlr(inject(N - 1, 'Close', undefined), 'Close', {}), { message: `invalid arr[${N - 1}].Close: must be a finite number` })
+        await assert.rejects(async () => wdt.calcCandle(inject(0, 'Open', MISSING), 'Close', {}), { message: 'invalid arr[0].Open: must be a finite number' })
+        await assert.rejects(async () => wdt.calcCandle(inject(0, 'Close', '5'), 'Close', {}), { message: 'invalid arr[0].Close: must be a finite number' })
+        await assert.rejects(async () => wdt.calcIchimoku(inject(at, 'High', '5'), 'Close', {}), { message: `invalid arr[${at}].High: must be a finite number` })
+        await assert.rejects(async () => wdt.calcIchimoku(inject(0, 'Low', null), 'Close', {}), { message: 'invalid arr[0].Low: must be a finite number' })
+        await assert.rejects(async () => wdt.calcAtr(inject(N - 1, 'Close', '5'), 'Close', {}), { message: `invalid arr[${N - 1}].Close: must be a finite number` })
+        await assert.rejects(async () => wdt.calcAtr(inject(N - 1, 'Close', MISSING), 'Close', {}), { message: `invalid arr[${N - 1}].Close: must be a finite number` })
+    })
+
+})
+
+
+//掃描次序: 多處不合時, 先回報者由各calc之掃描次序決定(寫於各calc之JSDoc)
+describe('K線欄位之掃描次序: 首個不合者', function() {
+
+    let mk = (n, edits) => genOhlc(n).map((o, i) => ({ ...o, ...edits[i] }))
+    let msg = (i, f) => ({ message: `invalid arr[${i}].${f}: must be a finite number` })
+
+    it('calcAtr: 逐根(i起自1)依High(i)、Low(i)、Close(i-1), 全部通過後才檢末根Close', async function() {
+        let run = async (edits) => wdt.calcAtr(mk(8, edits), 'Close', { kp: { x: 3 } })
+        await assert.rejects(run({ 2: { High: NaN, Low: NaN }, 1: { Close: NaN } }), msg(2, 'High'))
+        await assert.rejects(run({ 2: { Low: NaN }, 1: { Close: NaN } }), msg(2, 'Low'))
+        await assert.rejects(run({ 1: { Close: NaN }, 3: { High: NaN } }), msg(1, 'Close'))
+        await assert.rejects(run({ 7: { Close: NaN }, 6: { High: NaN } }), msg(6, 'High'))
+        await assert.rejects(run({ 7: { Close: NaN } }), msg(7, 'Close'))
+        await assert.rejects(run({ 3: { Close: NaN }, 7: { Close: NaN } }), msg(3, 'Close'))
+    })
+
+    it('calcCandle: 第0根依Open、High、Low、Close, 其後自第1根起逐根依同一次序', async function() {
+        let run = async (edits) => wdt.calcCandle(mk(4, edits), 'Close', {})
+        await assert.rejects(run({ 0: { Open: NaN, High: NaN } }), msg(0, 'Open'))
+        await assert.rejects(run({ 0: { High: NaN, Low: NaN } }), msg(0, 'High'))
+        await assert.rejects(run({ 0: { Low: NaN, Close: NaN } }), msg(0, 'Low'))
+        await assert.rejects(run({ 0: { Close: NaN }, 1: { Open: NaN } }), msg(0, 'Close'))
+        await assert.rejects(run({ 2: { High: NaN }, 3: { Open: NaN } }), msg(2, 'High'))
+        await assert.rejects(run({ 2: { Open: NaN, High: NaN } }), msg(2, 'Open'))
+    })
+
+    it('calcIchimoku: 全部根之High、Low(逐根High先Low)通過後才檢輸出根之Close', async function() {
+        let kp = { x: { tenkan: 2, kijun: 3, senkouB: 4 } }
+        let run = async (edits) => wdt.calcIchimoku(mk(12, edits), 'Close', { kp })
+        //startIdx = max(2*3-1, 3+4-1) = 6
+        await assert.rejects(run({ 6: { Close: NaN }, 9: { High: NaN } }), msg(9, 'High'))
+        await assert.rejects(run({ 6: { Close: NaN }, 9: { Low: NaN } }), msg(9, 'Low'))
+        await assert.rejects(run({ 4: { High: NaN, Low: NaN } }), msg(4, 'High'))
+        await assert.rejects(run({ 2: { Low: NaN }, 4: { High: NaN } }), msg(2, 'Low'))
+        await assert.rejects(run({ 8: { Close: NaN }, 10: { Close: NaN } }), msg(8, 'Close'))
+        //startIdx之前之Close不讀
+        let rs = await run({ 5: { Close: NaN } })
+        assert.strictEqual(rs[0].vs.length, 6)
+    })
+
+    it('calcKlr: 自第0根起逐根依Open、High、Low、Close', async function() {
+        let run = async (edits) => wdt.calcKlr(mk(4, edits), 'Close', {})
+        await assert.rejects(run({ 0: { Open: NaN, High: NaN } }), msg(0, 'Open'))
+        await assert.rejects(run({ 0: { High: NaN, Low: NaN } }), msg(0, 'High'))
+        await assert.rejects(run({ 0: { Low: NaN, Close: NaN } }), msg(0, 'Low'))
+        await assert.rejects(run({ 0: { Close: NaN }, 1: { Open: NaN } }), msg(0, 'Close'))
     })
 
 })

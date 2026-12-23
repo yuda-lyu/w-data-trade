@@ -1,11 +1,10 @@
-import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import diviProt from './diviProt.mjs'
-import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
+import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum, { isNonFiniteNum } from './isFiniteNum.mjs'
+import isFiniteNum from './isFiniteNum.mjs'
 
 
 /**
@@ -17,11 +16,11 @@ import isFiniteNum, { isNonFiniteNum } from './isFiniteNum.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcAtr.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)，不讀到之根不檢核
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`，i為該根之索引)，不讀到之根不檢核(第0根之High、Low不讀；資料筆數小於len+1之期不讀任何欄位)。掃描次序(每期依週期表之次序)：先自第1根起逐根依High(第i根)、Low(第i根)、Close(第i-1根)之次序，全部通過後才檢核末根之Close
  * @param {String} key 輸入計算所用數值欄位名稱字串，本指標固定讀取High/Low/Close欄位，key目前未被使用，僅為與其他指標介面一致而保留
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
- * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject `invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers`
+ * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject `invalid opt.kp: must be an object of positive integers`
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.plusClose出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
  * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcAtr')，未給則用console.warn，預設未給
  * @param {Number|String} [opt.plusClose=0] 輸入偏移close以穩定atrRatioMod分母之數值，須為有效數字(有限數值或數字字串，數字字串轉為數值使用)，預設0，非預期之輸入(含NaN、Infinity、非數字字串、布林、物件)視為未給而改用預設
@@ -67,11 +66,6 @@ let calcAtr = (() => {
     //  atrRatioMod = atr / (c + plusClose), 用 diviProt 額外保護 |分母| < 0.00001 之邊界
     //  atr 本身 ≥0 不需偏移
     let caAtr = (arr, len, plusClose) => {
-
-        //check
-        if (!isNumber(len)) {
-            throw new Error(`len is not a number`)
-        }
 
         //n
         let n = size(arr)
@@ -128,8 +122,8 @@ let calcAtr = (() => {
         {
             let close = arr[len][kClose]
 
-            //check, 現值之Close(末根未經上列之cPrev檢核): 數值型而非有限即拒
-            if (isNonFiniteNum(close)) {
+            //check, 現值之Close(末根未經上列之cPrev檢核)須為有限數值
+            if (!isFiniteNum(close)) {
                 throw new Error(`invalid arr[${len}].Close: must be a finite number`)
             }
             let atr = atrPrev
@@ -160,8 +154,8 @@ let calcAtr = (() => {
 
             let close = arr[i][kClose]
 
-            //check, 現值之Close(末根未經上列之cPrev檢核): 數值型而非有限即拒
-            if (isNonFiniteNum(close)) {
+            //check, 現值之Close(末根未經上列之cPrev檢核)須為有限數值
+            if (!isFiniteNum(close)) {
                 throw new Error(`invalid arr[${i}].Close: must be a finite number`)
             }
 
@@ -201,7 +195,7 @@ let calcAtr = (() => {
         //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用)
         //rd, opt之讀取器(opt之每個鍵單次呼叫只取一次: resolvePeriods之opt.intervalSec、opt.kp與本函數之選項共用同一個, opt.debug與opt.funLog只讀一次)
         let rd = getOptReader('w-data-trade calcAtr', opt)
-        let kp = resolvePeriods(KP, opt, rd)
+        let kp = resolvePeriodsBy(KP, opt, rd, KP_RULE_INT)
 
         //plusClose, opt各鍵經getOptReader讀取一次(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用
         let plusClose = Number(rd('plusClose', 0, (v) => isenum(v), 'a valid number', '0'))

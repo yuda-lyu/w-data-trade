@@ -60,3 +60,6 @@
 | 2026-12-22 | 自有套件 | w-data-trade `calcKeltner`、`calcSupertrend` 之 `opt.kp` 內 `mult`(本套件) | `mult` 為 `NaN`、`±Infinity` 仍通過而輸出非有限值;`mult` 非根數欄,本輪之 K3 例外未涵蓋其值;建議比照有限數拒絕 | `src/calcKeltner.mjs`、`src/calcSupertrend.mjs` 之 `mult` 檢核 |
 | 2026-12-22 | 自有套件 | 其他自有套件之同型寫法(逐元素以樣板字串當 lodash `get` 之路徑) | 本套件之同型已修(R-PERF-01);其他套件另有 20 檔含 `get(…, `${i}.…`)` 形(例:`w-fft` 之轉換函數、`w-geo` 之 `complementDepthData`),是否屬熱迴圈未逐一查;建議盤點後量測,熱迴圈者改以索引取元素 | 唯讀搜尋各套件 `src` 之結果(44 處、20 檔) |
 | 2026-12-22 | 全域技能 | role-coder-for-validate(反模式對照) | 建議增一列:逐筆迴圈內以組出之字串路徑呼叫 lodash `get`/`set`(路徑快取上限 500、滿即清空,萬筆級約慢 10 倍);改為索引取元素後以固定鍵存取,缺元素之行為不變 | `calcMacd` 之 6 站(Gitea #389);本輪量測見報告 |
+| 2026-12-22 | 自有套件 | (承接:本套件「未讀之格仍不檢」列) | 處置:已修(晚於 1.0.110;dt1477):`calcAtr` 末根 `Close`、`calcCandle` 首根、`calcIchimoku` 之 `High`／`Low`、`calcKlr` 全欄只收有限數值 | `test/unit-finiteFields.test.mjs` |
+| 2026-12-22 | 自有套件 | (承接:本套件「`mult` 為 `NaN`、`±Infinity` 仍通過」列) | 處置:已修(晚於 1.0.110;dt1477):`mult` 須為 `isenum` 且大於 0 | `test/unit-kpShape.test.mjs` |
+| 2026-12-22 | 全域技能 | role-coder-for-test(變異驗證)／主控之變異工具說明 | 建議註明:就地改寫原始碼之變異工具執行中,不得以 Grep／Read 原始碼下結論(讀到的可能是變異後之碼,本輪誤見某 calc 之引數為 `undefined`);盤點與站點計數於工具結束、原始碼還原後再做 | 本輪 `mutcheck` 執行期間之 Grep 結果與結束後之原始碼不同 |

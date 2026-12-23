@@ -601,7 +601,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcAdx.mjs.html">calcAdx.mjs</a>, <a href="calcAdx.mjs.html#line49">line 49</a>
+        <a href="calcAdx.mjs.html">calcAdx.mjs</a>, <a href="calcAdx.mjs.html#line48">line 48</a>
     </li></ul></dd>
     
 
@@ -891,7 +891,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -971,7 +971,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcAtr.mjs.html">calcAtr.mjs</a>, <a href="calcAtr.mjs.html#line53">line 53</a>
+        <a href="calcAtr.mjs.html">calcAtr.mjs</a>, <a href="calcAtr.mjs.html#line52">line 52</a>
     </li></ul></dd>
     
 
@@ -1081,7 +1081,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)，不讀到之根不檢核(第0根之High、Low不讀；資料筆數小於len+1之期不讀任何欄位)。掃描次序(每期依週期表之次序)：先自第1根起逐根依High(第i根)、Low(第i根)、Close(第i-1根)之次序，全部通過後才檢核末根之Close</p></td>
         </tr>
 
     
@@ -1261,7 +1261,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -1462,7 +1462,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcAts.mjs.html">calcAts.mjs</a>, <a href="calcAts.mjs.html#line46">line 46</a>
+        <a href="calcAts.mjs.html">calcAts.mjs</a>, <a href="calcAts.mjs.html#line45">line 45</a>
     </li></ul></dd>
     
 
@@ -1752,7 +1752,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -1833,7 +1833,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcBbpb.mjs.html">calcBbpb.mjs</a>, <a href="calcBbpb.mjs.html#line57">line 57</a>
+        <a href="calcBbpb.mjs.html">calcBbpb.mjs</a>, <a href="calcBbpb.mjs.html#line56">line 56</a>
     </li></ul></dd>
     
 
@@ -2123,7 +2123,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -3041,7 +3041,7 @@ engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)，不讀到之根不檢核(資料筆數小於2時不檢核任何根)。掃描次序：第0根依Open、High、Low、Close之次序，其後自第1根起逐根依同一次序</p></td>
         </tr>
 
     
@@ -3302,7 +3302,7 @@ cvdSlope=(cvd(i)-cvd(i-3))/3，固定回看3根(根數，與內建表最短期�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcCvd.mjs.html">calcCvd.mjs</a>, <a href="calcCvd.mjs.html#line50">line 50</a>
+        <a href="calcCvd.mjs.html">calcCvd.mjs</a>, <a href="calcCvd.mjs.html#line49">line 49</a>
     </li></ul></dd>
     
 
@@ -3592,7 +3592,7 @@ cvdSlope=(cvd(i)-cvd(i-3))/3，固定回看3根(根數，與內建表最短期�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -4073,7 +4073,7 @@ Close/tp溢位或下溢(兩者相差逾雙精度範圍，如1e-300與1e300)：�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcDirChangeAdp.mjs.html">calcDirChangeAdp.mjs</a>, <a href="calcDirChangeAdp.mjs.html#line74">line 74</a>
+        <a href="calcDirChangeAdp.mjs.html">calcDirChangeAdp.mjs</a>, <a href="calcDirChangeAdp.mjs.html#line73">line 73</a>
     </li></ul></dd>
     
 
@@ -4444,7 +4444,7 @@ opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcDonchian.mjs.html">calcDonchian.mjs</a>, <a href="calcDonchian.mjs.html#line59">line 59</a>
+        <a href="calcDonchian.mjs.html">calcDonchian.mjs</a>, <a href="calcDonchian.mjs.html#line58">line 58</a>
     </li></ul></dd>
     
 
@@ -4734,7 +4734,7 @@ opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -5934,7 +5934,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -6719,7 +6719,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcIchimoku.mjs.html">calcIchimoku.mjs</a>, <a href="calcIchimoku.mjs.html#line78">line 78</a>
+        <a href="calcIchimoku.mjs.html">calcIchimoku.mjs</a>, <a href="calcIchimoku.mjs.html#line77">line 77</a>
     </li></ul></dd>
     
 
@@ -6829,7 +6829,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；Close之讀到者須為有限數值，High、Low為數值型而非有限(NaN、±Infinity)者亦reject(訊息<code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>；High、Low之其他型別不檢核)</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)，某期資料根數不足startIdx+1時該期不讀任何欄位。掃描次序(每期依週期表之次序)：先自第0根起逐根依High、Low之次序檢核全部根，全部通過後才依索引檢核輸出根(自startIdx起)之Close</p></td>
         </tr>
 
     
@@ -7009,7 +7009,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為{ tenkan, kijun, senkouB }參數物件(三者皆為至少1之整數根數，數字字串轉為數值，不可缺)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、值為正整數、參數物件缺任一欄、任一根數欄給了而非正整數)即reject <code>invalid opt.kp: must be an object of { tenkan, kijun, senkouB } with positive integers</code></p></td>
         </tr>
 
     
@@ -7341,7 +7341,7 @@ opt目前未被讀取(本函式尚未提供可調整之設定項)</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcKdj.mjs.html">calcKdj.mjs</a>, <a href="calcKdj.mjs.html#line52">line 52</a>
+        <a href="calcKdj.mjs.html">calcKdj.mjs</a>, <a href="calcKdj.mjs.html#line51">line 51</a>
     </li></ul></dd>
     
 
@@ -7631,7 +7631,7 @@ opt目前未被讀取(本函式尚未提供可調整之設定項)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -7721,7 +7721,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcKeltner.mjs.html">calcKeltner.mjs</a>, <a href="calcKeltner.mjs.html#line63">line 63</a>
+        <a href="calcKeltner.mjs.html">calcKeltner.mjs</a>, <a href="calcKeltner.mjs.html#line62">line 62</a>
     </li></ul></dd>
     
 
@@ -8011,7 +8011,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為{ len, mult }參數物件(len為至少1之整數根數，數字字串轉為數值；mult為ATR通道厚度倍數，須為有限且大於0之數值或數字字串，數字字串轉為數值使用；兩者皆不可缺)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、值為正整數(無mult)、參數物件之len缺漏、mult缺漏或無效、任一根數欄給了而無效)即reject <code>invalid opt.kp: must be an object of { len, mult } with a positive integer len and a positive number mult</code></p></td>
         </tr>
 
     
@@ -8212,7 +8212,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcKlr.mjs.html">calcKlr.mjs</a>, <a href="calcKlr.mjs.html#line52">line 52</a>
+        <a href="calcKlr.mjs.html">calcKlr.mjs</a>, <a href="calcKlr.mjs.html#line51">line 51</a>
     </li></ul></dd>
     
 
@@ -8322,7 +8322,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位，四欄為數值型而非有限(NaN、±Infinity)者reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>(其餘型別不檢核)</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位；四欄須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)，資料筆數不足len之期不讀任何欄位。掃描次序(每期依週期表之次序)：自第0根起逐根依Open、High、Low、Close之次序</p></td>
         </tr>
 
     
@@ -8502,7 +8502,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -9078,7 +9078,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcMa.mjs.html">calcMa.mjs</a>, <a href="calcMa.mjs.html#line52">line 52</a>
+        <a href="calcMa.mjs.html">calcMa.mjs</a>, <a href="calcMa.mjs.html#line51">line 51</a>
     </li></ul></dd>
     
 
@@ -9368,7 +9368,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -9897,7 +9897,7 @@ DIF(快線)為收盤價快線EMA減慢線EMA，DEM(慢線，即訊號線)為DIF�
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -9980,7 +9980,7 @@ MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcMfi.mjs.html">calcMfi.mjs</a>, <a href="calcMfi.mjs.html#line51">line 51</a>
+        <a href="calcMfi.mjs.html">calcMfi.mjs</a>, <a href="calcMfi.mjs.html#line50">line 50</a>
     </li></ul></dd>
     
 
@@ -10270,7 +10270,7 @@ MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -10971,7 +10971,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcObv.mjs.html">calcObv.mjs</a>, <a href="calcObv.mjs.html#line46">line 46</a>
+        <a href="calcObv.mjs.html">calcObv.mjs</a>, <a href="calcObv.mjs.html#line45">line 45</a>
     </li></ul></dd>
     
 
@@ -11261,7 +11261,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -11967,7 +11967,7 @@ avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcRsi.mjs.html">calcRsi.mjs</a>, <a href="calcRsi.mjs.html#line53">line 53</a>
+        <a href="calcRsi.mjs.html">calcRsi.mjs</a>, <a href="calcRsi.mjs.html#line52">line 52</a>
     </li></ul></dd>
     
 
@@ -12257,7 +12257,7 @@ avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -12504,7 +12504,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcSupertrend.mjs.html">calcSupertrend.mjs</a>, <a href="calcSupertrend.mjs.html#line55">line 55</a>
+        <a href="calcSupertrend.mjs.html">calcSupertrend.mjs</a>, <a href="calcSupertrend.mjs.html#line54">line 54</a>
     </li></ul></dd>
     
 
@@ -12794,7 +12794,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為{ len, mult }參數物件(len為至少1之整數根數，數字字串轉為數值；mult為ATR通道厚度倍數，須為有限且大於0之數值或數字字串，數字字串轉為數值使用；兩者皆不可缺)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、值為正整數(無mult)、參數物件之len缺漏、mult缺漏或無效、任一根數欄給了而無效)即reject <code>invalid opt.kp: must be an object of { len, mult } with a positive integer len and a positive number mult</code></p></td>
         </tr>
 
     
@@ -12994,7 +12994,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcVec.mjs.html">calcVec.mjs</a>, <a href="calcVec.mjs.html#line58">line 58</a>
+        <a href="calcVec.mjs.html">calcVec.mjs</a>, <a href="calcVec.mjs.html#line57">line 57</a>
     </li></ul></dd>
     
 
@@ -13284,7 +13284,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -14154,7 +14154,7 @@ sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcVortex.mjs.html">calcVortex.mjs</a>, <a href="calcVortex.mjs.html#line52">line 52</a>
+        <a href="calcVortex.mjs.html">calcVortex.mjs</a>, <a href="calcVortex.mjs.html#line51">line 51</a>
     </li></ul></dd>
     
 
@@ -14444,7 +14444,7 @@ sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -14525,7 +14525,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcVwap.mjs.html">calcVwap.mjs</a>, <a href="calcVwap.mjs.html#line51">line 51</a>
+        <a href="calcVwap.mjs.html">calcVwap.mjs</a>, <a href="calcVwap.mjs.html#line50">line 50</a>
     </li></ul></dd>
     
 
@@ -14815,7 +14815,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject <code>invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers</code></p></td>
+            <td class="description last"><p>輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject <code>invalid opt.kp: must be an object of positive integers</code></p></td>
         </tr>
 
     
@@ -14893,7 +14893,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line123">line 123</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line131">line 131</a>
     </li></ul></dd>
     
 
@@ -15815,7 +15815,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
     <dd class="tag-description"><ul class="dummy"><li><p>依methods內各method呼叫kp對應之calc函式產生指標序列，再依各deal之nm(avg,std)做z-score正規化，並輸出各method/keyIn/keyOut組合之統計量</p>
 <p>若opt.funAddKeysIn為函式，會先逐筆對arrOhlc呼叫該函式(可回傳Promise)以轉換/擴增輸入資料
 對keysIn(輸入計算所用數值欄位名稱)與methods(指標方法設定)做雙層迴圈，各methods[i]需含method(對應kp之鍵)、deals(輸出設定陣列)、optMethod(傳入calc函式之opt，可選，預設{})
-呼叫kp<a href="arr,keyIn,optMethod">method</a>取得rrs(各期{period,len,vs}結果)後，對每個deal依其keyOut取值並以(值-avg)/std正規化，若deal.keyIn有指定則僅處理keyIn相符者，其餘略過
+呼叫kp<a href="arr,keyIn,optMethod">method</a>取得rrs(各期{period,len,vs}結果)後，對每個deal依其keyOut取值並以(值-avg)/std正規化，若deal.keyIn有指定則僅處理keyIn相符者，其餘略過(deal.keyIn於本次呼叫只讀一次，同一deal物件重複出現者亦同，是否處理與比對皆用讀得之值)
 deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別標籤(即各期之period)、值為{avg,std}：某期別於byPeriod有自己之鍵(自有且可列舉者，與檢核所走訪之鍵相同)者用其avg與std正規化，否則用nm.avg與nm.std；byPeriod之各鍵與各值於檢核時只讀取一次(讀取拋錯視為無效)，其後正規化用檢核時讀得之值；未給byPeriod時行為與既有相同
 除非opt.denyOutput為true，否則會將各期正規化後之序列以檔名<code>${cointpe}_${keyKind}_${keyIn}_${keyOut}_${method}_${period}.json</code>寫入fdSelfData資料夾(不存在時建立)
 組成檔名之各段(cointpe、keyKind、keysIn之元素、各methods[i].method、會處理之deal之keyOut、各期之period)須可作為檔名之一段(wsemi之chkPath之segment，固定套Windows之嚴格規則而不依執行環境，同一值於各平台之結果相同)：非空字串、不含NUL字元、不含'/'與反斜線、不為'.'與'..'、不含控制字元(0x00~0x1F)與<code>&lt; &gt; : &quot; | ? *</code>(冒號含磁碟機代號，如'D:')、尾端非點或空白、不為Windows保留裝置名(CON、PRN、AUX、NUL、COM0~COM9、LPT0~LPT9等，大小寫不分，含加副檔名者如'nul.txt')(空白、中文、'..'起首之一般名稱可用，如'..a'與'a b')；period須為非空字串或有限數(含bigint，以其字串檢核)。period以外各段於任何計算(含opt.funAddKeysIn與calc)與寫檔前檢核；period於該次calc回傳後、寫出其任何檔前檢核(先前之calc已寫出之檔保留)；opt.denyOutput為true時亦檢核。不合即reject chkPath之說明字串(格式<code>invalid &lt;名稱&gt;: must …</code>，名稱依位置為<code>cointpe</code>、<code>keyKind</code>、<code>opt.keysIn[i]</code>、<code>methods[i].method</code>、<code>deal.keyOut</code>、<code>methods[i].result[j].period</code>，i、j為索引；非字串或空字串為<code>must be a non-empty string</code>，含NUL為<code>must not contain a NUL character</code>，其餘為<code>must be a single file or folder name (no path separators, not '.' or '..', no control characters or &lt;&gt;:&quot;|?*, no trailing dot or space, not a Windows reserved device name)</code>；訊息不含輸入值)。method、deals、keyOut與period各以檢核時讀得之值使用。寫每檔前另以wsemi之isPathInside確認組好之完整路徑位於fdSelfData內，否則reject <code>invalid output file: must be inside fdSelfData</code>
@@ -17026,7 +17026,7 @@ opt給了而非一般物件(陣列、函數、數字、字串、布林、類別�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line150">line 150</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line158">line 158</a>
     </li></ul></dd>
     
 
@@ -17312,7 +17312,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line331">line 331</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line339">line 339</a>
     </li></ul></dd>
     
 
@@ -17683,7 +17683,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line54">line 54</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line62">line 62</a>
     </li></ul></dd>
     
 
@@ -17847,7 +17847,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line85">line 85</a>
+        <a href="resolvePeriods.mjs.html">resolvePeriods.mjs</a>, <a href="resolvePeriods.mjs.html#line93">line 93</a>
     </li></ul></dd>
     
 
@@ -18012,7 +18012,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 22 2026 16:49:02 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 20:31:54 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

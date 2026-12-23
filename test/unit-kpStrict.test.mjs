@@ -11,17 +11,39 @@ let CALCS = Object.keys(wdt).filter((k) => /^calc[A-Z]/.test(k) && k !== 'calcOr
 
 let MSG_GENERAL = 'invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers'
 
-//另有值限制之calc之自有訊息(逐字同改前), 其餘calc用一般訊息; 新增calc未列於此而自訂訊息者, 於下列各案轉紅
+//各calc宣告所收形狀之訊息(晚於1.0.110起; calcCandle收任一形狀, 用一般訊息); 新增calc未列於此而自訂訊息者, 於下列各案轉紅
+let MSG_INT = 'invalid opt.kp: must be an object of positive integers'
+let MSG_LEN_MULT = 'invalid opt.kp: must be an object of { len, mult } with a positive integer len and a positive number mult'
 let MSG_OWN = {
     calcDirChange: 'invalid opt.kp: must be an object of positive integer percentages',
-    calcDirChangeAdp: 'invalid opt.kp: must be an object of { len, mult } with a positive integer len and a positive number mult',
+    calcDirChangeAdp: MSG_LEN_MULT,
+    calcKeltner: MSG_LEN_MULT,
+    calcSupertrend: MSG_LEN_MULT,
+    calcIchimoku: 'invalid opt.kp: must be an object of { tenkan, kijun, senkouB } with positive integers',
     calcBreakAge: 'invalid opt.kp: must be an object of { len, cap } with a positive integer len and a positive integer cap',
-    calcRangeCover: 'invalid opt.kp: must be an object of positive integers',
-    calcDown: 'invalid opt.kp: must be an object of positive integers',
-    calcFlow: 'invalid opt.kp: must be an object of positive integers',
+    calcRangeCover: MSG_INT,
+    calcDown: MSG_INT,
+    calcFlow: MSG_INT,
     calcLinFit: 'invalid opt.kp: must be an object of integers >= 2',
     calcMomz: 'invalid opt.kp: must be an object of integers >= 2',
     calcVolx: 'invalid opt.kp: must be an object of integers >= 2',
+    calcAdx: MSG_INT,
+    calcAtr: MSG_INT,
+    calcAts: MSG_INT,
+    calcBbpb: MSG_INT,
+    calcCvd: MSG_INT,
+    calcDonchian: MSG_INT,
+    calcEma: MSG_INT,
+    calcKdj: MSG_INT,
+    calcKlr: MSG_INT,
+    calcMa: MSG_INT,
+    calcMacd: MSG_INT,
+    calcMfi: MSG_INT,
+    calcObv: MSG_INT,
+    calcRsi: MSG_INT,
+    calcVec: MSG_INT,
+    calcVortex: MSG_INT,
+    calcVwap: MSG_INT,
 }
 
 let thrower = (k) => {

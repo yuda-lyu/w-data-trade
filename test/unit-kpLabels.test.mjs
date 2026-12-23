@@ -154,13 +154,13 @@ describe('週期表之鍵名: 各 calc(經 resolvePeriods)', function() {
 
         it(`K4 ${c}: 參數物件類收到數值型期別值時, 特殊鍵名與一般鍵名同一拒絕訊息`, async function() {
             let msg = null
-            //前提: 既有行為(數值型期別值不適用於參數物件類); calcDirChangeAdp 與 calcBreakAge 為固定訊息(V19), 其餘為 `len is not a number` 一類
-            let reMsg = / is not a number$/
-            if (c === 'calcDirChangeAdp') {
-                reMsg = /^invalid opt\.kp: must be an object of \{ len, mult \}/
-            }
-            else if (c === 'calcBreakAge') {
+            //前提: 數值型期別值不適用於參數物件類, 各calc以其固定訊息拒(訊息描述所收之欄位)
+            let reMsg = /^invalid opt\.kp: must be an object of \{ len, mult \}/
+            if (c === 'calcBreakAge') {
                 reMsg = /^invalid opt\.kp: must be an object of \{ len, cap \}/
+            }
+            else if (c === 'calcIchimoku') {
+                reMsg = /^invalid opt\.kp: must be an object of \{ tenkan, kijun, senkouB \}/
             }
             await assert.rejects(wdt[c](arr, 'Close', { kp: { ref: 5 } }), (e) => {
                 msg = e.message

@@ -1,7 +1,6 @@
-import isNumber from 'lodash-es/isNumber.js'
 import size from 'lodash-es/size.js'
 import last from 'lodash-es/last.js'
-import resolvePeriods, { eachPeriod } from './resolvePeriods.mjs'
+import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
 import isFiniteNum from './isFiniteNum.mjs'
 
@@ -21,7 +20,7 @@ import isFiniteNum from './isFiniteNum.mjs'
  * @param {String} key 輸入計算所用數值欄位名稱字串，例如'Close'(僅供介面一致性，本函式實際計算取用High/Low/Close)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
- * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject `invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers`
+ * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject `invalid opt.kp: must be an object of positive integers`
  * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,K,D,J,KminusD}
  * @example
  *
@@ -61,11 +60,6 @@ let calcKdj = (() => {
     }
 
     let caKdj = (arr, len, opt = {}) => {
-
-        //check
-        if (!isNumber(len)) {
-            throw new Error(`len is not a number`)
-        }
 
         //n
         let n = size(arr)
@@ -178,7 +172,7 @@ let calcKdj = (() => {
     let caKdjs = (arr, opt = {}) => {
 
         //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用)
-        let kp = resolvePeriods(KP, opt)
+        let kp = resolvePeriodsBy(KP, opt, null, KP_RULE_INT)
 
         //rrs
         let rrs = []

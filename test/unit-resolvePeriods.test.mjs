@@ -62,7 +62,8 @@ describe('resolvePeriods', function() {
             //行為改變(第688項): 警告之去重改由wsemi之getOptReader擁有, 不再匯出resetWarned; 新增匯出readIntervalSec(各處讀取opt.intervalSec之單一入口)
             //第872項續: 新增匯出eachPeriod(各處走訪週期表之單一入口, 供各calc; 不入聚合匯出)
             //晚於1.0.109(dt1456): 新增匯出 KP_RULE_INT、KP_RULE_INT2、readKp、resolvePeriodsBy(opt.kp之嚴格讀取與各例外calc之規則; 供各calc, 不入聚合匯出)
-            assert.deepStrictEqual(names, ['INTERVAL_SEC_BASE', 'INTERVAL_SEC_MAX', 'KP_RULE_INT', 'KP_RULE_INT2', 'SCALE_KEYS', 'chkIntervalSec', 'default', 'eachPeriod', 'readIntervalSec', 'readKp', 'resolvePeriodsBy', 'spanLabelOf', 'spanSecOf'])
+            //晚於1.0.110(dt1477): 新增匯出 KP_RULE_ANY、KP_RULE_LEN_MULT(各calc宣告收之週期表形狀; 不入聚合匯出)
+            assert.deepStrictEqual(names, ['INTERVAL_SEC_BASE', 'INTERVAL_SEC_MAX', 'KP_RULE_ANY', 'KP_RULE_INT', 'KP_RULE_INT2', 'KP_RULE_LEN_MULT', 'SCALE_KEYS', 'chkIntervalSec', 'default', 'eachPeriod', 'readIntervalSec', 'readKp', 'resolvePeriodsBy', 'spanLabelOf', 'spanSecOf'])
         })
 
     })
