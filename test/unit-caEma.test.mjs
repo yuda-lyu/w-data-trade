@@ -13,6 +13,7 @@ import { genTimes, genOhlc, genFlat, genUp, valuesOf, assertNear } from './unit-
 //  opt.norm=true 時 param 改為 (EMA-現值)/現值 (即以上 ratio / 第0筆之 ratioDiffEma)
 //  n < len 時回傳 []
 //  len 非數值時 throw
+//  各元素之 value 須為有效數字(數字字串轉為數值); 缺值(沒有該鍵、null、空字串與其他非有效數字者)throw `invalid vs[i].value: must be a finite number`, i 為第一個不合者之索引; n < len 時不讀取元素
 
 
 //參考實作: 依 EMA 數學定義暴力計算, 不引用 src 內部函式與結構
@@ -219,6 +220,73 @@ describe('caEma', function() {
         for (let i = 1; i < rs.length; i++) {
             assertNear(rs[i].value, refs[i].ema, 1e-9)
         }
+    })
+
+    describe('value 之缺值', function() {
+
+        for (let [tag, bad] of [
+            ['沒有該鍵', undefined], ['null', null], ['空字串', ''], ['空白', '  '], ['文字', 'abc'], ['NaN', NaN], ['Infinity', Infinity], ['-Infinity', -Infinity], ['布林', true], ['十六進位寫法', '0x10'], ['下溢寫法', '1e-400'], ['BigInt', 10n], ['陣列', [5]], ['包裝物件', Object(5)],
+        ]) {
+            it(`${tag}: 於種子段與遞迴段皆 throw 固定訊息(指名索引、不含輸入值)`, function() {
+                for (let i of [0, 1, 2, 4]) { //len 為 2: 索引 0、1 為種子段, 2 起為遞迴段, 4 為末筆
+                    let vs = toVs(genTimes(5), [1, 2, 3, 4, 5])
+                    if (bad === undefined) {
+                        delete vs[i].value
+                    }
+                    else {
+                        vs[i].value = bad
+                    }
+                    for (let opt of [undefined, { norm: true }, { norm: true, normBase: 'meanAbs' }]) {
+                        assert.throws(() => caEma(vs, 2, opt), { message: `invalid vs[${i}].value: must be a finite number` })
+                    }
+                }
+            })
+        }
+
+        it('多個元素不合者回報第一個; 元素本身為 null 或 undefined 者亦同', function() {
+            let vs = toVs(genTimes(5), [1, 2, null, 4, ''])
+            assert.throws(() => caEma(vs, 2), { message: 'invalid vs[2].value: must be a finite number' })
+            assert.throws(() => caEma([{ time: 't0', value: 1 }, null, { time: 't2', value: 3 }], 2), { message: 'invalid vs[1].value: must be a finite number' })
+            assert.throws(() => caEma([{ time: 't0', value: 1 }, { time: 't1', value: 2 }, undefined], 2), { message: 'invalid vs[2].value: must be a finite number' })
+        })
+
+        it('筆數不足 len 者不讀取元素: 含缺值仍回傳空陣列; len 與 opt 之檢核先於元素', function() {
+            assert.deepStrictEqual(caEma([{ time: 't0', value: null }], 2), [])
+            let vs = toVs(genTimes(3), [1, null, 3])
+            assert.throws(() => caEma(vs, 0), { message: 'invalid len: must be a positive integer' })
+            assert.throws(() => caEma(vs, 2, { normBase: 'x' }), { message: 'invalid opt.normBase: must be one of \'value\', \'meanAbs\'' })
+        })
+
+        it('數字字串不是缺值: 轉為數值後運算, 結果與數值逐位相同(不得字串相接)', function() {
+            let nums = [1, 2.5, -3, 0, 40, 7]
+            let strs = ['1', ' 2.5 ', '-3', '0', '4e1', '7']
+            for (let opt of [undefined, { norm: true }, { norm: true, normBase: 'meanAbs' }]) {
+                let exp = caEma(toVs(genTimes(6), nums), 3, opt)
+                assert.deepStrictEqual(caEma(toVs(genTimes(6), strs), 3, opt), exp)
+                assert.deepStrictEqual(caEma(toVs(genTimes(6), nums.map((x, i) => (i % 2 === 0 ? x : strs[i]))), 3, opt), exp, '數值與字串混用')
+            }
+            //手算: 種子 (1+2)/2=1.5; 字串相接則為 '12'/2=6
+            assert.strictEqual(caEma(toVs(genTimes(2), ['1', '2']), 2)[0].param, 1.5)
+        })
+
+        it('0 與負值為有效值; 每個元素之 value 只讀取一次(檢測之值即使用之值), 輸入不被改寫', function() {
+            let n = 0
+            let vs = [0, -2, 4].map((x, i) => ({
+                time: `t${i}`,
+                get value() {
+                    n++
+                    return n <= 3 ? x : 999
+                },
+            }))
+            //手算: len 2, alpha 2/3, 種子 (0-2)/2=-1, 次筆 4*2/3-1/3=7/3
+            let rs = caEma(vs, 2, { norm: true, normBase: 'meanAbs' })
+            assert.strictEqual(n, 3)
+            assertNear(rs[1].value, 7 / 3, 1e-12)
+            let strs = Object.freeze(toVs(genTimes(3), ['1', '2', '3']).map((v) => Object.freeze(v)))
+            caEma(strs, 2)
+            assert.deepStrictEqual(strs.map((v) => v.value), ['1', '2', '3'])
+        })
+
     })
 
 })

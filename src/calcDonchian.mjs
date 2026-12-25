@@ -14,6 +14,7 @@ import isFiniteNum from './isFiniteNum.mjs'
  * opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆對應輸入之第len根(index len-1)；
  * 為true時視窗為[i-len,i-1]不含當前根，第1筆對應輸入之第len+1根(index len)
  * 其後皆逐根對齊至最後一根
+ * dcWidthMod之分子或分母不是有限數值(如(mid-opt.subMid)為0而opt.powMid小於0)時為null，dcWidthChangeMod於當筆或前一筆之dcWidthMod為null時亦為null，首筆仍為0
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcDonchian.test.mjs Github}
  * @function
@@ -194,7 +195,11 @@ let calcDonchian = (() => {
             let dcWidthMod = diviProt(bandWidthp, midspp)
 
             //dcWidthChangeMod = dcWidthMod - dcWidthMod_prev (用 Mod ratio 之差分, 同源穩定)
-            let dcWidthChangeMod = widthModPrev !== null ? dcWidthMod - widthModPrev : 0
+            //  首筆回0; 當筆或前一筆之dcWidthMod為null(分子或分母不是有限數值)者無從相減, 為null(null於相減時會當成0)
+            let dcWidthChangeMod = 0
+            if (widthPrev !== null) {
+                dcWidthChangeMod = dcWidthMod !== null && widthModPrev !== null ? dcWidthMod - widthModPrev : null
+            }
 
             //push
             rs.push({

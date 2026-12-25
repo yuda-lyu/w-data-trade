@@ -14,6 +14,7 @@ import { genOhlc, genFlat, genUp, genDown, ohlcFromCloses, pickPeriod, assertRrs
 //  mids = mid - subMid, midsp = sign(mids) * |mids|^powMid, midspp = midsp + plusMid
 //  dcWidthMod = diviProt(bandWidth + plusBandWidth, midspp)
 //  dcWidthChangeMod = dcWidthMod - 前一筆 dcWidthMod, 首筆給 0
+//  dcWidthMod 之分子或分母不是有限數值時為 null; 當筆或前一筆之 dcWidthMod 為 null 時 dcWidthChangeMod 為 null(首筆仍為 0)
 //  n < len 時該期回傳 []
 let kp = {
     '12hr': 3,
@@ -288,6 +289,19 @@ describe('calcDonchian', function() {
         let arrC = genOhlc(20)
         arrC[7].Close = null
         await assert.rejects(calcDonchian(arrC, 'Close'), { message: 'invalid arr[7].Close: must be a finite number' })
+    })
+
+    it('dcWidthMod 為 null 者不當成 0 參與 dcWidthChangeMod 之相減', async function() {
+        //手算: len 1, 各根之 (High, Low) 之中點為 2、4、4、5、8, 通道寬度 2、2、4、4、2
+        //  subMid 4、powMid -1: 分母為 -(1/2)、0 之負次方(不是有限數值)、同左、1、1/4
+        let run = async (hls) => (await calcDonchian(hls.map(([High, Low], i) => ({ time: `t${i}`, High, Low, Close: Low })), 'Close', { kp: { a: 1 }, subMid: 4, powMid: -1 }))[0].vs
+        let vs = await run([[3, 1], [5, 3], [6, 2], [7, 3], [9, 7]])
+        assert.deepStrictEqual(vs.map((v) => v.dcWidthMod), [-4, null, null, 4, 8])
+        assert.deepStrictEqual(vs.map((v) => v.dcWidthChangeMod), [0, null, null, null, 4])
+        assert.deepStrictEqual(vs.map((v) => v.dcWidth), [1, 0.5, 1, 0.8, 0.25], '其餘欄位照常')
+        let vs2 = await run([[5, 3], [7, 3], [9, 7]]) //首筆之分母即不是有限數值
+        assert.deepStrictEqual(vs2.map((v) => v.dcWidthMod), [null, 4, 8])
+        assert.deepStrictEqual(vs2.map((v) => v.dcWidthChangeMod), [0, null, 4])
     })
 
 })

@@ -278,6 +278,7 @@ let scanCode = (code) => {
 
 //EXPRS, 各檔 `new Error(樣板)` 內運算式之清單(釘住: 皆為位置: 索引 i、i - 1、j、len(arr[...] 之索引)、物件之鍵名 period(`resolvePeriods` 之 kp 為物件, 鍵名為位置, V20 之①)、K 線欄名 k(取自固定之 Open/High/Low/Close 清單)、列索引 len(末列或首個 ATR 列)); 新增或消失皆使測試失敗
 let EXPRS = {
+    'caEma.mjs': ['i'],
     'calcAdx.mjs': ['i', 'i', 'i - 1', 'i - 1', 'i - 1'],
     'calcAtr.mjs': ['i', 'i', 'i', 'i - 1', 'len'],
     'calcAts.mjs': ['i', 'i'],
@@ -296,8 +297,8 @@ let EXPRS = {
     'calcVortex.mjs': ['i', 'i', 'i - 1', 'i - 1', 'i - 1'],
     'calcVwap.mjs': ['i', 'i', 'i - 1', 'i', 'i', 'i', 'i'],
     'chkArr.mjs': ['name'], //name: 參數名, 呼叫端一律傳字串字面值(下方〈chkArr 之呼叫站〉逐檔釘住), 不是輸入值(第 899 項)
-    'dataCalibrate.mjs': ['i', 'i'],
-    'dataConvert.mjs': ['i', 'i', 'i', 'i', 'i', 'i'], //i: keysIn元素與methods之索引(第795項: 檔名段之檢核改為 wsemi 之 chkPath 之說明字串〔見 ALLOW_ID〕, 原 4 站〔keysIn 元素、method、period 之索引 i、j〕之樣板隨之移除)
+    'dataCalibrate.mjs': ['i', 'i', 'i', 'i'], //i: pairs之索引
+    'dataConvert.mjs': ['i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'ik', 'deal.j', 'deal.j', 'deal.j'], //i: keysIn元素與methods之索引; ik: keysIn元素之索引; deal.j: deals之索引(deal.j為入口檢核時記下之原索引, 不是輸入值)(第795項: 檔名段之檢核改為 wsemi 之 chkPath 之說明字串〔見 ALLOW_ID〕, 原 4 站〔keysIn 元素、method、period 之索引 i、j〕之樣板隨之移除)
     'pickValue.mjs': ['i'],
     'resolvePeriods.mjs': ['period', 'period'],
 }
@@ -370,8 +371,8 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
 
     })
 
-    it('掃描範圍: src 內 .mjs 檔 43 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
-        assert.strictEqual(files.length, 43, `掃描檔數(實際 ${files.length})`)
+    it('掃描範圍: src 內 .mjs 檔 48 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
+        assert.strictEqual(files.length, 48, `掃描檔數(實際 ${files.length})`)
         assert.ok(scans['chkArr.mjs'].errArgs.length === 1, 'chkArr 應掃到 Error 站點(arr 之固定訊息)')
         assert.ok(scans['calcAtr.mjs'].errArgs.length >= 4, 'calcAtr 應掃到 Error 站點')
         assert.deepStrictEqual(scans['calcAtr.mjs'].errArgs.filter((v) => v.kind === 'Template' && v.exprs.length > 0).map((v) => v.exprs[0]), ['i', 'i', 'i - 1', 'len', 'i'])

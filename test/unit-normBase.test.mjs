@@ -308,16 +308,10 @@ describe('unit-normBase: 偏離比例之分母(opt.normBase)', function() {
         b.slice(1).forEach((r, i) => assert.strictEqual(r.ratio, r.diff / xs[i + 5])) //第 1 列起對應輸入第 len=5 根起
     })
 
-    it('caEma: 元素非數時 \'meanAbs\' 之 param 與 \'value\' 同為 NaN(不吞成 0)', function() {
-        for (let xs of [[1, 2, 3, NaN, 5, 6], [NaN, 2, 3, 4, 5]]) {
+    it('caEma: 元素非數時 \'meanAbs\' 與 \'value\' 皆拋 `invalid vs[i].value: must be a finite number`(不吞成 0, 亦不傳出 NaN)', function() {
+        for (let [xs, k] of [[[1, 2, 3, NaN, 5, 6], 3], [[NaN, 2, 3, 4, 5], 0]]) {
             for (let normBase of ['value', 'meanAbs']) {
-                let rs = caEma(toVs(xs), 3, { norm: true, normBase })
-                let k = xs.findIndex((v) => Number.isNaN(v))
-                rs.forEach((r, i) => {
-                    if (i + 2 >= k) {
-                        assert.ok(Number.isNaN(r.param), `${normBase}, xs[0]=${xs[0]}, 第 ${i} 列得 ${r.param}`)
-                    }
-                })
+                assert.throws(() => caEma(toVs(xs), 3, { norm: true, normBase }), { message: `invalid vs[${k}].value: must be a finite number` })
             }
         }
     })

@@ -11,7 +11,7 @@ let MSG_RANGE = 'invalid arr[0][key]: must be a number with an absolute value of
 //  arr 需為 wsemi isearr 判定之有效陣列 (非陣列, 或陣列長度為 0 皆視為無效) => 否則 throw
 //  key 需為 wsemi isestr 判定之非空字串 => 否則 throw
 //  逐筆取 v.time 與 v[key]:
-//    time 非 string 之列剔除
+//    沒有 time 與 time 非 string 之列同樣剔除(空字串之 time 仍為字串, 保留)
 //    value (v[key]) 非 wsemi isnum 判定之數值者剔除
 //      isnum 接受數值與可解析之數字字串 (含前後空白 / 科學記號), 但不接受 NaN / 布林 / 空字串 / null
 //      十六進位 / 二進位 / 八進位之字串與下溢為 0 之寫法 (isnum 收而 wsemi isenum 不收、Number() 得有限值者) 視為無效值剔除
@@ -43,6 +43,21 @@ describe('pickValue', function() {
         assert.deepStrictEqual(r, [
             { time: 't2', value: 20 },
         ])
+    })
+
+    it('沒有 time 之列(缺鍵、undefined、null)與 time 非字串者同樣被剔除, 不以空字串之 time 保留', function() {
+        let arr = [
+            { Close: 10 }, //沒有 time => 剔除
+            { time: undefined, Close: 11 },
+            { time: null, Close: 12 },
+            { time: 't4', Close: 20 },
+        ]
+        assert.deepStrictEqual(pickValue(arr, 'Close'), [{ time: 't4', value: 20 }])
+        assert.deepStrictEqual(pickValue(arr.slice(0, 3), 'Close'), [])
+    })
+
+    it('沒有 time 之列其值超過量級上限者亦剔除而不拋錯(先判 time), 同 time 非字串者', function() {
+        assert.deepStrictEqual(pickValue([{ Close: 1e16 }, { time: 5, Close: 1e16 }, { time: 't3', Close: 3 }], 'Close'), [{ time: 't3', value: 3 }])
     })
 
     it('time 為空字串仍是有效字串, 不因空字串被剔除', function() {

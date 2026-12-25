@@ -8,6 +8,7 @@ import { assertNear } from './unit-setup.mjs'
 //  opt.plusDenominator (預設 0): 非 0 時先把分母推離 0 (d>=0 則 d+plusDenominator, d<0 則 d-plusDenominator)
 //  之後若 |d| < 0.00001, clamp 至 ±0.00001 (依 d<0 判斷保留正負號, d===0 視為正)
 //  回傳 u / d (以處理過之 d 計算)
+//  u 與 d 之數字字串轉為數值後計算; 任一為缺值(null、undefined、空字串與其他非有效數字者)回傳 null, 不當成 0
 
 
 describe('diviProt', function() {
@@ -82,6 +83,43 @@ describe('diviProt', function() {
     it('u=0 時無論分母為何皆回傳 0 (只要分母非被 clamp 之極端狀況外皆成立)', function() {
         assert.strictEqual(diviProt(0, 10), 0)
         assert.strictEqual(diviProt(0, 0), 0) //0 / 0.00001 = 0
+    })
+
+    describe('u 或 d 為缺值: 回傳 null, 不當成 0', function() {
+
+        for (let [tag, bad] of [
+            ['undefined', undefined], ['null', null], ['空字串', ''], ['空白', '  '], ['文字', 'abc'], ['NaN', NaN], ['Infinity', Infinity], ['-Infinity', -Infinity], ['布林', true], ['十六進位寫法', '0x10'], ['下溢寫法', '1e-400'], ['BigInt', 10n], ['陣列', [5]], ['包裝物件', Object(5)],
+        ]) {
+            it(tag, function() {
+                assert.strictEqual(diviProt(bad, 2), null, 'u')
+                assert.strictEqual(diviProt(2, bad), null, 'd')
+                assert.strictEqual(diviProt(bad, bad), null, 'u 與 d')
+                assert.strictEqual(diviProt(bad, 2, { plusDenominator: 1 }), null, 'u, 有偏移量')
+                assert.strictEqual(diviProt(2, bad, { plusDenominator: 1 }), null, 'd, 有偏移量(偏移量不得成為分母)')
+            })
+        }
+
+        it('未給任何參數者亦為 null', function() {
+            assert.strictEqual(diviProt(), null)
+            assert.strictEqual(diviProt(1), null)
+        })
+
+    })
+
+    it('數字字串不是缺值: 轉為數值後計算, 與偏移量相加不得字串相接', function() {
+        assert.strictEqual(diviProt('6', '3'), 2)
+        assert.strictEqual(diviProt(' 6 ', 3), 2)
+        assert.strictEqual(diviProt(6, '-3e0'), -2)
+        assert.strictEqual(diviProt('6', '2', { plusDenominator: 1 }), 2) //2+1=3; 字串相接為 21
+        assert.strictEqual(diviProt('6', '-2', { plusDenominator: 1 }), -2) //-2-1=-3
+        assert.strictEqual(diviProt('6', '2', { plusDenominator: '1' }), 2)
+        assert.strictEqual(diviProt('1', '0'), diviProt(1, 0), '分母為字串 0 者同受保護')
+    })
+
+    it('有限數值逐位不變: 含 -0、極小、極大與商溢位者', function() {
+        for (let [u, d, exp] of [[1, 3, 1 / 3], [-0, 5, -0], [5e-324, 1, 5e-324], [1e308, 1e-5, Infinity], [1.7976931348623157e308, 2, 8.988465674311579e307], [1, -0, 1 / 0.00001]]) {
+            assert.ok(Object.is(diviProt(u, d), exp), `${u} / ${d}: ${diviProt(u, d)}`)
+        }
     })
 
 })

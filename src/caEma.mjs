@@ -1,6 +1,9 @@
+import get from 'lodash-es/get.js'
+import map from 'lodash-es/map.js'
+import mean from 'lodash-es/mean.js'
 import size from 'lodash-es/size.js'
-import meanBy from 'lodash-es/meanBy.js'
 import iseint from 'wsemi/src/iseint.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import chkArr from './chkArr.mjs'
 import NORM_BASES from './normBases.mjs'
@@ -13,10 +16,11 @@ import NORM_BASES from './normBases.mjs'
  * 第0筆物件僅有{time,param}(無value/diff/ratio，為既有現象)；第1筆起(對應輸入索引len起)物件為{time,value,diff,ratio,param}，diff為ema減現值，ratio為diff除以現值(現值為0時給0)
  * opt.norm為true時param改為偏離比例，其分母由opt.normBase決定；diff與ratio不受opt.normBase影響(ratio恆為diff除以現值)
  * vs為必須參數且須為陣列(否則throw `invalid vs: must be an array`，含未給、null、{}、數字、字串、類陣列物件與TypedArray等，先於len與opt之檢核)；輸入vs筆數不足len(含空陣列)時回傳空陣列；len不是正整數(數值或數字字串)時throw `invalid len: must be a positive integer`
+ * 各元素之value須為有效數字(數字字串轉為數值後運算)：缺值，即沒有該鍵、null、空字串與其他非有效數字者〔以wsemi之isenum判定，含NaN、±Infinity、布林與BigInt〕，throw `invalid vs[i].value: must be a finite number`(i為索引，不含輸入值；回報第一個不合者)，不略過該元素(略過會改變筆數與對齊)；要略過缺值者先以pickValue取得序列。vs筆數不足len者不讀取元素，故不檢核
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-caEma.test.mjs Github}
  * @function
- * @param {Array} vs 輸入數值序列(必須參數，須為陣列，否則throw `invalid vs: must be an array`；空陣列為無資料，回傳空陣列)，各元素為{time,value}
+ * @param {Array} vs 輸入數值序列(必須參數，須為陣列，否則throw `invalid vs: must be an array`；空陣列為無資料，回傳空陣列)，各元素為{time,value}；value須為有效數字(數值或數字字串)，否則throw `invalid vs[i].value: must be a finite number`
  * @param {Number|String} len 輸入計算所用之期數(K線根數)，須為正整數(數值或數字字串，數字字串轉為數值使用)，否則throw `invalid len: must be a positive integer`(含0、負數、非整數、Infinity、NaN、包裝物件)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)throw `invalid opt: must be a readable object`(因本函數讀取嚴格鍵opt.normBase)
  * @param {Boolean} [opt.norm=false] 輸入是否將param改為(EMA-現值)/現值布林值，預設false；只收true與false(不收1、0、'true'、'y'等)，非預期之輸入視為未給而改用預設，opt.debug恰為true時警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn)
@@ -69,6 +73,15 @@ let caEma = (vs, len, opt = {}) => {
         return []
     }
 
+    //xs, 各元素之value(每個元素只讀一次, 數字字串轉為數值; 檢測之值即使用之值); 缺值即拒: 當成0或接續字串會得到看似正常之結果, 略過則改變筆數與對齊
+    let xs = map(vs, (v, i) => {
+        let x = get(v, 'value')
+        if (!isenum(x)) {
+            throw new Error(`invalid vs[${i}].value: must be a finite number`)
+        }
+        return Number(x)
+    })
+
     //smoothing factor
     let alpha = 2 / (len + 1)
 
@@ -76,21 +89,21 @@ let caEma = (vs, len, opt = {}) => {
     let rs = []
 
     //ema0
-    let ema0 = meanBy(vs.slice(0, len), 'value')
+    let ema0 = mean(xs.slice(0, len))
 
-    //mabsPrev, 絕對值之EMA(種子為前len筆絕對值之平均, 遞迴同ema; 不小於0, 為0即其前各筆全為0); 分母只判恰為0(不以大於0判定): 元素非數時照常傳出NaN, 不吞成0
-    let mabsPrev = useMeanAbs ? meanBy(vs.slice(0, len), (v) => Math.abs(v.value)) : 0
+    //mabsPrev, 絕對值之EMA(種子為前len筆絕對值之平均, 遞迴同ema; 不小於0, 為0即其前各筆全為0)
+    let mabsPrev = useMeanAbs ? mean(map(xs.slice(0, len), Math.abs)) : 0
 
     //先算出第一筆 EMA（用前 len 筆做簡單平均）
     if (true) {
 
         //diffEma
-        let diffEma = ema0 - vs[len - 1].value //ema-現在
+        let diffEma = ema0 - xs[len - 1] //ema-現在
 
         //ratioDiffEma
         let ratioDiffEma = 0
-        if (vs[len - 1].value !== 0) {
-            ratioDiffEma = diffEma / vs[len - 1].value
+        if (xs[len - 1] !== 0) {
+            ratioDiffEma = diffEma / xs[len - 1]
         }
 
         //param
@@ -118,15 +131,15 @@ let caEma = (vs, len, opt = {}) => {
     for (let i = len; i < n; i++) {
 
         //ema
-        let ema = vs[i].value * alpha + emaPrev * (1 - alpha)
+        let ema = xs[i] * alpha + emaPrev * (1 - alpha)
 
         //diffEma
-        let diffEma = ema - vs[i].value //ema-現在
+        let diffEma = ema - xs[i] //ema-現在
 
         //ratioDiffEma
         let ratioDiffEma = 0
-        if (vs[i].value !== 0) {
-            ratioDiffEma = diffEma / vs[i].value
+        if (xs[i] !== 0) {
+            ratioDiffEma = diffEma / xs[i]
         }
 
         //r
@@ -143,7 +156,7 @@ let caEma = (vs, len, opt = {}) => {
             param = r.ratio
         }
         if (useMeanAbs) {
-            mabsPrev = Math.abs(vs[i].value) * alpha + mabsPrev * (1 - alpha)
+            mabsPrev = Math.abs(xs[i]) * alpha + mabsPrev * (1 - alpha)
             param = mabsPrev === 0 ? 0 : diffEma / mabsPrev
         }
 

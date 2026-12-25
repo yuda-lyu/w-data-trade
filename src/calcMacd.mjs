@@ -12,7 +12,7 @@ import chkArr from './chkArr.mjs'
  *
  * 各週期len為基準倍率(根數為本，任何每根時長下不變)，實際採用快線期數fastPeriod=len*12、慢線期數slowPeriod=len*26、訊號線期數signalPeriod=len*9(即標準MACD(12,26,9)之等比放大)
  * DIF(快線)為收盤價快線EMA減慢線EMA，DEM(慢線，即訊號線)為DIF之EMA，OSC(柱狀動能)為DIF減DEM
- * 資料筆數n小於len或小於slowPeriod+signalPeriod-1時，該期vs為空陣列
+ * 資料筆數n小於len或小於slowPeriod+signalPeriod-1時，該期vs為空陣列；此時有缺time或Close之列者亦先回空陣列，不reject(筆數足夠者有缺漏即reject)
  * 各期第1筆對應輸入之第35*len-2根(即索引(slowPeriod-1)+(signalPeriod-1))，其後逐根對齊至最後一根
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcMacd.test.mjs Github}

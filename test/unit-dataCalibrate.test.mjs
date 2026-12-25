@@ -9,7 +9,14 @@ import dataCalibrate from '../src/dataCalibrate.mjs'
 //    距離 dist = 十分位平均絕對差 + pNearZero 差, 任一側形狀為 null 時為 Infinity
 //    目標函數 score = 各 pair 之 dist 平均, 以 params 之值為鍵做快取
 //    搜尋為逐維座標下降: 每維先粗掃 (現值 + 0 + ±mags), 再以粗掃最佳為中心做倍率細化與微調
-//    防churn: 需 (score0-scoreBest)/score0 > threshold 且 (score0-scoreBest) > thresholdAbs 才採納
+//    防churn: 需 (score0-scoreBest)/score0 > threshold 且 (score0-scoreBest) > thresholdAbs 才採納; score0 非有限而 scoreBest 為有限者直接採納
+//    計算失敗: calcFn 拋錯或結果列沒有 keyOutSrc 之候選其分數為 Infinity, 照舊取其餘之最佳, 失敗數列入 opt.funLog 之進度訊息(無失敗者訊息不變); 沒有任何候選得到有限分數而其中有失敗者拋第一個失敗之原因(參考側之形狀無法估計者除外: 無從評分而與候選失敗與否無關, 照常回傳不採納); 最終 optMethod 之形狀對照計算失敗者亦拋固定訊息; 參考側沒有 keyOutRef 者於搜尋前拋
+//      calcFn 之回傳不是各期物件 { period, len, vs } 之陣列者(含 period 或 len 為 undefined、null)亦為計算失敗, 訊息固定, 參考側與來源側同一判定(空陣列為有效; period 與 len 只檢是否存在, 不限型別與內容)
+//      各期皆至多 1 列而攤平後之總列數已達 100 者照常判定有無該鍵(以全期之值評分, 不是資料筆數不足)
+//    有效數字(數字字串轉為數值, 缺值不計入)不足 100 筆、標準差為 0, 或平均、標準差不是有限值者為形狀無法估計, 不屬計算失敗
+//    鍵是否存在(keyOutSrc、keyOutRef)不計由 Object.prototype 繼承者
+//    搜尋時寫入選項鍵一律建立自有鍵(鍵名為 __proto__ 等者亦同): 評分所用之值與回傳之 optMethod、optMethodBest 相同
+//    opt.funLog 回傳 Promise 者等待其完成; 其拒絕與同步拋錯相同, 由回傳之 Promise 傳出
 //    回傳 { adopt, optMethod, optMethodBest, score0, scoreBest, nEval, detail }
 //      adopt=false 時 optMethod 維持 optMethodInit, optMethodBest 仍為搜尋所得最佳值
 
@@ -174,6 +181,422 @@ describe('dataCalibrate', function() {
         assert.strictEqual(r.scoreBest, 0)
     })
 
+    describe('起點與候選之計算失敗: 不得默默變成「不採納」', function() {
+
+        //mkFail, 來源側於 isBad(a) 為真時以 bad(第幾次失敗) 處置之 calcFn; 參考側(以 ref 識別)恆正常; st 記來源側之呼叫數與失敗數
+        let mkFail = (ref, isBad, bad) => {
+            let st = { nSrc: 0, nBad: 0, nRef: 0 }
+            let m = mkCalcFn()
+            let calcFn = async (arr, keyIn, optMethod) => {
+                if (arr === ref) {
+                    st.nRef++
+                    return await m.calcFn(arr, keyIn, optMethod)
+                }
+                st.nSrc++
+                if (isBad(optMethod.a)) {
+                    return bad(st.nBad++, await m.calcFn(arr, keyIn, optMethod))
+                }
+                return await m.calcFn(arr, keyIn, optMethod)
+            }
+            return { calcFn, st }
+        }
+        let boom = (i) => {
+            throw new Error(`boom ${i}`)
+        }
+        //noKey, 結果列沒有 X(只有 Y); flat, X 為定值(標準差為 0, 形狀無法估計); lack, 只留前 99 列(有效數字不足 100 筆, 形狀無法估計); nan, 有 X 而全為 NaN
+        let noKey = (i, rrs) => rrs.map((v) => ({ ...v, vs: v.vs.map((r) => ({ time: r.time, Y: r.Y })) }))
+        let flat = (i, rrs) => rrs.map((v) => ({ ...v, vs: v.vs.map((r) => ({ ...r, X: 1 })) }))
+        let lack = (i, rrs) => rrs.map((v) => ({ ...v, vs: v.vs.slice(0, 99) }))
+        let nan = (i, rrs) => rrs.map((v) => ({ ...v, vs: v.vs.map((r) => ({ ...r, X: NaN })) }))
+
+        //NO_SHAPES, 計算成功而形狀無法估計之兩種
+        let NO_SHAPES = [['標準差為 0', flat], ['有效數字不足 100 筆', lack]]
+
+        for (let [tag, bad] of [['calcFn 拋錯', boom], ['結果列沒有該鍵', noKey], ['標準差為 0', flat], ['有效數字不足 100 筆', lack], ['該鍵之值皆為 NaN', nan]]) {
+            it(`起點分數非有限(${tag})而最佳為有限 ⇒ 採納最佳, detail 為最佳參數之形狀對照`, async function() {
+                let ref = mkArr(400)
+                let { calcFn } = mkFail(ref, (a) => a === 0, bad)
+                let r = await dataCalibrate(calcFn, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
+                assert.strictEqual(r.score0, Infinity)
+                assert.strictEqual(r.scoreBest, 0)
+                assert.strictEqual(r.adopt, true)
+                assert.deepStrictEqual(r.optMethod, { a: 0.1 })
+                assert.deepStrictEqual(r.optMethodBest, { a: 0.1 })
+                assert.strictEqual(r.detail[0].dist, 0)
+            })
+        }
+
+        it('起點分數非有限時不受 threshold、thresholdAbs 限制(無從計算改善量); 起點為有限者照舊受限', async function() {
+            let ref = mkArr(400)
+            let { calcFn } = mkFail(ref, (a) => a === 0, boom)
+            let r = await dataCalibrate(calcFn, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 }, threshold: 0.99, thresholdAbs: 1000 })
+            assert.strictEqual(r.adopt, true)
+            let r2 = await dataCalibrate(mkCalcFn().calcFn, mkArr(400), mkArr(400), ['X'], { a: 0 }, { optMethodRef: { a: 0.1 }, thresholdAbs: 1000 })
+            assert.strictEqual(r2.adopt, false)
+        })
+
+        it('全部候選之 calcFn 皆拋錯 ⇒ reject 固定訊息(不含拋出之訊息), 第一個失敗之原因於 cause', async function() {
+            let ref = mkArr(400)
+            let { calcFn, st } = mkFail(ref, () => true, boom)
+            await assert.rejects(dataCalibrate(calcFn, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } }), (err) => {
+                assert.strictEqual(err.message, 'invalid calcFn: must give a usable result for at least one candidate')
+                assert.strictEqual(err.cause.message, 'boom 0', '第一個失敗之原因')
+                return true
+            })
+            assert.ok(st.nBad > 1, `全部候選皆已試過(${st.nBad})`)
+            assert.strictEqual(st.nSrc, st.nBad, '不以起點參數再算 detail')
+        })
+
+        it('不搜尋(nSweep 為 0)而起點失敗者, 唯一之候選即失敗 ⇒ 同樣 reject', async function() {
+            let ref = mkArr(400)
+            let { calcFn, st } = mkFail(ref, () => true, boom)
+            await assert.rejects(dataCalibrate(calcFn, mkArr(400), ref, ['X'], { a: 0 }, { nSweep: 0 }), { message: 'invalid calcFn: must give a usable result for at least one candidate' })
+            assert.strictEqual(st.nSrc, 1)
+        })
+
+        it('keyOutSrc 不是結果列之鍵 ⇒ reject 固定訊息(指名 pairs 之索引, 不含輸入值)', async function() {
+            let arr = mkArr(400)
+            await assert.rejects(dataCalibrate(mkCalcFn().calcFn, arr, arr, ['X', { keyOutSrc: 'Xtypo', keyOutRef: 'X' }], { a: 0 }), { message: 'invalid pairs[1].keyOutSrc: must be a key of the rows returned by calcFn' })
+        })
+
+        it('keyOutRef 不是結果列之鍵 ⇒ 搜尋前即 reject(calcFn 只於參考側呼叫 1 次)', async function() {
+            let arr = mkArr(400)
+            let m = mkCalcFn()
+            await assert.rejects(dataCalibrate(m.calcFn, arr, arr, ['X', { keyOutSrc: 'X', keyOutRef: 'Xtypo' }], { a: 0 }), { message: 'invalid pairs[1].keyOutRef: must be a key of the rows returned by calcFn' })
+            assert.strictEqual(m.calls.length, 1)
+        })
+
+        it('全部失敗而原因不一者, 帶第一個(先缺鍵後拋錯、先拋錯後缺鍵)', async function() {
+            let ref = mkArr(400)
+            let a = mkFail(ref, () => true, (i, rrs) => (i === 0 ? noKey(i, rrs) : boom(i)))
+            await assert.rejects(dataCalibrate(a.calcFn, mkArr(400), ref, ['X'], { a: 0 }), { message: 'invalid pairs[0].keyOutSrc: must be a key of the rows returned by calcFn' })
+            let b = mkFail(ref, () => true, (i, rrs) => (i === 0 ? boom(i) : noKey(i, rrs)))
+            await assert.rejects(dataCalibrate(b.calcFn, mkArr(400), ref, ['X'], { a: 0 }), (err) => err.message === 'invalid calcFn: must give a usable result for at least one candidate' && err.cause.message === 'boom 0')
+        })
+
+        it('部分候選失敗 ⇒ 取其餘之最佳, 失敗數列入進度訊息(兩種失敗皆計); 結果與不含失敗之鍵', async function() {
+            for (let bad of [boom, noKey]) {
+                let ref = mkArr(400)
+                let { calcFn, st } = mkFail(ref, (a) => a > 0.2, bad)
+                let logs = []
+                let r = await dataCalibrate(calcFn, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 }, funLog: (msg) => logs.push(msg) })
+                assert.strictEqual(r.optMethodBest.a, 0.1)
+                assert.strictEqual(r.adopt, true)
+                assert.ok(st.nBad > 1)
+                assert.strictEqual(logs.length, 1)
+                assert.strictEqual(logs[0], `sweep1 a: 0.1 (score 0.0000, eval ${r.nEval}, fail ${st.nBad})`)
+                assert.deepStrictEqual(Object.keys(r).sort(), ['adopt', 'detail', 'nEval', 'optMethod', 'optMethodBest', 'score0', 'scoreBest'])
+            }
+        })
+
+        it('無失敗者之進度訊息不變(不含失敗數)', async function() {
+            let logs = []
+            let r = await dataCalibrate(mkCalcFn().calcFn, mkArr(400), mkArr(400), ['X'], { a: 0 }, { optMethodRef: { a: 0.1 }, funLog: (msg) => logs.push(msg) })
+            assert.deepStrictEqual(logs, [`sweep1 a: 0.1 (score 0.0000, eval ${r.nEval})`])
+        })
+
+        for (let [tag, bad] of NO_SHAPES) {
+            it(`部分候選之形狀無法估計(${tag})者不計為失敗: 進度訊息不含失敗數, 取其餘之最佳`, async function() {
+                let ref = mkArr(400)
+                let { calcFn, st } = mkFail(ref, (a) => a > 0.2, bad)
+                let logs = []
+                let r = await dataCalibrate(calcFn, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 }, funLog: (msg) => logs.push(msg) })
+                assert.ok(st.nBad > 1, '前提: 有形狀無法估計之候選')
+                assert.deepStrictEqual(logs, [`sweep1 a: 0.1 (score 0.0000, eval ${r.nEval})`])
+                assert.deepStrictEqual([r.adopt, r.optMethod], [true, { a: 0.1 }])
+            })
+
+            it(`全部候選之形狀皆無法估計(${tag})而無失敗者: 不拋錯、不採納`, async function() {
+                let ref = mkArr(400)
+                let r = await dataCalibrate(mkFail(ref, () => true, bad).calcFn, mkArr(400), ref, ['X'], { a: 0 }, {})
+                assert.deepStrictEqual([r.adopt, r.score0, r.scoreBest], [false, Infinity, Infinity])
+                assert.deepStrictEqual(r.optMethod, { a: 0 })
+                assert.deepStrictEqual([r.detail[0].dist, r.detail[0].pNearZeroSrc], [Infinity, null])
+            })
+        }
+
+        it('有效數字恰 100 筆者即可評分(與不足 100 筆之界線)', async function() {
+            let ref = mkArr(400)
+            let run = (n) => dataCalibrate(mkFail(ref, () => true, (i, rrs) => rrs.map((v) => ({ ...v, vs: v.vs.slice(0, n) }))).calcFn, mkArr(400), ref, ['X'], { a: 0 }, { nSweep: 0 })
+            assert.ok(Number.isFinite((await run(100)).score0))
+            assert.strictEqual((await run(99)).score0, Infinity)
+        })
+
+        //singles, 改為 n 期各 1 列之結果(key 為輸出鍵)
+        let singles = (n, key) => Array.from({ length: n }, (_, i) => ({ period: `p${i}`, len: i + 1, vs: [{ time: 't0', [key]: Math.sin(i * 1.7) }] }))
+
+        it('各期皆至多 1 列而總列數已達 100(足以評分)者, 整批沒有該鍵 ⇒ 拒絕; 不足 100 者無從判定而不拋錯(來源側)', async function() {
+            let ref = mkArr(400)
+            let run = (n, key) => dataCalibrate(mkFail(ref, () => true, () => singles(n, key)).calcFn, mkArr(400), ref, ['X'], { a: 0 }, { nSweep: 0 })
+            await assert.rejects(run(100, 'Xtypo'), { message: 'invalid pairs[0].keyOutSrc: must be a key of the rows returned by calcFn' })
+            let r99 = await run(99, 'Xtypo')
+            assert.deepStrictEqual([r99.adopt, r99.scoreBest], [false, Infinity])
+            let r100 = await run(100, 'X')
+            assert.ok(Number.isFinite(r100.scoreBest), `對照: 有該鍵者可評分(${r100.scoreBest})`)
+        })
+
+        it('同上(參考側): 搜尋前即拒絕; 不足 100 者不拋錯', async function() {
+            let ref = mkArr(400)
+            let run = (n, key) => dataCalibrate(async (arr, keyIn, om) => (arr === ref ? singles(n, key) : mkCalcFn().calcFn(arr, keyIn, om)), mkArr(400), ref, ['X'], { a: 0 }, { nSweep: 0 })
+            await assert.rejects(run(100, 'Xtypo'), { message: 'invalid pairs[0].keyOutRef: must be a key of the rows returned by calcFn' })
+            let r99 = await run(99, 'Xtypo')
+            assert.deepStrictEqual([r99.adopt, r99.scoreBest], [false, Infinity])
+            assert.ok(Number.isFinite((await run(100, 'X')).scoreBest))
+        })
+
+        //NOT_RESULTS, 不是各期物件之陣列之回傳
+        let NOT_RESULTS = [
+            ['undefined(漏寫 return)', undefined],
+            ['單一期物件', { period: 'p1', len: 1, vs: [] }],
+            ['元素為 null', [null]],
+            ['元素之 vs 不是陣列', [{ period: 'p1', len: 1, vs: 'SECRET' }]],
+            ['元素沒有 period', [{ len: 1, vs: [] }]],
+            ['元素之 period 為 null', [{ period: null, len: 1, vs: [] }]],
+            ['元素沒有 len', [{ period: 'p1', vs: [] }]],
+            ['元素之 len 為 null', [{ period: 'p1', len: null, vs: [] }]],
+            ['第 1 期有效而其後之期沒有 len', [{ period: 'p1', len: 1, vs: [] }, { period: 'p2', vs: [] }]],
+        ]
+        for (let [tag, res] of NOT_RESULTS) {
+            it(`calcFn 之回傳不是各期物件之陣列(${tag}) ⇒ 固定訊息: 參考側於搜尋前拒絕; 來源側全部候選皆如此者拒絕, 只有部分者取其餘之最佳`, async function() {
+                let MSG = 'invalid calcFn: must return an array of { period, len, vs } objects'
+                let ref = mkArr(400)
+                let nRef = 0
+                await assert.rejects(dataCalibrate(async () => {
+                    nRef++
+                    return res
+                }, mkArr(400), ref, ['X'], { a: 0 }), { message: MSG })
+                assert.strictEqual(nRef, 1, '參考側即拒, 不進行搜尋')
+
+                let all = mkFail(ref, () => true, () => res)
+                await assert.rejects(dataCalibrate(all.calcFn, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } }), { message: MSG })
+                assert.ok(all.st.nBad > 1, '各候選皆已試過')
+
+                let part = mkFail(ref, (a) => a > 0.2, () => res)
+                let logs = []
+                let r = await dataCalibrate(part.calcFn, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 }, funLog: (msg) => logs.push(msg) })
+                assert.deepStrictEqual([r.adopt, r.optMethod], [true, { a: 0.1 }])
+                assert.deepStrictEqual(logs, [`sweep1 a: 0.1 (score 0.0000, eval ${r.nEval}, fail ${part.st.nBad})`])
+            })
+        }
+
+        it('各期之 period 與 len 只檢是否存在, 不限型別與內容(0、空字串、NaN 等照收)', async function() {
+            let base = await dataCalibrate(mkCalcFn().calcFn, mkArr(400), mkArr(400), ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
+            for (let [period, len] of [[0, 0], ['', ''], [NaN, NaN], [false, false], ['p1', '6']]) {
+                let m = mkCalcFn()
+                let calcFn = async (...args) => (await m.calcFn(...args)).map((v) => ({ period, len, vs: v.vs }))
+                let r = await dataCalibrate(calcFn, mkArr(400), mkArr(400), ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
+                assert.deepStrictEqual(r, base)
+            }
+        })
+
+        for (let key of ['toString', 'constructor', 'valueOf', 'hasOwnProperty', '__proto__']) {
+            it(`pairs 之鍵名為 ${key} 而結果列只由 Object.prototype 繼承者視為沒有該鍵: 兩側皆拒; 列有自己之該鍵者照常評分`, async function() {
+                let arr = mkArr(400)
+                await assert.rejects(dataCalibrate(mkCalcFn().calcFn, arr, arr, [{ keyOutSrc: 'X', keyOutRef: key }], { a: 0 }), { message: 'invalid pairs[0].keyOutRef: must be a key of the rows returned by calcFn' })
+                await assert.rejects(dataCalibrate(mkCalcFn().calcFn, arr, arr, [{ keyOutSrc: key, keyOutRef: 'X' }], { a: 0 }), { message: 'invalid pairs[0].keyOutSrc: must be a key of the rows returned by calcFn' })
+                let m = mkCalcFn()
+                let calcFn = async (...args) => (await m.calcFn(...args)).map((v) => ({ ...v, vs: v.vs.map((r) => ({ time: r.time, [key]: r.X })) }))
+                let r = await dataCalibrate(calcFn, arr, arr, [key], { a: 0 }, { optMethodRef: { a: 0.1 } })
+                assert.deepStrictEqual([r.adopt, r.optMethod, r.scoreBest], [true, { a: 0.1 }, 0])
+            })
+        }
+
+        it('結果列為類別實例而以存取器提供該鍵者照舊可用(含名稱與 Object.prototype 成員相同者)', async function() {
+            class Row {
+
+                constructor(r) {
+                    this.r = r
+                }
+
+                get X() {
+                    return this.r.X
+                }
+
+                get valueOf() {
+                    return this.r.X
+                }
+
+            }
+            let arr = mkArr(400)
+            let m = mkCalcFn()
+            let calcFn = async (...args) => (await m.calcFn(...args)).map((v) => ({ ...v, vs: v.vs.map((r) => new Row(r)) }))
+            for (let key of ['X', 'valueOf']) {
+                let r = await dataCalibrate(calcFn, arr, arr, [key], { a: 0 }, { optMethodRef: { a: 0.1 } })
+                assert.deepStrictEqual([r.adopt, r.optMethod, r.scoreBest], [true, { a: 0.1 }, 0], key)
+            }
+            await assert.rejects(dataCalibrate(calcFn, arr, arr, ['constructor'], { a: 0 }), { message: 'invalid pairs[0].keyOutRef: must be a key of the rows returned by calcFn' }, '類別本身之 constructor 不是欄位')
+        })
+
+        it('來源側回傳空陣列或各期 vs 為空陣列(資料筆數不足)為有效, 不屬計算失敗: 不拋錯、不採納', async function() {
+            for (let res of [[], [{ period: 'p1', len: 1, vs: [] }]]) {
+                let ref = mkArr(400)
+                let r = await dataCalibrate(mkFail(ref, () => true, () => res).calcFn, mkArr(400), ref, ['X'], { a: 0 }, { nSweep: 0 })
+                assert.deepStrictEqual([r.adopt, r.score0, r.scoreBest], [false, Infinity, Infinity])
+            }
+        })
+
+        it('標準差溢位(值為有限數而其平方和不是)之候選為形狀無法估計: 分數為 Infinity 而不採納, 對照之佔比為 null(不得以全為 0 之 z-score 評分)', async function() {
+            let ref = mkArr(400)
+            let huge = (i, rrs) => rrs.map((v) => ({ ...v, vs: v.vs.map((r, k) => ({ ...r, X: k % 2 === 0 ? 1e155 : -1e155 })) }))
+            let r = await dataCalibrate(mkFail(ref, () => true, huge).calcFn, mkArr(400), ref, ['X'], { a: 0 }, { nSweep: 0 })
+            assert.deepStrictEqual([r.adopt, r.score0, r.scoreBest], [false, Infinity, Infinity])
+            assert.deepStrictEqual([r.detail[0].dist, r.detail[0].pNearZeroSrc], [Infinity, null])
+            //定值(標準差為 0)者同一處置: 對照之佔比為 null, 不得以無意義之 z-score 算得 0
+            let r0 = await dataCalibrate(mkFail(ref, () => true, flat).calcFn, mkArr(400), ref, ['X'], { a: 0 }, { nSweep: 0 })
+            assert.deepStrictEqual([r0.adopt, r0.score0, r0.detail[0].dist, r0.detail[0].pNearZeroSrc], [false, Infinity, Infinity, null])
+            //起點拋錯而其餘候選皆溢位者: 沒有可用之結果 ⇒ 拒絕, 不得採納溢位之候選
+            let m = mkCalcFn()
+            let calcFn = async (arr, keyIn, om) => {
+                let rrs = await m.calcFn(arr, keyIn, om)
+                if (arr === ref) {
+                    return rrs
+                }
+                return om.a === 1 ? boom(0) : huge(0, rrs)
+            }
+            await assert.rejects(dataCalibrate(calcFn, mkArr(400), ref, ['X'], { a: 1 }), { message: 'invalid calcFn: must give a usable result for at least one candidate' })
+        })
+
+        it('各期皆至多 1 列(資料筆數不足)而該列沒有該鍵者無從判定, 不屬計算失敗: 不拋錯、不採納', async function() {
+            let ref = mkArr(400)
+            let few = (i, rrs) => rrs.map((v) => ({ ...v, vs: [{ time: 't0', Y: 1 }] }))
+            let r = await dataCalibrate(mkFail(ref, () => true, few).calcFn, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
+            assert.deepStrictEqual([r.adopt, r.score0, r.scoreBest], [false, Infinity, Infinity])
+            assert.deepStrictEqual(r.optMethod, { a: 0 })
+            assert.deepStrictEqual([r.detail[0].dist, r.detail[0].pNearZeroSrc], [Infinity, null])
+        })
+
+        for (let [tag, isNoShape, noShape] of NO_SHAPES.flatMap(([why, f]) => [[`起點失敗而另一候選之形狀無法估計(${why})`, (a) => a === 0.3, f], [`起點之形狀無法估計(${why})而其餘皆失敗`, (a) => a === 0, f]])) {
+            it(`沒有任何候選得到有限分數而其中有失敗者: ${tag} ⇒ reject 第一個失敗之原因, 不得回傳「不採納」`, async function() {
+                let ref = mkArr(400)
+                let m = mkCalcFn()
+                for (let [bad, message, cause] of [[boom, 'invalid calcFn: must give a usable result for at least one candidate', 'boom 0'], [noKey, 'invalid pairs[0].keyOutSrc: must be a key of the rows returned by calcFn', undefined]]) {
+                    let nBad = 0
+                    let calcFn = async (arr, keyIn, om) => {
+                        let rrs = await m.calcFn(arr, keyIn, om)
+                        if (arr === ref) {
+                            return rrs
+                        }
+                        return isNoShape(om.a) ? noShape(0, rrs) : bad(nBad++, rrs)
+                    }
+                    await assert.rejects(dataCalibrate(calcFn, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } }), (err) => {
+                        assert.strictEqual(err.message, message)
+                        assert.strictEqual(err.cause && err.cause.message, cause)
+                        return true
+                    })
+                    assert.ok(nBad > 1)
+                }
+            })
+        }
+
+        //BAD_REFS, 參考側形狀無從評分之各種資料; 各為 [說明, u 之序列, pairs, 輸出鍵 Y 之改寫]
+        let BAD_REFS = [
+            ['有效數字不足 100 筆', mkArr(50), ['X'], (y) => y],
+            ['標準差為 0', mkArr(400).map((v) => ({ ...v, u: 1 })), ['X'], (y) => y],
+            ['加總溢位', mkArr(400).map((v) => ({ ...v, u: 1e308 })), ['X'], (y) => y],
+            ['只有第 2 個 pair 無法估計', mkArr(400), ['X', { keyOutSrc: 'X', keyOutRef: 'Y' }], () => 1],
+            ['只有第 1 個 pair 無法估計', mkArr(400), [{ keyOutSrc: 'X', keyOutRef: 'Y' }, 'X'], () => 1],
+        ]
+        for (let [tag, ref, pairs, editY] of BAD_REFS) {
+            //mkRef, 參考側之 Y 依 editY 改寫之 calcFn
+            let mkRef = (isBad, bad) => {
+                let { calcFn, st } = mkFail(ref, isBad, bad)
+                let calcFnRef = async (arr, keyIn, om) => {
+                    let rrs = await calcFn(arr, keyIn, om)
+                    return arr === ref ? rrs.map((v) => ({ ...v, vs: v.vs.map((r) => ({ ...r, Y: editY(r.Y) })) })) : rrs
+                }
+                return { st, calcFn: calcFnRef }
+            }
+
+            it(`參考側無從評分(${tag})者, 部分候選失敗不致 reject: 照常回傳不採納, 失敗數仍列入進度訊息`, async function() {
+                for (let bad of [boom, noKey]) {
+                    let { calcFn, st } = mkRef((a) => a < 0, bad)
+                    let logs = []
+                    let r = await dataCalibrate(calcFn, mkArr(400), ref, pairs, { a: 0 }, { funLog: (msg) => logs.push(msg) })
+                    assert.deepStrictEqual([r.adopt, r.score0, r.scoreBest], [false, Infinity, Infinity])
+                    assert.deepStrictEqual([r.optMethod, r.optMethodBest], [{ a: 0 }, { a: 0 }])
+                    assert.ok(st.nBad > 1 && st.nSrc > st.nBad, '前提: 有失敗者亦有成功者')
+                    assert.deepStrictEqual(logs, [`sweep1 a: 0 (score Infinity, eval ${r.nEval}, fail ${st.nBad})`])
+                }
+            })
+
+            it(`參考側無從評分(${tag})而起點亦失敗者, 最終 optMethod 之形狀對照仍無從計算 ⇒ reject 該對照之訊息`, async function() {
+                let { calcFn } = mkRef(() => true, boom)
+                await assert.rejects(dataCalibrate(calcFn, mkArr(400), ref, pairs, { a: 0 }), (err) => {
+                    assert.strictEqual(err.message, 'invalid calcFn: must succeed for the resulting optMethod')
+                    assert.match(err.cause.message, /^boom \d+$/)
+                    return true
+                })
+                await assert.rejects(dataCalibrate(mkRef(() => true, noKey).calcFn, mkArr(400), ref, pairs, { a: 0 }), { message: 'invalid pairs[0].keyOutSrc: must be a key of the rows returned by calcFn' })
+            })
+        }
+
+        it('最終 optMethod 之形狀對照計算失敗 ⇒ reject 固定訊息(不含拋出之訊息, 原錯誤於 cause); 結果列沒有該鍵者為 pairs 之訊息', async function() {
+            //params 指定 optMethodInit 沒有之鍵: 搜尋以 0 起算而皆成功, 不採納時以 optMethodInit 原值(缺該鍵)計算對照
+            for (let [bad, message, cause] of [[() => boom('SECRET'), 'invalid calcFn: must succeed for the resulting optMethod', 'boom SECRET'], [(rrs) => noKey(0, rrs), 'invalid pairs[0].keyOutSrc: must be a key of the rows returned by calcFn', undefined]]) {
+                let ref = mkArr(400)
+                let m = mkCalcFn()
+                let calcFn = async (arr, keyIn, om) => {
+                    let rrs = await m.calcFn(arr, keyIn, om)
+                    return arr !== ref && om.a === undefined ? bad(rrs) : rrs
+                }
+                let run = (opt) => dataCalibrate(calcFn, mkArr(400), ref, ['X'], { q: 1 }, { params: ['a'], optMethodRef: { a: 0.1 }, ...opt })
+                await assert.rejects(run({ thresholdAbs: 1000 }), (err) => {
+                    assert.strictEqual(err.message, message)
+                    assert.strictEqual(err.cause && err.cause.message, cause)
+                    return true
+                })
+                let r = await run({})
+                assert.deepStrictEqual([r.adopt, r.optMethod], [true, { q: 1, a: 0.1 }], '採納者之 optMethod 含該鍵, 不失敗')
+            }
+        })
+
+        it('參考側之 calcFn 拋錯者照原樣傳出, 不進行搜尋', async function() {
+            let ref = mkArr(400)
+            let e = new Error('ref boom')
+            let n = 0
+            let calcFn = async (arr) => {
+                n++
+                throw arr === ref ? e : new Error('src')
+            }
+            await assert.rejects(dataCalibrate(calcFn, mkArr(400), ref, ['X'], { a: 0 }), (err) => err === e)
+            assert.strictEqual(n, 1)
+        })
+
+    })
+
+    it('結果列之值為數字字串者不是缺值: 轉為數值後取形狀, 結果與數值逐位相同', async function() {
+        let toStr = (v) => String(v)
+        for (let sides of [['src'], ['ref'], ['src', 'ref']]) {
+            let src = mkArr(400)
+            let ref = mkArr(400)
+            let m = mkCalcFn()
+            let calcFn = async (arr, keyIn, om) => {
+                let rrs = await m.calcFn(arr, keyIn, om)
+                return sides.includes(arr === ref ? 'ref' : 'src') ? rrs.map((v) => ({ ...v, vs: v.vs.map((r) => ({ ...r, X: toStr(r.X) })) })) : rrs
+            }
+            let r = await dataCalibrate(calcFn, src, ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
+            let exp = await dataCalibrate(mkCalcFn().calcFn, src, ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
+            assert.deepStrictEqual(r, exp, sides.join('、'))
+            assert.strictEqual(r.adopt, true)
+        }
+    })
+
+    it('結果列之缺值不計入形狀: null、空字串與非有效數字者同刪去該些列', async function() {
+        let bads = [null, '', undefined, NaN, Infinity, true, 'abc', '0x10', 10n]
+        let ref = mkArr(400)
+        let run = (edit) => {
+            let m = mkCalcFn()
+            return dataCalibrate(async (arr, keyIn, om) => {
+                let rrs = await m.calcFn(arr, keyIn, om)
+                return arr === ref ? rrs : rrs.map((v) => ({ ...v, vs: edit(v.vs) }))
+            }, mkArr(400), ref, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
+        }
+        let holed = await run((vs) => vs.map((r, i) => (i % 40 < bads.length ? { ...r, X: bads[i % 40] } : r)))
+        let kept = await run((vs) => vs.filter((r, i) => i % 40 >= bads.length))
+        assert.deepStrictEqual(holed, kept)
+        assert.ok(Number.isFinite(kept.scoreBest))
+    })
+
     it('opt.funLog 於每輪每個參數各回呼一次, 且多參數時預設掃 2 輪', async function() {
         //nSweep 預設: 單參數 1 輪, 多參數 2 輪
         let arr = mkArr(400)
@@ -199,6 +622,85 @@ describe('dataCalibrate', function() {
         })
         assert.strictEqual(logs2.length, 4, '多參數 2 輪 × 2 參數')
     })
+
+    it('opt.funLog 回傳 Promise 者等待其完成, 才計算下一個候選', async function() {
+        let arr = mkArr(400)
+        let evs = []
+        let m = mkCalcFn()
+        let calcFn = async (...args) => {
+            evs.push('calc')
+            return await m.calcFn(...args)
+        }
+        await dataCalibrate(calcFn, arr, arr, ['X'], { a: 0, c: 0 }, {
+            optMethodRef: { a: 0.1 },
+            nSweep: 1,
+            funLog: async () => {
+                evs.push('log')
+                await new Promise((resolve) => setTimeout(resolve, 20))
+                evs.push('logged')
+            },
+        })
+        let is = evs.flatMap((v, i) => (v === 'log' ? [i] : []))
+        assert.strictEqual(is.length, 2)
+        for (let i of is) {
+            assert.strictEqual(evs[i + 1], 'logged', '回呼完成前不進行其後之計算')
+            assert.strictEqual(evs[i + 2], 'calc')
+        }
+    })
+
+    it('opt.funLog 回傳之 Promise 拒絕者與同步拋錯相同: 由回傳之 Promise 傳出同一錯誤、其後不再計算, 不成為未處理之拒絕', async function() {
+        let arr = mkArr(400)
+        let e = new Error('log failed')
+        let unhandled = []
+        let on = (err) => unhandled.push(err)
+        let orgs = process.listeners('unhandledRejection')
+        process.removeAllListeners('unhandledRejection')
+        process.on('unhandledRejection', on)
+        try {
+            let ns = []
+            for (let funLog of [() => {
+                throw e
+            }, async () => {
+                throw e
+            }, () => Promise.reject(e)]) {
+                let m = mkCalcFn()
+                await assert.rejects(dataCalibrate(m.calcFn, arr, arr, ['X'], { a: 0, c: 0 }, { optMethodRef: { a: 0.1 }, funLog }), (err) => err === e)
+                ns.push(m.calls.length)
+            }
+            assert.ok(ns[0] > 1)
+            assert.deepStrictEqual(ns, [ns[0], ns[0], ns[0]], '三者之計算次數相同(止於第一則進度訊息)')
+            await new Promise((resolve) => setImmediate(resolve))
+            assert.deepStrictEqual(unhandled, [])
+        }
+        finally {
+            process.removeListener('unhandledRejection', on)
+            orgs.forEach((f) => process.on('unhandledRejection', f))
+        }
+    })
+
+    for (let key of ['__proto__', 'toString', 'constructor']) {
+        it(`params 之鍵名為 ${key}: 自 0 起算並建立自有鍵, 評分所用之值與回傳之 optMethod、optMethodBest 相同, 不改原型`, async function() {
+            //calc 只讀自有鍵: X 之形狀隨該鍵之值而變(同 mkCalcFn 之 a)
+            let seen = []
+            let calcFn = async (arr, keyIn, om) => {
+                let own = Object.hasOwn(om, key)
+                seen.push([own, own ? om[key] : null])
+                let a = own ? om[key] : 0
+                return [{ period: 'p1', len: 1, vs: arr.map((v) => ({ time: v.time, X: v.u + a * v.u * v.u })) }]
+            }
+            let arr = mkArr(400)
+            let r = await dataCalibrate(calcFn, arr, arr, ['X'], { q: 5 }, { params: [key], optMethodRef: { [key]: 0.1 } })
+            assert.deepStrictEqual(seen[0], [true, 0.1], '參考側')
+            assert.deepStrictEqual(seen[1], [true, 0], '搜尋起點以 0 起算')
+            assert.ok(seen.every(([own, v]) => own && typeof v === 'number'), '各候選皆有自己之該鍵')
+            assert.deepStrictEqual([r.adopt, r.scoreBest, r.detail[0].dist], [true, 0, 0])
+            for (let om of [r.optMethod, r.optMethodBest]) {
+                assert.deepStrictEqual(Object.keys(om), ['q', key])
+                assert.deepStrictEqual(Object.getOwnPropertyDescriptor(om, key), { value: 0.1, writable: true, enumerable: true, configurable: true })
+                assert.strictEqual(Object.getPrototypeOf(om), Object.prototype)
+            }
+        })
+    }
 
     it('opt.mags 可自訂粗掃階梯', async function() {
         //階梯不含 0.1 且細化倍率無法由其他候選乘抵至 0.1 時, 最佳值不會是 0.1

@@ -10,12 +10,12 @@ import dataConvert from '../src/dataConvert.mjs'
 //  W2 失敗時目標檔維持原內容(或仍不存在)、不留暫存檔、不出現寫到一半之檔
 //  W3 失敗後不寫出後續各檔、不呼叫後續之 calc(本次呼叫已寫出之檔保留)
 //  W4 改名遇占用類錯誤(EPERM、EBUSY)重試, 重試用盡即 reject, 不退回直接覆寫目標檔
-//  W5 序列(time)無法轉成 JSON 即 reject `invalid time: must be serializable as JSON`
+//  W5 序列(time)無法轉成 JSON 即 reject `invalid time: must be serializable as JSON`: 含轉 JSON 時會被略去而使該列沒有 time 者(Symbol、函數、toJSON 回傳 undefined 或此類值); time 為 undefined 或列沒有 time 者不拒, 該列照寫而沒有 time
 //  W6 fdSelfData 含 NUL 即 reject `invalid fdSelfData: must not contain a NUL character`, 先於任何計算與寫檔(含 opt.denyOutput)
 //  W7 正常路徑: 檔之內容逐位元組為 JSON.stringify([{ time, param }])(UTF-8、無 BOM、無結尾換行), 既有同名檔完整取代, 夾不存在時建立, 不留暫存檔
 //  W8 組成輸出檔名之段(cointpe、keyKind、keysIn 元素、method、會處理之 deal 之 keyOut)須可作為檔名之一段(wsemi 之 chkPath 之 segment, 第 795 項: 固定套 Windows 之嚴格規則而不依執行環境): 空、'.'、'..'、含 '/'、反斜線、NUL 者拒, 冒號、< > " | ? * 與控制字元者拒, 尾端為點或空白者拒, Windows 保留裝置名(CON、PRN、AUX、NUL、COM0~9、LPT0~9,含副檔名、大小寫不分、上標數字)拒; 先於任何計算與寫檔(含 denyOutput)以 chkPath 之固定訊息拒(`invalid <名稱>: must …`)、不回顯名稱; 中文、空白(非尾端)、'..' 起首之一般名稱等照常寫出
-//  W9 各期之 period 同一規則(非空字串或有限數): 該次 calc 結果寫出任何檔之前拒; 先前 calc 已寫出之檔保留(整組非原子)
-//  W10 檢測之值即使用之值(method、deals、keyOut、period 以檢核時讀得之值使用); 寫每檔前以 isPathInside 確認完整路徑在輸出夾內(任何寫法之 fdSelfData 皆以解析後之路徑為基準)
+//  W9 各期之 period 同一規則(非空字串或有限數; undefined 與 null 屬回傳形狀不符, 訊息另定): 該次 calc 結果寫出任何檔之前拒; 先前 calc 已寫出之檔保留(整組非原子)
+//  W10 檢測之值即使用之值(method、deals、keyOut、period 以檢核時讀得之值使用); 寫每檔前以 isPathInside 確認完整路徑在輸出夾內(任何寫法之 fdSelfData 皆以解析後之路徑為基準); fdSelfData 於呼叫之初解析為絕對路徑一次, 其後工作目錄改變者不影響寫出位置
 //寫入失敗以注入使之發生: wsemi 之寫檔函數取 Node 內建 fs 之預設匯出物件, 於此替換其 writeFileSync、renameSync(只作用於本檔暫存夾下之路徑, 用畢還原)
 
 
@@ -411,6 +411,11 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
                 o.self = o
                 return o
             }],
+            ['Symbol', () => Symbol(SENT)],
+            ['函數', () => () => SENT],
+            ['toJSON回傳undefined', () => ({ toJSON: () => undefined })],
+            ['toJSON回傳Symbol', () => ({ toJSON: () => Symbol(SENT) })],
+            ['toJSON回傳函數', () => ({ toJSON: () => () => SENT })],
         ]
 
         for (let [tag, gen] of BADS) {
@@ -426,6 +431,23 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
                 assert.deepStrictEqual(st, { fx: 1, gx: 0 })
             })
         }
+
+        it('time 為 undefined 或列沒有 time 者不拒: 該列照寫而沒有 time; 其餘可轉 JSON 之值(null、數值、布林、Date、物件)照 JSON.stringify 寫出, toJSON 只呼叫 1 次', async function() {
+            let fd = fresh()
+            let nTo = 0
+            let once = {
+                toJSON: (k) => {
+                    nTo++
+                    return nTo === 1 ? `once-${k}` : undefined
+                },
+            }
+            let times = [undefined, null, 5, NaN, false, new Date(0), { a: 'x', b: undefined }, once, 'param', '']
+            let vs = [{ X: 3 }, ...times.map((time) => ({ time, X: 3 }))]
+            await call(fd, { kp: genKp([{ period: 'a', len: 1, vs }]).kp })
+            let ts = ['', '', '"time":null,', '"time":5,', '"time":null,', '"time":false,', '"time":"1970-01-01T00:00:00.000Z",', '"time":{"a":"x"},', '"time":"once-time",', '"time":"param",', '"time":"",']
+            assert.strictEqual(read(fd, 'a'), `[${ts.map((t) => `{${t}"param":1}`).join(',')}]`)
+            assert.strictEqual(nTo, 1)
+        })
 
     })
 
@@ -599,13 +621,13 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             for (let v of LEGITS) {
                 let fd = fresh()
                 let tag = JSON.stringify(v)
-                let { kp } = genKp([{ period: v, len: 1, vs: [{ time: 't0', X: 5 }] }])
+                let { kp } = genKp([{ period: v, len: 1, vs: [{ time: 't0', [v]: 5 }] }]) //keyOut 須為結果列之鍵(R-MIS-02)
                 kp[v] = kp.fx
                 let methods = [{ method: v, deals: [{ keyOut: v, nm: { avg: 1, std: 2 } }] }]
                 let rs = await dataConvert('t', 'SYM', '4hr', v, v, methods, [{ time: 't0' }], kp, fd, { keysIn: [v] })
                 let fn = `${v}_${v}_${v}_${v}_${v}_${v}.json`
                 assert.deepStrictEqual(ls(fd), [fn], tag)
-                assert.strictEqual(fs.readFileSync(path.join(fd, fn), 'utf8'), '[{"time":"t0","param":null}]', tag)
+                assert.strictEqual(fs.readFileSync(path.join(fd, fn), 'utf8'), '[{"time":"t0","param":2}]', tag)
                 assert.strictEqual(rs.length, 1, tag)
             }
         })
@@ -627,14 +649,15 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
 
     describe('W9 各期之 period', function() {
 
-        let MSG_P = (i, j, p) => segMsg(`methods[${i}].result[${j}].period`, p)
+        //MSG_P, 該期之 period 為 undefined 或 null 者屬回傳形狀不符(不帶期之索引), 其餘為檔名段之說明字串
+        let MSG_P = (i, j, p) => (p === undefined || p === null ? `invalid methods[${i}].result: must be an array of { period, len, vs } objects` : segMsg(`methods[${i}].result[${j}].period`, p))
 
         //mid, 三期之第 2 期用 p
         let mid = (p) => [PERIODS[0], { period: p, len: 2, vs: [{ time: 'u0', X: 21 }] }, PERIODS[2]]
 
         let BAD_PERIODS = [...BADS_ALL, '', undefined, null, true, {}, ['a'], Symbol(SENT), NaN, Infinity, -Infinity, { toString: () => 'ok' }]
 
-        it('不可作檔名之 period ⇒ chkPath 之固定訊息 reject(含 denyOutput; 非字串或空字串為 must be a non-empty string), 同一結果之任何檔皆不寫出(連其前之有效期), 其後之 calc 不呼叫', async function() {
+        it('不可作檔名之 period ⇒ chkPath 之固定訊息 reject(含 denyOutput; 非字串或空字串為 must be a non-empty string; undefined 與 null 為回傳形狀之訊息), 同一結果之任何檔皆不寫出(連其前之有效期), 其後之 calc 不呼叫', async function() {
             for (let [k, p] of BAD_PERIODS.entries()) {
                 for (let denyOutput of [false, true]) {
                     let d = fresh()
@@ -830,6 +853,40 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
                 process.getBuiltinModule = org
             }
             assert.deepStrictEqual(ls(fd), [fnOf('a'), fnOf('b'), fnOf('c')])
+        })
+
+        it('相對路徑之 fdSelfData 以呼叫當下之工作目錄解析一次: 計算或轉 JSON 期間工作目錄改變者, 全部檔仍寫入同一夾', async function() {
+            let org = process.cwd()
+            for (let when of ['calc', 'toJSON']) {
+                let d = fresh()
+                let [a, b] = ['a', 'b'].map((k) => path.join(d, k))
+                fs.mkdirSync(a)
+                fs.mkdirSync(b)
+                let go = () => process.chdir(b)
+                let time = {
+                    toJSON: () => {
+                        go()
+                        return 't1'
+                    },
+                }
+                let kp = {
+                    fx: async () => {
+                        if (when === 'calc') {
+                            go()
+                        }
+                        return [{ period: 'a', len: 1, vs: [{ time: when === 'toJSON' ? time : 't1', X: 3 }] }, { period: 'b', len: 1, vs: [{ time: 't2', X: 5 }] }]
+                    },
+                }
+                try {
+                    process.chdir(a)
+                    await callNames('out', { kp })
+                }
+                finally {
+                    process.chdir(org)
+                }
+                assert.deepStrictEqual([ls(path.join(a, 'out')), ls(b)], [[fnOf('a'), fnOf('b')], []], when)
+                assert.strictEqual(read(path.join(a, 'out'), 'a'), '[{"time":"t1","param":1}]')
+            }
         })
 
         it('fdSelfData 之各種合法寫法(相對、`./`、尾端分隔字元、含 `..` 段、大小寫不同之磁碟代號)照常寫入', async function() {

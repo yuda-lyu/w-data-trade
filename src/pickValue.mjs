@@ -14,7 +14,7 @@ import chkArr from './chkArr.mjs'
 /**
  * 由K線陣列取出指定欄位之數值序列(各calc轉換輸入資料所用之helper)
  *
- * 逐根取time(須為字串)與key欄之值(須為有效數字，數字字串轉為數值)，time非字串或值非有效數字之根略過；有效值之絕對值超過1e15即throw(含Infinity、-Infinity、'1e400'等量值無限者，資料損壞須出聲)
+ * 逐根取time(須為字串，可為空字串)與key欄之值(須為有效數字，數字字串轉為數值)，沒有time、time非字串或值非有效數字之根略過；有效值之絕對值超過1e15即throw(含Infinity、-Infinity、'1e400'等量值無限者，資料損壞須出聲)
  * 數字字串依wsemi之isenum判定：十進位與科學記號寫法(含前後空白，如' 20 ')收，十六進位('0x10')、二進位('0b11')、八進位('0o7')與下溢為0之寫法('1e-400')視為無效值而略過；NaN、非字串非數值者略過
  * 必須參數給錯值即throw，依此次序檢核、先檢arr再檢key，訊息依跨套件規格V19(固定詞彙、不含輸入值)：`invalid arr: must be an array`(arr不是陣列)、`invalid arr: must be a non-empty array`(arr是陣列但為空，含只有一個無效元素之陣列如[null])、`invalid key: must be a non-empty string`、`invalid arr[i][key]: must be a number with an absolute value of at most 1e15`(i為原陣列索引)
  *
@@ -45,9 +45,9 @@ let pickValue = (arr, key) => {
     each(arr, (v, i) => {
 
         //time
-        let time = get(v, 'time', '')
+        let time = get(v, 'time')
 
-        //check
+        //check, 沒有time者與time型別不符者同樣略過
         if (!isString(time)) {
             return true //跳出換下一個
         }

@@ -6,6 +6,8 @@ import { genOhlc } from './unit-setup.mjs'
 
 
 //規格來源: 跨套件規格V11(每鍵只讀一次, 檢測之值即使用之值): dataConvert、dataCalibrate於入口讀得之optMethod值以快照下傳, 同一鍵於單次呼叫只讀使用端物件一次; 不得丟失本套件不認得之鍵
+//  dataConvert之快照含全部自有鍵(不可列舉者亦傳給calc); dataCalibrate之快照只含可列舉之自有鍵(候選由展開複製而來, 不可列舉之鍵到不了calcFn, 故兩側皆視為沒有, intervalSec之檢核亦讀此快照)
+//  optMethod為null者與未給(undefined)相同
 
 
 //counted, 存取器物件: 每個鍵之讀取次數記於cnt; vals為各鍵之回傳值序列(依序取, 取盡沿用末值)
@@ -164,16 +166,19 @@ describe('dataConvert: optMethod入口快照', function() {
         await assert.rejects(run([METHOD('A', new Om())], { A: mkCalc([]) }), { message: 'invalid opt: must be a readable object' })
     })
 
-    //改前即然: 未給者calc收到{}
-    it('optMethod未給者calc收到空物件', async function() {
-        let got = []
-        await run([{ method: 'A', deals: [{ keyOut: 'X', nm: { avg: 0, std: 1 } }] }], {
-            A: async (a, k, o) => {
-                got.push(o)
-                return [{ period: 'p', len: 1, vs: a.map((v) => ({ time: v.time, X: 1 })) }]
-            },
-        }, ['Close'])
-        assert.deepStrictEqual(got, [{}])
+    it('optMethod未給(沒有該鍵、undefined、null)者calc收到空物件, 每次呼叫各為新物件', async function() {
+        let deals = [{ keyOut: 'X', nm: { avg: 0, std: 1 } }]
+        for (let m of [{ method: 'A', deals }, METHOD('A', undefined), METHOD('A', null)]) {
+            let got = []
+            await run([m], {
+                A: async (a, k, om) => {
+                    got.push(om)
+                    return [{ period: 'p', len: 1, vs: a.map((v) => ({ time: v.time, X: 1 })) }]
+                },
+            })
+            assert.deepStrictEqual(got, [{}, {}])
+            assert.notStrictEqual(got[0], got[1])
+        }
     })
 
     it('鍵之列舉拋錯之Proxy無法建快照, 原物件照傳給calc(改前即然)', async function() {
@@ -229,11 +234,60 @@ describe('dataCalibrate: optMethodInit與opt.optMethodRef入口快照', function
         assert.deepStrictEqual(cnt, { a: 1, myKey: 1 })
     })
 
-    it('不給optMethodRef時取空物件(改前即然)', async function() {
+    it('optMethodRef未給(沒有該鍵、undefined、null)時參考側收到空物件; optMethodInit為必須參數, null者拒絕', async function() {
         let a = mkArr(100)
-        let seen = []
-        await dataCalibrate(calcFn(seen), a, a, ['X'], { a: 0 })
-        assert.deepStrictEqual(seen[0], [undefined, undefined, undefined, undefined])
+        for (let opt of [{}, { optMethodRef: undefined }, { optMethodRef: null }]) {
+            let oms = []
+            await dataCalibrate(async (arr, keyIn, om) => {
+                oms.push(om)
+                return [{ period: 'p1', len: 1, vs: arr.map((v) => ({ time: v.time, X: v.u })) }]
+            }, a, a, ['X'], { a: 0 }, { nSweep: 0, ...opt })
+            assert.deepStrictEqual(oms[0], {})
+        }
+        await assert.rejects(dataCalibrate(calcFn([]), a, a, ['X'], null), { message: 'invalid optMethodInit: must be a non-empty object' })
+    })
+
+    it('不可列舉之鍵視為沒有: 兩側之calcFn皆收不到, 其值不讀取, intervalSec之值無效者亦不拒; 可列舉之Symbol鍵兩側皆傳遞', async function() {
+        let SYM = Symbol('k')
+        for (let iv of [86400, 'SECRET']) {
+            let nRead = 0
+            let mk = (vals) => {
+                let o = { ...vals, [SYM]: 'sym' }
+                Object.defineProperty(o, 'intervalSec', { value: iv, enumerable: false })
+                Object.defineProperty(o, 'hid', {
+                    enumerable: false,
+                    get: () => {
+                        nRead++
+                        return 1
+                    },
+                })
+                return o
+            }
+            let seen = []
+            let a = mkArr(200)
+            let r = await dataCalibrate(async (arr, keyIn, om) => {
+                seen.push([Reflect.ownKeys(om), 'intervalSec' in om, om[SYM]])
+                return [{ period: 'p1', len: 1, vs: arr.map((v) => ({ time: v.time, X: v.u })) }]
+            }, a, a, ['X'], mk({ a: 0 }), { optMethodRef: mk({ a: 0 }), nSweep: 0 })
+            assert.deepStrictEqual(seen, [0, 1, 2].map(() => [['a', SYM], false, 'sym']), '依序為參考側、起點、最終對照')
+            assert.deepStrictEqual([Reflect.ownKeys(r.optMethod), Reflect.ownKeys(r.optMethodBest)], [['a', SYM], ['a', SYM]])
+            assert.strictEqual(nRead, 0)
+        }
+    })
+
+    it('可列舉之intervalSec兩側皆檢核(給了而無效即拒)並傳給calcFn(對照)', async function() {
+        let a = mkArr(200)
+        let ivs = []
+        let f = async (arr, keyIn, om) => {
+            ivs.push(om.intervalSec)
+            return [{ period: 'p1', len: 1, vs: arr.map((v) => ({ time: v.time, X: v.u })) }]
+        }
+        await dataCalibrate(f, a, a, ['X'], { a: 0, intervalSec: 3600 }, { optMethodRef: { intervalSec: 7200 }, params: ['a'], nSweep: 0 })
+        assert.deepStrictEqual(ivs, [7200, 3600, 3600])
+        for (let [init, ref] of [[{ a: 0, intervalSec: 'SECRET' }, {}], [{ a: 0 }, { intervalSec: 'SECRET' }]]) {
+            await assert.rejects(dataCalibrate(f, a, a, ['X'], init, { optMethodRef: ref, params: ['a'], nSweep: 0 }), (err) => /intervalSec: must be/.test(err.message) && !err.message.includes('SECRET'))
+        }
+        assert.strictEqual(ivs.length, 3)
     })
 
 })

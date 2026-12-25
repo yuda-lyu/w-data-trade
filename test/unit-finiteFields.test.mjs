@@ -6,7 +6,7 @@ import { genOhlc } from './unit-setup.mjs'
 //規格來源: K線欄位之值須為有限數(isNumber且有限); NaN、Infinity、-Infinity、null、undefined、數字字串與缺欄一律不得進入運算(不靜默成NaN／Infinity、亦不發生字串相加)
 //站點全集: 聚合匯出之每個calc, 其讀取之欄位於執行期以原始資料之屬性存取記錄盤點(非手抄清單); 每個calc × 欄位 × 七值 × 首中末根逐格有案
 //判準(逐格): 原始資料上該列該欄曾被讀取者須reject; 未曾讀取者(如僅作前一根之首根High)輸出須與原始資料逐位相同
-//刻意不套(各有既定行為者): calcEma、calcMa、calcVec經pickValue取值(非數值〔NaN、null、undefined、缺欄〕略過該根, 數字字串照收, ±Infinity依量級上限拋錯), calcMacd經pickValue取值(略過之根使序列出現缺值而報invalid data, 數字字串照收, ±Infinity同上), calcOrig為原值複製不檢核
+//刻意不套(各有既定行為者): calcEma、calcMa、calcVec經pickValue取值(非數值〔NaN、null、undefined、缺欄〕略過該根, 數字字串照收, ±Infinity依量級上限拋錯), calcMacd經pickValue取值(略過之根使序列出現缺值而報invalid data, 數字字串照收, ±Infinity同上), calcOrig不拒: 有效數字(含數字字串)原樣複製, 缺值之param為null(R-MIS-01)
 
 
 let CALCS = Object.keys(wdt).filter((k) => /^calc[A-Z]/.test(k)).sort()
@@ -83,8 +83,10 @@ describe('K線欄位之非有限數值: 全部calc × 讀取之欄位 × 七值 
                         let arr = inject(pos, f, v)
                         if (calc === 'calcOrig') {
                             let rs = await wdt[calc](arr, 'Close', {})
-                            //calcOrig原樣複製輸入值為param(其JSDoc), 不做合法性篩選
-                            assert.ok(Object.is(rs[0].vs[pos].param, v === MISSING ? undefined : v), at)
+                            //calcOrig之param(其JSDoc): 有效數字(此處只有'5')原樣複製, 其餘皆為缺值而為null; 他列不受影響
+                            assert.strictEqual(rs[0].vs[pos].param, v === '5' ? '5' : null, at)
+                            assert.strictEqual(rs[0].vs.length, N, at)
+                            assert.strictEqual(rs[0].vs.filter((m) => m.param === null).length, v === '5' ? 0 : 1, at)
                             continue
                         }
                         let msg = await msgOf(async () => wdt[calc](arr, 'Close', {}))

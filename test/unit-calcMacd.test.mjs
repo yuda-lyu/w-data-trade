@@ -206,6 +206,15 @@ describe('calcMacd', function() {
         assert.strictEqual(pickPeriod(rrs34, '8hr').vs.length, 0)
     })
 
+    it('資料筆數少於 26len+9len-1 時, 有缺 time 或 Close 之列者亦先回空陣列而不 reject; 筆數足夠者有缺漏即 reject', async function() {
+        let mk = (n, edit) => Array.from({ length: n }, (_, i) => ({ time: new Date(Date.UTC(2020, 0, 1) + i * 4 * 3600 * 1000).toISOString().slice(0, 19), Close: 100 + i, ...(i === 0 ? edit : {}) }))
+        for (let edit of [{ time: undefined }, { Close: undefined }, { Close: '' }]) {
+            let rs = await calcMacd(mk(33, edit), 'Close', { kp: { p: 1 } })
+            assert.deepStrictEqual(rs.map((v) => [v.period, v.len, v.vs]), [['p', 1, []]])
+            await assert.rejects(calcMacd(mk(34, edit), 'Close', { kp: { p: 1 } }))
+        }
+    })
+
     it('opt.norm=true 不影響 MACD (定義以價格 EMA 之差為準)', async function() {
         //caMacd 內固定以 { norm: false } 取 EMA, 故 DIF/DEM/OSC 皆為價格量綱
         let arr = genOhlc(400)

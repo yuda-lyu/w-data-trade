@@ -14,6 +14,7 @@ import { genOhlc, genFlat, ohlcFromCloses, valuesOf, pickPeriod, assertRrsShape,
 //  mids = Middle - subMid, midsp = sign(mids) * |mids|^powMid, midspp = midsp + plusMid
 //  BBwidthMod = diviProt(bandWidth + plusBandWidth, midspp)
 //  BBwidthChangeMod = BBwidthMod - 前一筆 BBwidthMod, 首筆給 0
+//  BBwidthMod 之分子或分母不是有限數值時為 null; 當筆或前一筆之 BBwidthMod 為 null 時 BBwidthChangeMod 為 null(首筆仍為 0)
 //  第一筆對應輸入索引 len-1, n < len 時該期回傳 []
 let kp = {
     '12hr': 3,
@@ -286,6 +287,19 @@ describe('calcBbpb', function() {
         let arr = genOhlc(20)
         arr[7].Close = null
         await assert.rejects(calcBbpb(arr, 'Close'), { message: 'invalid arr[7].Close: must be a finite number' })
+    })
+
+    it('BBwidthMod 為 null 者不當成 0 參與 BBwidthChangeMod 之相減', async function() {
+        //手算: len 2、k 2, 各視窗之 (平均, 標準差) 為 (2,1)、(4,1)、(4,1)、(5,2)、(8,1), 通道寬度 4、4、4、8、4
+        //  subMid 4、powMid -1: 分母為 -(1/2)、0 之負次方(不是有限數值)、同左、1、1/4
+        let run = async (cs) => (await calcBbpb(cs.map((Close, i) => ({ time: `t${i}`, Close })), 'Close', { kp: { a: 2 }, subMid: 4, powMid: -1 }))[0].vs
+        let vs = await run([1, 3, 5, 3, 7, 9])
+        assert.deepStrictEqual(vs.map((v) => v.BBwidthMod), [-8, null, null, 8, 16])
+        assert.deepStrictEqual(vs.map((v) => v.BBwidthChangeMod), [0, null, null, null, 8])
+        assert.deepStrictEqual(vs.map((v) => v.BBwidth), [2, 1, 1, 1.6, 0.5], '其餘欄位照常')
+        let vs2 = await run([3, 5, 7, 9]) //首筆之分母即不是有限數值: 平均 4、6、8, 寬度皆 4
+        assert.deepStrictEqual(vs2.map((v) => v.BBwidthMod), [null, 8, 16])
+        assert.deepStrictEqual(vs2.map((v) => v.BBwidthChangeMod), [0, null, 8])
     })
 
 })

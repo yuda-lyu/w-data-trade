@@ -306,3 +306,44 @@
 - 〈另見〉3(#180):(已解,第 694 項,R-MSG-03)既有之除錯輸出 `calcMacd`(資料無效分支前 4 行 `console.log`)已移除;`dataConvert` 各拒絕分支內之 `console.log` 已於第 688 項移除;src 現無 `console` 之使用(AST 掃描釘住).
 - 第 688 項之待辦與需裁示:①既有 calc 之 OHLC 一致性檢核(`calcVolx` 之 R-FEA-05 推及)只評估、未實作(評估見 `sgud/exp/experience.md` 第 57 條與下列驗證節);②(已解,第 694 項,R-MSG-01、R-MSG-02)既有 calc 與 `dataCalibrate` 內回顯輸入值之訊息已改為固定詞彙;③(已解,第 694 項,R-OPT-07、R-OPT-08)`dataConvert` 之 `opt.keysIn`、`opt.denyOutput`、`opt.funAddKeysIn` 與 `dataCalibrate` 之 `opt.*` 已以 `getOptReader` 宣告;④`opt.kp` 之值內之參數物件欄位(`mult` 等,非根數類)仍由各 calc 自行檢核(`mult is not a number`),不經 `getOptReader`.
 - 第 694 項之限制與裁示:①(已裁示並實作,2026-11-28 修正輪)`dataConvert` 之 `opt.keysIn`(含無效元素)、`dataCalibrate` 之 `opt.params`、`opt.keyIn` 登記為 K3 之例外,給了而無效即 reject;依「給了而無效即拒絕」,相對發布版一併改為 reject 者含 `keysIn` 給了而非非空陣列(`'Close'`、`[]` 等)與長度 1 之空值元素(`['']`、`[null]`),此二類於發布版靜默改用 `['none']`;②(已裁示保留)`resolvePeriods` 之 `invalid kp[<標籤>]: …`(2 站)之 `<標籤>` 為 `kp` 物件之鍵名(V20 原則①之位置定位),直接呼叫 `resolvePeriods` 且自訂表之鍵含敏感字串者仍會被回顯,低風險;`sgud/` 之 rulebook、state、experience 超過 30KB,拆檔另立排程;③`dataCalibrate` 之 `opt.funLog` 兼作進度輸出與 `opt.debug` 之警告出口,其拋錯(進度輸出)由呼叫端自負而中止搜尋(與第 694 項前相同),警告出口之拋錯一律忽略;④(已解,晚於 1.0.109)逐根欄位檢核改為有限數,`NaN`、`±Infinity` 一併拒;⑤對拍工具(`l3`、`mut`、`equiv`)為暫存,未入庫.
+
+## 最近一次驗證(dt1477,2026-12-22;週期表形狀與 `mult` 之檢核、四個 calc 殘餘 K 線欄位、`deal.keyIn` 讀一次;對版本 1.0.110)
+
+- 範圍:`calcOrig` 以外之 calc 皆以 kp 規則宣告所收之值形狀(固定訊息);Keltner/Supertrend 之 `mult` 同 `calcDirChangeAdp`;`calcAtr` 末根 `Close`、`calcCandle` 首根、`calcIchimoku` 之 `High`／`Low`、`calcKlr` 全欄只收有限數值;`deal.keyIn` 只讀一次.
+- `npm test` 1860 通過、1 pending(無建立檔案符號連結之權限者略過之既有案)、0 失敗;新案以改前 `src/`(1.0.110)跑 119 案紅;mutcheck 161/184 殺、存活 23 皆等價(傳給 `resolvePeriodsBy` 之 `opt`／`null`／`KP_RULE_ANY` 改 `undefined`)、逾時 0.
+- 有效輸入逐位相同(31 個 calc × 17 組資料 × 2 鍵 × 16 組 opt 共 16,864 案 0 差異,`dataConvert` 寫出檔逐位相同);四個 calc 6 萬根耗時在量測雜訊內;eslint、JSDoc、readme-lint、private-guard 通過.
+- 未做:未派外審(任務書未列外審段);`dist` 於發布時重建.
+
+## 最近一次驗證(2026-12-25;缺值、輸出鍵、輸出檔名與候選失敗;對版本 1.0.111)
+
+- 範圍:`dataConvert`、`calcOrig`、`dataCalibrate`、`pickValue` 四檔與新增之內部 helper `src/hasOutKey.mjs`(R-MIS-01～R-MIS-05);`caEma` 未改(見〈已知缺口與待辦〉).
+- 受影響之 27 個測試檔逐檔執行:1,436 通過、1 pending(無建立檔案符號連結之權限者略過之既有案)、0 失敗;新增或改寫之案以改前之 `src` 跑 42 案紅(`unit-dataConvert` 24、`unit-dataCalibrate` 11、`unit-calcOrig` 2、`unit-pickValue` 2、`unit-errMsg` 2、`unit-finiteFields` 1);逐項改回之變異 27 項全部轉紅.
+- 有效輸入逐位相同(改前對改後,4,387 案含 19,162 個寫出之檔,0 差異;同一份碼自比亦 0 差異):31 個 calc、`pickValue`、`caEma`、`dataConvert`、`dataCalibrate`;資料為套件之合成 K 線、隨機 K 線 5 組、真實 1 小時 K 線 1,074 根、短序列(1、5、6 根)與空陣列;工具先以多一檔、少一檔、改一個數字驗過.
+- eslint、README 與 JSDoc 之檢查、去識別檢查、換行檢查通過.
+- 未做:全套測試(只跑受影響之測試檔)、`dist` 重建.
+
+## 最近一次驗證(2026-12-25;缺值、輸出鍵、輸出檔名、`keysIn` 拼錯與候選失敗之補修;對版本 1.0.111)
+
+- 範圍:`caEma`、`diviProt`、`calcBbpb`、`calcDonchian`、`dataConvert`、`dataCalibrate` 與新增之內部模組 `src/builtinCalcs.mjs`(R-MIS-01、R-MIS-03、R-MIS-04 之補修與 R-MIS-06～R-MIS-08);前一輪(R-MIS-01～R-MIS-05)之驗證段已移至下述輪次檔.
+- 受影響之 36 個測試檔逐檔執行:1,658 通過、1 pending(無建立檔案符號連結之權限者略過之既有案)、0 失敗;新增或改寫之案以本輪改前之 `src` 跑 54 案紅(`unit-caEma` 17、`unit-diviProt` 16、`unit-dataConvert` 13、`unit-dataCalibrate` 4、`unit-calcBbpb`、`unit-calcDonchian`、`unit-normBase`、`unit-errMsg` 各 1);逐項改回之變異 56 項全部轉紅.
+- 有效輸入逐位相同(發布版 1.0.111 對改後,4,387 案含 19,162 個寫出之檔,0 差異;資料組同前一輪;另隨機組合 `dataConvert` 之設定 304 組、18,235 個檔,0 差異);工具先以同一份碼自比、多一檔、少一檔、改一個數字驗過.
+- 直接下游套件以複本接改後之 `src` 跑其參數建立之測試檔:全部通過(工作樹 92 案、已入庫版本 88 案).
+- eslint、README 與 JSDoc 之檢查、去識別檢查、換行檢查通過.
+- 未做:全套測試(只跑受影響之測試檔)、`dist` 重建.
+
+## 最近一次驗證(2026-12-25;撞名判定之 `keyIn`、參考側無從評分、`keysIn` 之訊息;對版本 1.0.111)
+
+- 範圍:`dataConvert`(R-MIS-03 之計算前判定加「`keyIn` 相同」、R-MIS-07 之訊息)、`dataCalibrate`(R-MIS-04 之參考側例外與訊息)與文件;前一輪(R-MIS-01～R-MIS-08 之補修)之驗證段已移至下述輪次檔.
+- 受影響之 15 個測試檔逐檔執行:889 通過、1 pending(無建立檔案符號連結之權限者略過之既有案)、0 失敗;新增或改寫之案以本輪改前之 `src` 跑 26 案紅(`unit-dataConvert` 11、`unit-dataCalibrate` 15);`dataConvert`、`dataCalibrate` 之變異 60 項全部轉紅.
+- 自訂函式之期別由 `keyIn` 決定者隨機 400 組(以實際檔名為參考):誤拒 0(本輪改前 18)、漏拒 0,可用之 288 組與發布版 1.0.111 逐位相同.
+- 有效輸入逐位相同(發布版 1.0.111 對改後,4,387 案含 19,162 個寫出之檔,0 差異;資料組同前一輪);工具先以同碼自比、多一檔、少一檔、改一個數字驗過.
+- eslint、README 與 JSDoc 之檢查、去識別檢查、換行檢查通過.
+- 未做:全套測試(只跑受影響之測試檔)、直接下游套件之測試、`dist` 重建.
+
+## 最近一次驗證(ex1618a,2026-12-26;對版本 1.0.111 之後之未發布工作)
+
+- 範圍:`dataConvert` 之期別標籤、計算函式之回傳形狀與檔名折疊(R-MIS-03、09、10),`dataCalibrate` 之輸出鍵例外與標準差溢位(R-MIS-02、04、09).
+- 全套 54 檔 2,020 通過、1 pending(無建立檔案符號連結之權限者略過之既有案)、0 失敗;以改前之 `src` 跑新增與改寫之案 19 案紅,逐項改回皆轉紅;改動行之機械變異 151 項,150 項轉紅、1 項等價.
+- 有效輸入對改前逐位相同:轉檔 110 案、759 檔,校正 24 案,0 差異;工具另確認判得出本輪之行為差異(數字標籤、非陣列回傳、希臘字母檔名).
+- eslint、JSDoc、去識別檢查通過.
+- 未做:直接下游套件之測試(只讀碼確認不受影響)、`dist` 重建.
