@@ -231,14 +231,14 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
                 throw err
             }
             let r = await mute(() => call(fd))
-            assertFail(r, MSG_WRITE, null)
+            assertFail(r, MSG_WRITE, ['EINVAL'])
             assert.strictEqual(fs.lstatSync(link).isSymbolicLink(), true)
             assert.strictEqual(fs.readlinkSync(link), other)
             assert.strictEqual(fs.readFileSync(other, 'utf8'), 'KEEP')
             assert.deepStrictEqual(ls(fd), [fnOf('a')])
         })
 
-        it('既有目標為目錄連結(junction; 不需特殊權限): reject(無 code), 連結本身與其指向之夾內容皆不改、不寫出後續各期、無暫存檔', async function() {
+        it('既有目標為目錄連結(junction; 不需特殊權限): reject(EINVAL), 連結本身與其指向之夾內容皆不改、不寫出後續各期、無暫存檔', async function() {
             let fd = fresh()
             let tdir = fresh()
             fs.writeFileSync(path.join(tdir, 'inner.txt'), 'KEEP', 'utf8')
@@ -247,7 +247,7 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             try {
                 assert.ok(fs.lstatSync(link).isSymbolicLink(), '鑑別前提: 目標為連結')
                 let r = await mute(() => call(fd))
-                assertFail(r, MSG_WRITE, null)
+                assertFail(r, MSG_WRITE, ['EINVAL'])
                 assert.ok(fs.lstatSync(link).isSymbolicLink(), '連結本身不改')
                 assert.deepStrictEqual(ls(fd), [fnOf('a')])
                 assert.deepStrictEqual(fs.readdirSync(tdir), ['inner.txt'])
@@ -279,12 +279,12 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
 
     describe('W1 寫不出之夾具', function() {
 
-        it('fdSelfData 是既有之檔: reject(EEXIST), 該檔不變', async function() {
+        it('fdSelfData 是既有之檔: reject(ENOTDIR), 該檔不變', async function() {
             let d = fresh()
             let f = path.join(d, 'f')
             fs.writeFileSync(f, 'KEEP', 'utf8')
             let r = await mute(() => call(f))
-            assertFail(r, MSG_WRITE, ['EEXIST'])
+            assertFail(r, MSG_WRITE, ['ENOTDIR'])
             assert.deepStrictEqual(ls(d), ['f'])
             assert.strictEqual(fs.readFileSync(f, 'utf8'), 'KEEP')
         })
@@ -299,13 +299,13 @@ describe('dataConvert(寫檔: 失敗不靜默、暫存檔改名、寫出目標)'
             assert.strictEqual(fs.readFileSync(f, 'utf8'), 'KEEP')
         })
 
-        it('第二期之目標檔名為既有資料夾: 第一期寫出, 其後 reject(wsemi 1.9.91 起目標之種類於寫暫存檔前即拒, 非系統錯誤故無 code), 第三期之舊檔不變、無暫存檔、後續 calc 未呼叫', async function() {
+        it('第二期之目標檔名為既有資料夾: 第一期寫出, 其後 reject(目標之種類於寫暫存檔前即拒, wsemi 1.9.128 起 code 為 EISDIR), 第三期之舊檔不變、無暫存檔、後續 calc 未呼叫', async function() {
             let fd = fresh()
             seed(fd, ['a', 'c'])
             fs.mkdirSync(path.join(fd, fnOf('b')))
             let { kp, st } = genKp()
             let r = await mute(() => call(fd, { names: ['fx', 'gx'], kp, opt: { keysIn: ['k1', 'k2'] } }))
-            assertFail(r, MSG_WRITE, null)
+            assertFail(r, MSG_WRITE, ['EISDIR'])
             assert.deepStrictEqual(ls(fd), [fnOf('a'), fnOf('b'), fnOf('c')])
             assert.deepStrictEqual([read(fd, 'a'), read(fd, 'c')], [EXPECT.a, 'OLD-c'])
             assert.ok(fs.statSync(path.join(fd, fnOf('b'))).isDirectory())
