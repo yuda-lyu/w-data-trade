@@ -48,25 +48,27 @@
             <pre class="prettyprint source linenums"><code>import size from 'lodash-es/size.js'
 import { resolvePeriodsBy, KP_RULE_ANY, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum from './isFiniteNum.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
+import finRow from './finRow.mjs'
 
 
 /**
  * 計算各根K線之型態特徵量(Candle Pattern，含實體、影線比例與吞噬強度)
  *
- * 本指標僅反映當下該根K線自身形狀，無週期累積概念，kp僅含'4hr':1一組
+ * 本指標僅反映當下該根K線自身形狀，無週期累積概念，內建表僅含'4hr':1一組；根數(len)只原樣帶至輸出之len，不影響計算(opt.kp給其他根數或參數物件者，筆數與各值皆同)
  * bodyRatio、upperWickRatio、lowerWickRatio、candleDir分別為實體、上影線、下影線佔全根範圍(High-Low)之比例與收開差方向強度，範圍(High-Low)為0時四值皆回0
  * engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算，為方向號誌乘上當根實體與前一根範圍之比值，否則回0
  * 因engulfStrength需前一根資料，第一筆對應輸入第2根(index 1)，資料筆數n小於2時回空陣列
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcCandle.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、Open、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject `invalid arr[i].&lt;欄位>: must be a finite number`，i為該根之索引)，不讀到之根不檢核(資料筆數小於2時不檢核任何根)。掃描次序：第0根依Open、High、Low、Close之次序，其後自第1根起逐根依同一次序
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、Open、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject `invalid arr[i].&lt;欄位>: must be a finite number`，i為該根之索引)且絕對值不大於1e100(超過者reject `invalid arr[i].&lt;欄位>: must be a number with an absolute value of at most 1e100`)，元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，不讀到之根不檢核(資料筆數小於2時不檢核任何根)。掃描次序：第0根依Open、High、Low、Close之次序，其後自第1根起逐根依同一次序
  * @param {String} key 輸入計算所用數值欄位名稱字串，本指標固定讀取Open/High/Low/Close欄位，key目前未被使用，僅為與其他指標介面一致而保留
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`，除下列週期換算相關鍵外本指標無其他可用設定鍵
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject，本指標為單根型態(1根)，期別標籤即每根時長本身(例：每根1day時為'1day')
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數或參數物件，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數且非根數欄有效之參數物件、參數物件之len、tenkan、kijun、senkouB任一給了而非正整數〔不分本指標用不用〕)即reject `invalid opt.kp: must be a non-empty object of positive integers or objects whose len, tenkan, kijun and senkouB are positive integers`
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,bodyRatio,upperWickRatio,lowerWickRatio,candleDir,engulfStrength}
+ * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,bodyRatio,upperWickRatio,lowerWickRatio,candleDir,engulfStrength}；前一根之範圍極小而使商溢位者engulfStrength為null，Open或Close在High與Low之外(互相矛盾)而使商溢位者其餘各欄亦為null
  * @example
  *
  * let arr = [
@@ -130,10 +132,9 @@ let calcCandle = (() => {
         let kClose = 'Close'
 
         //check, 首根只作前根使用(不經下列之逐根檢核), 亦須為有限數值
+        chkBar(arr, 0)
         for (let k of [kOpen, kHigh, kLow, kClose]) {
-            if (!isFiniteNum(arr[0][k])) {
-                throw new Error(`invalid arr[0].${k}: must be a finite number`)
-            }
+            chkField(arr[0][k], 0, `.${k}`)
         }
 
         //rs
@@ -142,24 +143,18 @@ let calcCandle = (() => {
         //從 i=1 開始 (engulfStrength 需 i-1)
         for (let i = 1; i &lt; n; i++) {
 
-            let o = arr[i][kOpen]
-            let h = arr[i][kHigh]
-            let l = arr[i][kLow]
-            let c = arr[i][kClose]
+            chkBar(arr, i)
+            let bar = arr[i]
+            let o = bar[kOpen]
+            let h = bar[kHigh]
+            let l = bar[kLow]
+            let c = bar[kClose]
 
             //check
-            if (!isFiniteNum(o)) {
-                throw new Error(`invalid arr[${i}].Open: must be a finite number`)
-            }
-            if (!isFiniteNum(h)) {
-                throw new Error(`invalid arr[${i}].High: must be a finite number`)
-            }
-            if (!isFiniteNum(l)) {
-                throw new Error(`invalid arr[${i}].Low: must be a finite number`)
-            }
-            if (!isFiniteNum(c)) {
-                throw new Error(`invalid arr[${i}].Close: must be a finite number`)
-            }
+            chkField(o, i, '.Open')
+            chkField(h, i, '.High')
+            chkField(l, i, '.Low')
+            chkField(c, i, '.Close')
 
             //K 線結構量
             let range = h - l
@@ -192,14 +187,23 @@ let calcCandle = (() => {
                 //bearish (curr 陰, prev 陽): -1 × ratio = 負
             }
 
-            rs.push({
-                time: arr[i][kTime],
+            //r
+            let r = {
+                time: bar[kTime],
                 bodyRatio,
                 upperWickRatio,
                 lowerWickRatio,
                 candleDir,
                 engulfStrength,
-            })
+            }
+
+            //check, 前一根之範圍極小而商溢位者為null(高低收互相矛盾之資料, 其餘各欄亦可溢位)
+            if (!Number.isFinite(bodyRatio + upperWickRatio + lowerWickRatio + candleDir + engulfStrength)) {
+                finRow(r)
+            }
+
+            //push
+            rs.push(r)
         }
         // console.log('rs', rs)
 
@@ -265,7 +269,7 @@ export default calcCandle
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 28 2026 07:53:49 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 31 2026 01:10:00 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
