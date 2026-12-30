@@ -21,7 +21,7 @@ import { genOhlc, genFlat, genUp, genDown, ohlcFromCloses, valuesOf, pickPeriod,
 //      各 plus* 預設 0, 此時 *Mod 退化為原版; plusCloudMid=plusClose 時分子恢復 (C-cloudMid) [src:74-76]
 //      diviProt: |分母| < 0.00001 時 clamp 至 ±0.00001 (保留 sign)
 //  Chikou (遲行線) 不輸出 (原版為 look-ahead, 回測不可用)
-//  第一筆輸出對應輸入索引 startIdx = max(2*kijun-1, kijun+senkouB-1); n < startIdx+1 時該期回傳 []
+//  第一筆輸出對應輸入索引 startIdx = kijun+max(tenkan, kijun, senkouB)-1(雲層取自 kijun 根前, 該根之三線皆須滿視窗); n < startIdx+1 時該期回傳 []
 let kp = {
     '4day': { tenkan: 4, kijun: 12, senkouB: 24 },
     '7day': { tenkan: 7, kijun: 21, senkouB: 42 },
@@ -37,7 +37,7 @@ Object.entries(kp).forEach(([period, cfg]) => {
 
 //startIdx: 第一個四線俱全之索引
 let refStartIdx = (cfg) => {
-    return Math.max(2 * cfg.kijun - 1, cfg.kijun + cfg.senkouB - 1)
+    return cfg.kijun + Math.max(cfg.tenkan, cfg.kijun, cfg.senkouB) - 1
 }
 
 //參考實作: 暴力掃 [s, e] 之 (最高 High + 最低 Low) / 2
@@ -364,6 +364,26 @@ describe('calcIchimoku', function() {
         let rrs = await calcIchimoku(arr, 'Close')
         assert.strictEqual(pickPeriod(rrs, '4day').vs.length, 1)
         assert.strictEqual(pickPeriod(rrs, '7day').vs.length, 0)
+    })
+
+    it('三視窗任意大小關係(含 tenkan 大於其他兩者)之首筆位置、筆數與四線皆同參考實作; 恰達 startIdx+1 根者 1 筆, 少 1 根者為空', async function() {
+        for (let cfg of [{ tenkan: 9, kijun: 2, senkouB: 3 }, { tenkan: 5, kijun: 1, senkouB: 1 }, { tenkan: 2, kijun: 1, senkouB: 1 }, { tenkan: 7, kijun: 6, senkouB: 7 }, { tenkan: 7, kijun: 7, senkouB: 6 }, { tenkan: 3, kijun: 8, senkouB: 2 }, { tenkan: 1, kijun: 1, senkouB: 1 }, { tenkan: 2, kijun: 3, senkouB: 9 }]) {
+            let tag = JSON.stringify(cfg)
+            let startIdx = refStartIdx(cfg)
+            let arr = genOhlc(startIdx + 30)
+            let vs = (await calcIchimoku(arr, 'Close', { kp: { x: cfg } }))[0].vs
+            let rs = refIchimoku(arr, cfg)
+            assertTimeAlign(vs, arr, startIdx)
+            vs.forEach((v, i) => {
+                assertNear(v.cloudDist, (rs[i].c - rs[i].cloudMid) / rs[i].c, 1e-12, `${tag} 第 ${i} 筆 cloudDist`)
+                assertNear(v.cloudThick, rs[i].bandWidth / rs[i].c, 1e-12, `${tag} 第 ${i} 筆 cloudThick`)
+                assertNear(v.tkDiff, (rs[i].t - rs[i].k) / rs[i].c, 1e-12, `${tag} 第 ${i} 筆 tkDiff`)
+            })
+            assert.deepStrictEqual((await calcIchimoku(arr.slice(0, startIdx + 1), 'Close', { kp: { x: cfg } }))[0].vs, vs.slice(0, 1), `${tag} 恰 startIdx+1 根`)
+            assert.deepStrictEqual((await calcIchimoku(arr.slice(0, startIdx), 'Close', { kp: { x: cfg } }))[0].vs, [], `${tag} 少 1 根`)
+            let bad = arr.slice(0, startIdx).map((v) => ({ ...v, High: null, Low: null, Close: null }))
+            assert.deepStrictEqual((await calcIchimoku(bad, 'Close', { kp: { x: cfg } }))[0].vs, [], `${tag} 少 1 根者不讀取任何一根`)
+        }
     })
 
     it('Close 非數值時須拋錯 (src 之輸入檢查)', async function() {

@@ -127,6 +127,16 @@ describe('calcKlr', function() {
         assertNear(v.co, 2 / 0.00001, 1e-6, 'co')
     })
 
+    it('len 不影響計算: 資料根數少於 len 者亦逐根輸出, 各期之 vs 相同(只有 period 與 len 不同)', async function() {
+        for (let n of [1, 2, 5]) {
+            let arr = genOhlc(n)
+            let base = (await calcKlr(arr, 'Close'))[0].vs
+            assertTimeAlign(base, arr, 0)
+            let rrs = await calcKlr(arr, 'Close', { kp: { a: 1, b: 3, c: 1000 } })
+            assert.deepStrictEqual(rrs, [{ period: 'a', len: 1, vs: base }, { period: 'b', len: 3, vs: base }, { period: 'c', len: 1000, vs: base }], `n ${n}`)
+        }
+    })
+
     it('空輸入時該期回傳空陣列', async function() {
         let rrs = await calcKlr([], 'Close')
         assert.strictEqual(pickPeriod(rrs, '4hr').vs.length, 0)

@@ -1,6 +1,8 @@
 import map from 'lodash-es/map.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import chkArr from './chkArr.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
 
 
 /**
@@ -11,7 +13,7 @@ import chkArr from './chkArr.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcOrig.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time與計算所用之數值欄位
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time與計算所用之數值欄位；元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，key欄位為有效數字者其絕對值須不大於1e100(數字字串以其數值判定)，否則reject `invalid arr[i][key]: must be a number with an absolute value of at most 1e100`(訊息之[key]為固定字樣，不含key之內容)
  * @param {String} key 輸入計算所用數值欄位名稱字串，例如'Close'
  * @returns {Promise} 回傳Promise，resolve為單一結果陣列，元素為{period,len,vs}，period固定為'none'，len固定為0，vs內各元素為{time,param}，缺值之param為null
  * @example
@@ -45,11 +47,20 @@ let calcOrig = (() => {
         chkArr(arr)
 
         //rs
-        let rs = map(arr, (v) => {
+        let rs = map(arr, (v, i) => {
+            chkBar(arr, i)
             let param = v[key]
+            if (!(typeof param === 'number' && Math.abs(param) <= 1e100)) { //上限內之數值不必再檢測
+                if (isenum(param)) {
+                    chkField(Number(param), i, '[key]') //絕對值之上限; 數字字串以其數值判定, 原樣帶出
+                }
+                else {
+                    param = null //缺值為null, 不可留給後續運算當成0
+                }
+            }
             return {
                 time: v['time'],
-                param: isenum(param) ? param : null, //統一參數名param, 提取Close做為param; 缺值為null, 不可留給後續運算當成0
+                param, //統一參數名param, 提取Close做為param
             }
         })
 

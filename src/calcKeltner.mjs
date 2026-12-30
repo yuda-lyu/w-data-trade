@@ -1,10 +1,13 @@
 import size from 'lodash-es/size.js'
+import once from 'lodash-es/once.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import diviProt from './diviProt.mjs'
 import { resolvePeriodsBy, KP_RULE_LEN_MULT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum from './isFiniteNum.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
+import finOrNull from './finOrNull.mjs'
 
 
 /**
@@ -26,7 +29,7 @@ import isFiniteNum from './isFiniteNum.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcKeltner.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)，不讀到之根不檢核
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)且絕對值不大於1e100(超過者reject `invalid arr[i].<欄位>: must be a number with an absolute value of at most 1e100`)，元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，不讀到之根不檢核
  * @param {String} key 輸入計算所用數值欄位名稱字串，例如'Close'(僅供介面一致性，本函式實際計算取用High/Low/Close)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
@@ -34,7 +37,7 @@ import isFiniteNum from './isFiniteNum.mjs'
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.plusMiddle出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
  * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcKeltner')，未給則用console.warn，預設未給
  * @param {Number|String} [opt.plusMiddle=0] 輸入偏移middle之量，用於穩定kcWidthMod之分母，須為有效數字(有限數值或數字字串，數字字串轉為數值使用)，預設0，非預期之輸入(含NaN、Infinity、非數字字串、布林、物件)視為未給而改用預設
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,kcPctB,kcWidth,kcWidthMod}
+ * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,kcPctB,kcWidth,kcWidthMod}；中線極小而使商溢位者kcWidth為null，通道極窄而使商溢位者kcPctB為null
  * @example
  *
  * let arr = [
@@ -83,7 +86,38 @@ let calcKeltner = (() => {
     //  kcWidthMod = bandWidth / (middle + plusMiddle), 用 diviProt 額外保護 |分母|<0.00001 邊界
     //  bandWidth = upper-lower ≥0 不需偏移
     //  middle 直接命名 (不沿用 plusClose) 因 middle 是 EMA(close), 跟 c 隔一層, 直接對應 middle 較清晰
-    let caKeltner = (arr, len, mult, plusMiddle) => {
+    //caTrs, 逐根檢核並計算各根之TR(索引1起; 與週期無關, 由各期共用)
+    let caTrs = (arr) => {
+
+        let kHigh = 'High'
+        let kLow = 'Low'
+        let kClose = 'Close'
+
+        //n
+        let n = size(arr)
+
+        //計算各根 TR (從 i=1 開始, 需要前一根 Close), 對齊 calcAtr 風格
+        let trs = new Array(n).fill(0)
+        chkBar(arr, 0) //第0根只作前一根使用, 不經下列迴圈之檢核
+        for (let i = 1; i < n; i++) {
+            chkBar(arr, i)
+            let h = arr[i][kHigh]
+            let l = arr[i][kLow]
+            let cPrev = arr[i - 1][kClose]
+            chkField(h, i, '.High')
+            chkField(l, i, '.Low')
+            chkField(cPrev, i - 1, '.Close')
+            let tr = Math.max(Math.abs(h - l), Math.abs(h - cPrev), Math.abs(l - cPrev))
+            trs[i] = tr
+        }
+
+        //check, 末根之Close未經上列之cPrev檢核
+        chkField(arr[n - 1][kClose], n - 1, '.Close')
+
+        return trs
+    }
+
+    let caKeltner = (arr, len, mult, plusMiddle, getTrs) => {
 
         //n
         let n = size(arr)
@@ -94,28 +128,10 @@ let calcKeltner = (() => {
         }
 
         let kTime = 'time'
-        let kHigh = 'High'
-        let kLow = 'Low'
         let kClose = 'Close'
 
-        //計算各根 TR (從 i=1 開始, 需要前一根 Close), 對齊 calcAtr 風格
-        let trs = new Array(n).fill(0)
-        for (let i = 1; i < n; i++) {
-            let h = arr[i][kHigh]
-            let l = arr[i][kLow]
-            let cPrev = arr[i - 1][kClose]
-            if (!isFiniteNum(h)) {
-                throw new Error(`invalid arr[${i}].High: must be a finite number`)
-            }
-            if (!isFiniteNum(l)) {
-                throw new Error(`invalid arr[${i}].Low: must be a finite number`)
-            }
-            if (!isFiniteNum(cPrev)) {
-                throw new Error(`invalid arr[${i - 1}].Close: must be a finite number`)
-            }
-            let tr = Math.max(Math.abs(h - l), Math.abs(h - cPrev), Math.abs(l - cPrev))
-            trs[i] = tr
-        }
+        //trs, 各根之TR
+        let trs = getTrs()
 
         //ATR 種子: 前 len 根 TR 的 SMA, 第一筆 ATR 對應 index = len (對齊 calcAtr)
         let sumTr = 0
@@ -127,20 +143,13 @@ let calcKeltner = (() => {
         //EMA 種子: 前 len 根 Close 的 SMA, 第一筆 EMA 對應 index = len - 1 (對齊 caEma)
         let sumClose = 0
         for (let i = 0; i < len; i++) {
-            let c = arr[i][kClose]
-            if (!isFiniteNum(c)) {
-                throw new Error(`invalid arr[${i}].Close: must be a finite number`)
-            }
-            sumClose += c
+            sumClose += arr[i][kClose]
         }
         let ema0 = sumClose / len
         let alpha = 2 / (len + 1)
 
         //先 forward EMA 到 index = len (與 ATR 第一筆對齊)
         let cAtLen = arr[len][kClose]
-        if (!isFiniteNum(cAtLen)) {
-            throw new Error(`invalid arr[${len}].Close: must be a finite number`)
-        }
         let emaPrev = cAtLen * alpha + ema0 * (1 - alpha)
 
         //rs
@@ -160,8 +169,8 @@ let calcKeltner = (() => {
 
             rs.push({
                 time: arr[len][kTime],
-                kcPctB,
-                kcWidth,
+                kcPctB: finOrNull(kcPctB),
+                kcWidth: finOrNull(kcWidth), //中線極小而商溢位者為null
                 kcWidthMod,
             })
         }
@@ -170,9 +179,6 @@ let calcKeltner = (() => {
         for (let i = len + 1; i < n; i++) {
 
             let c = arr[i][kClose]
-            if (!isFiniteNum(c)) {
-                throw new Error(`invalid arr[${i}].Close: must be a finite number`)
-            }
 
             //EMA 遞推 (對齊 caEma 公式)
             let ema = c * alpha + emaPrev * (1 - alpha)
@@ -192,8 +198,8 @@ let calcKeltner = (() => {
 
             rs.push({
                 time: arr[i][kTime],
-                kcPctB,
-                kcWidth,
+                kcPctB: finOrNull(kcPctB),
+                kcWidth: finOrNull(kcWidth), //中線極小而商溢位者為null
                 kcWidthMod,
             })
 
@@ -217,12 +223,15 @@ let calcKeltner = (() => {
         //plusMiddle, opt各鍵經getOptReader讀取一次(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用
         let plusMiddle = Number(rd('plusMiddle', 0, (v) => isenum(v), 'a valid number', '0'))
 
+        //getTrs, 第一個筆數足夠之期別始計算, 只計算一次
+        let getTrs = once(() => caTrs(arr))
+
         //rrs
         let rrs = []
         eachPeriod(kp, (cfg, period) => {
 
             //caKeltner
-            let rs = caKeltner(arr, cfg.len, Number(cfg.mult), plusMiddle)
+            let rs = caKeltner(arr, cfg.len, Number(cfg.mult), plusMiddle, getTrs)
 
             //push
             rrs.push({

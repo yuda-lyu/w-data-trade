@@ -1,24 +1,27 @@
 import size from 'lodash-es/size.js'
+import once from 'lodash-es/once.js'
 import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum from './isFiniteNum.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
+import finOrNull from './finOrNull.mjs'
 
 
 /**
  * 計算各週期之ADX(Average Directional Index，動向指標，含+DI/-DI/DIcross)
  *
  * 自輸入索引1起算+DM、-DM與TR(True Range)，經兩層Wilder's平滑後得+DI、-DI、DX與ADX
- * 第二層平滑之ADX種子對應輸入索引2*len-1起算，其後逐根遞推；資料筆數n小於2*len+1時該期vs回空陣列
+ * 第二層平滑之ADX種子對應輸入索引2*len-1起算，其後逐根遞推；資料筆數n小於2*len時該期vs回空陣列(恰2*len根者輸出1筆)
  * 第一筆ADXslope因無前值可比故為0
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcAdx.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)，不讀到之根不檢核
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)且絕對值不大於1e100(超過者reject `invalid arr[i].<欄位>: must be a number with an absolute value of at most 1e100`)，元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，不讀到之根不檢核
  * @param {String} key 輸入計算所用數值欄位名稱字串，本指標固定讀取High/Low/Close欄位，key目前未被使用，僅為與其他指標介面一致而保留
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`，除下列週期換算相關鍵外本指標無其他可用設定鍵
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject `invalid opt.kp: must be an object of positive integers`
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,ADX,plusDI,minusDI,DIcross,ADXslope}
+ * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,ADX,plusDI,minusDI,DIcross,ADXslope}；High、Low、Close互相矛盾(如Close遠在High與Low之外)而分母極小使商溢位者，各該欄為null
  * @example
  *
  * let arr = [
@@ -59,27 +62,24 @@ let calcAdx = (() => {
         '30day': 180, // 30 days = 180 * 4 hours
     }
 
-    let caAdx = (arr, len, opt = {}) => {
+    //caBars, 逐根檢核並計算各根之+DM、-DM、TR(與週期無關, 由各期共用)
+    let caBars = (arr) => {
 
-        //n
-        let n = size(arr)
-
-        //check, 需要2*len根(第一次平滑len + 第二次平滑ADX len)再加上i=1起算
-        if (n < 2 * len + 1) {
-            return []
-        }
-
-        let kTime = 'time'
         let kHigh = 'High'
         let kLow = 'Low'
         let kClose = 'Close'
+
+        //n
+        let n = size(arr)
 
         //計算每根的+DM, -DM, TR(從i=1開始)
         let pdms = new Array(n).fill(0) // +DM
         let ndms = new Array(n).fill(0) // -DM
         let trs = new Array(n).fill(0) // TR
+        chkBar(arr, 0) //第0根只作前一根使用, 不經下列迴圈之檢核
         for (let i = 1; i < n; i++) {
 
+            chkBar(arr, i)
             let h = arr[i][kHigh]
             let l = arr[i][kLow]
             let cPrev = arr[i - 1][kClose]
@@ -87,21 +87,11 @@ let calcAdx = (() => {
             let lPrev = arr[i - 1][kLow]
 
             //check
-            if (!isFiniteNum(h)) {
-                throw new Error(`invalid arr[${i}].High: must be a finite number`)
-            }
-            if (!isFiniteNum(l)) {
-                throw new Error(`invalid arr[${i}].Low: must be a finite number`)
-            }
-            if (!isFiniteNum(cPrev)) {
-                throw new Error(`invalid arr[${i - 1}].Close: must be a finite number`)
-            }
-            if (!isFiniteNum(hPrev)) {
-                throw new Error(`invalid arr[${i - 1}].High: must be a finite number`)
-            }
-            if (!isFiniteNum(lPrev)) {
-                throw new Error(`invalid arr[${i - 1}].Low: must be a finite number`)
-            }
+            chkField(h, i, '.High')
+            chkField(l, i, '.Low')
+            chkField(cPrev, i - 1, '.Close')
+            chkField(hPrev, i - 1, '.High')
+            chkField(lPrev, i - 1, '.Low')
 
             //+DM / -DM
             let upMove = h - hPrev
@@ -120,6 +110,24 @@ let calcAdx = (() => {
             trs[i] = Math.max(tr1, tr2, tr3)
 
         }
+
+        return { pdms, ndms, trs }
+    }
+
+    let caAdx = (arr, len, getBars) => {
+
+        //n
+        let n = size(arr)
+
+        //check, 需2*len根: 第一個DX在索引len(前len根之TR、DM自索引1起), ADX之種子再取len個DX, 故第一筆在索引2*len-1
+        if (n < 2 * len) {
+            return []
+        }
+
+        let kTime = 'time'
+
+        //pdms, ndms, trs, 各根之+DM、-DM、TR
+        let { pdms, ndms, trs } = getBars()
 
         //第一次Wilder's平滑: 種子用SMA(1至len)
         let sumPdm = 0
@@ -173,7 +181,7 @@ let calcAdx = (() => {
         //rs
         let rs = []
 
-        //第一筆ADX(對應diData[len-1], arr index = len + len - 1 = 2*len - 1... 不對)
+        //第一筆ADX(對應diData[len-1]); 不是有限數值者(高低收互相矛盾之資料, 分母可極小)輸出為null
         //dxVals[0]對應arr index=len, dxVals[len-1]對應arr index=2*len-1
         //ADX種子用dxVals[0..len-1]的SMA, 對應arr index = 2*len-1
         {
@@ -181,10 +189,10 @@ let calcAdx = (() => {
             let ADX = adxPrev
             rs.push({
                 time: arr[d.idx][kTime],
-                ADX,
-                plusDI: d.plusDI,
-                minusDI: d.minusDI,
-                DIcross: d.plusDI - d.minusDI,
+                ADX: finOrNull(ADX),
+                plusDI: finOrNull(d.plusDI),
+                minusDI: finOrNull(d.minusDI),
+                DIcross: finOrNull(d.plusDI - d.minusDI),
                 ADXslope: 0, //第一筆無前值
             })
         }
@@ -195,11 +203,11 @@ let calcAdx = (() => {
             let d = diData[j]
             rs.push({
                 time: arr[d.idx][kTime],
-                ADX: adx,
-                plusDI: d.plusDI,
-                minusDI: d.minusDI,
-                DIcross: d.plusDI - d.minusDI,
-                ADXslope: adx - adxPrev,
+                ADX: finOrNull(adx),
+                plusDI: finOrNull(d.plusDI),
+                minusDI: finOrNull(d.minusDI),
+                DIcross: finOrNull(d.plusDI - d.minusDI),
+                ADXslope: finOrNull(adx - adxPrev),
             })
             adxPrev = adx
         }
@@ -213,12 +221,15 @@ let calcAdx = (() => {
         //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用)
         let kp = resolvePeriodsBy(KP, opt, null, KP_RULE_INT)
 
+        //getBars, 第一個筆數足夠之期別始計算, 只計算一次
+        let getBars = once(() => caBars(arr))
+
         //rrs
         let rrs = []
         eachPeriod(kp, (len, period) => {
 
             //caAdx
-            let rs = caAdx(arr, len, opt)
+            let rs = caAdx(arr, len, getBars)
 
             //push
             rrs.push({

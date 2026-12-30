@@ -1,10 +1,13 @@
 import size from 'lodash-es/size.js'
+import once from 'lodash-es/once.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import diviProt from './diviProt.mjs'
 import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum from './isFiniteNum.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
+import finOrNull from './finOrNull.mjs'
 
 
 /**
@@ -16,7 +19,7 @@ import isFiniteNum from './isFiniteNum.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcAtr.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`，i為該根之索引)，不讀到之根不檢核(第0根之High、Low不讀；資料筆數小於len+1之期不讀任何欄位)。掃描次序(每期依週期表之次序)：先自第1根起逐根依High(第i根)、Low(第i根)、Close(第i-1根)之次序，全部通過後才檢核末根之Close
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`，i為該根之索引)且絕對值不大於1e100(超過者reject `invalid arr[i].<欄位>: must be a number with an absolute value of at most 1e100`)，元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，不讀到之根不檢核(第0根之High、Low不讀；資料筆數小於len+1之期不讀任何欄位)。掃描次序(每期依週期表之次序)：先自第1根起逐根依High(第i根)、Low(第i根)、Close(第i-1根)之次序，全部通過後才檢核末根之Close
  * @param {String} key 輸入計算所用數值欄位名稱字串，本指標固定讀取High/Low/Close欄位，key目前未被使用，僅為與其他指標介面一致而保留
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
@@ -24,7 +27,7 @@ import isFiniteNum from './isFiniteNum.mjs'
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.plusClose出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
  * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcAtr')，未給則用console.warn，預設未給
  * @param {Number|String} [opt.plusClose=0] 輸入偏移close以穩定atrRatioMod分母之數值，須為有效數字(有限數值或數字字串，數字字串轉為數值使用)，預設0，非預期之輸入(含NaN、Infinity、非數字字串、布林、物件)視為未給而改用預設
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,atr,atrRatio,atrRatioMod,atrChange,trRank}
+ * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,atr,atrRatio,atrRatioMod,atrChange,trRank}；商溢位者(Close極小之atrRatio、前一筆ATR極小之atrChange、分子極大之atrRatioMod)為null
  * @example
  *
  * let arr = [
@@ -65,7 +68,47 @@ let calcAtr = (() => {
     //  原 atrRatio = atr / close, index OHLC 之 close 可 ≈0 → ratio 爆
     //  atrRatioMod = atr / (c + plusClose), 用 diviProt 額外保護 |分母| < 0.00001 之邊界
     //  atr 本身 ≥0 不需偏移
-    let caAtr = (arr, len, plusClose) => {
+    //caTrs, 逐根檢核並計算各根之TR(索引1起; 與週期無關, 由各期共用)
+    let caTrs = (arr) => {
+
+        let kHigh = 'High'
+        let kLow = 'Low'
+        let kClose = 'Close'
+
+        //n
+        let n = size(arr)
+
+        //計算每根K棒的True Range(從i=1開始, 因需要前一根Close)
+        let trs = new Array(n).fill(0)
+        chkBar(arr, 0) //第0根只作前一根使用, 不經下列迴圈之檢核
+        for (let i = 1; i < n; i++) {
+
+            chkBar(arr, i)
+            let h = arr[i][kHigh]
+            let l = arr[i][kLow]
+            let cPrev = arr[i - 1][kClose]
+
+            //check
+            chkField(h, i, '.High')
+            chkField(l, i, '.Low')
+            chkField(cPrev, i - 1, '.Close')
+
+            //TR = max(H-L, |H-Cprev|, |L-Cprev|)
+            let tr1 = Math.abs(h - l)
+            let tr2 = Math.abs(h - cPrev)
+            let tr3 = Math.abs(l - cPrev)
+            let tr = Math.max(tr1, tr2, tr3)
+            trs[i] = tr
+
+        }
+
+        //check, 末根之Close未經上列之cPrev檢核
+        chkField(arr[n - 1][kClose], n - 1, '.Close')
+
+        return trs
+    }
+
+    let caAtr = (arr, len, plusClose, getTrs) => {
 
         //n
         let n = size(arr)
@@ -76,37 +119,10 @@ let calcAtr = (() => {
         }
 
         let kTime = 'time'
-        let kHigh = 'High'
-        let kLow = 'Low'
         let kClose = 'Close'
 
-        //計算每根K棒的True Range(從i=1開始, 因需要前一根Close)
-        let trs = new Array(n).fill(0)
-        for (let i = 1; i < n; i++) {
-
-            let h = arr[i][kHigh]
-            let l = arr[i][kLow]
-            let cPrev = arr[i - 1][kClose]
-
-            //check
-            if (!isFiniteNum(h)) {
-                throw new Error(`invalid arr[${i}].High: must be a finite number`)
-            }
-            if (!isFiniteNum(l)) {
-                throw new Error(`invalid arr[${i}].Low: must be a finite number`)
-            }
-            if (!isFiniteNum(cPrev)) {
-                throw new Error(`invalid arr[${i - 1}].Close: must be a finite number`)
-            }
-
-            //TR = max(H-L, |H-Cprev|, |L-Cprev|)
-            let tr1 = Math.abs(h - l)
-            let tr2 = Math.abs(h - cPrev)
-            let tr3 = Math.abs(l - cPrev)
-            let tr = Math.max(tr1, tr2, tr3)
-            trs[i] = tr
-
-        }
+        //trs, 各根之TR
+        let trs = getTrs()
 
         //種子ATR: 用前len根TR的SMA
         let sumTr = 0
@@ -121,11 +137,6 @@ let calcAtr = (() => {
         //第一筆ATR(index=len)
         {
             let close = arr[len][kClose]
-
-            //check, 現值之Close(末根未經上列之cPrev檢核)須為有限數值
-            if (!isFiniteNum(close)) {
-                throw new Error(`invalid arr[${len}].Close: must be a finite number`)
-            }
             let atr = atrPrev
             let atrRatio = close !== 0 ? atr / close : 0
             let atrRatioMod = diviProt(atr, close + plusClose)
@@ -142,7 +153,7 @@ let calcAtr = (() => {
             rs.push({
                 time: arr[len][kTime],
                 atr,
-                atrRatio,
+                atrRatio: finOrNull(atrRatio), //Close極小而商溢位者為null
                 atrRatioMod,
                 atrChange: 0, //第一筆無前值可比
                 trRank,
@@ -153,12 +164,6 @@ let calcAtr = (() => {
         for (let i = len + 1; i < n; i++) {
 
             let close = arr[i][kClose]
-
-            //check, 現值之Close(末根未經上列之cPrev檢核)須為有限數值
-            if (!isFiniteNum(close)) {
-                throw new Error(`invalid arr[${i}].Close: must be a finite number`)
-            }
-
             let atr = (atrPrev * (len - 1) + trs[i]) / len
             let atrRatio = close !== 0 ? atr / close : 0
             let atrRatioMod = diviProt(atr, close + plusClose)
@@ -176,9 +181,9 @@ let calcAtr = (() => {
             rs.push({
                 time: arr[i][kTime],
                 atr,
-                atrRatio,
+                atrRatio: finOrNull(atrRatio),
                 atrRatioMod,
-                atrChange,
+                atrChange: finOrNull(atrChange),
                 trRank,
             })
 
@@ -200,12 +205,15 @@ let calcAtr = (() => {
         //plusClose, opt各鍵經getOptReader讀取一次(給了即檢測, 非預期之輸入視為未給而改用預設, opt.debug為true時警告); 檢測通過之數字字串轉為數值後使用
         let plusClose = Number(rd('plusClose', 0, (v) => isenum(v), 'a valid number', '0'))
 
+        //getTrs, 第一個筆數足夠之期別始計算, 只計算一次
+        let getTrs = once(() => caTrs(arr))
+
         //rrs
         let rrs = []
         eachPeriod(kp, (len, period) => {
 
             //caAtr
-            let rs = caAtr(arr, len, plusClose)
+            let rs = caAtr(arr, len, plusClose, getTrs)
 
             //push
             rrs.push({

@@ -6,6 +6,7 @@ import iseint from 'wsemi/src/iseint.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import chkArr from './chkArr.mjs'
+import finOrNull from './finOrNull.mjs'
 import NORM_BASES from './normBases.mjs'
 
 
@@ -27,7 +28,7 @@ import NORM_BASES from './normBases.mjs'
  * @param {String} [opt.normBase='value'] 輸入opt.norm為true時偏離比例之分母字串，須恰為'value'(現值，現值為0時給0；只適用於恆正之欄位)或'meanAbs'(絕對值之EMA，種子與平滑係數同本函數之EMA，不小於0，為0時給0；供會變號或可接近0之欄位使用，例如買量減賣量之差及其占比)，區分大小寫、只收原始字串，undefined與null視為未給(取預設'value')；給了而無效者throw `invalid opt.normBase: must be one of 'value', 'meanAbs'`(訊息不含傳入之值)；不論opt.norm之值一律檢核，opt.norm不為true時不影響輸出
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.norm出現非預期輸入時輸出警告布林值，須恰為true才生效，預設false
  * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫，未給則用console.warn，預設未給
- * @returns {Array} 回傳各筆結果陣列，第0筆為{time,param}，其後各筆為{time,value,diff,ratio,param}
+ * @returns {Array} 回傳各筆結果陣列，第0筆為{time,param}，其後各筆為{time,value,diff,ratio,param}；現值極小而使商溢位者ratio為null，opt.norm為true且opt.normBase為'value'時param亦為null
  * @example
  *
  * let vs = [
@@ -103,7 +104,7 @@ let caEma = (vs, len, opt = {}) => {
         //ratioDiffEma
         let ratioDiffEma = 0
         if (xs[len - 1] !== 0) {
-            ratioDiffEma = diffEma / xs[len - 1]
+            ratioDiffEma = finOrNull(diffEma / xs[len - 1]) //現值極小而商溢位者為null
         }
 
         //param
@@ -148,6 +149,11 @@ let caEma = (vs, len, opt = {}) => {
             value: ema,
             diff: diffEma,
             ratio: ratioDiffEma,
+        }
+
+        //check, 現值極小而商溢位者為null
+        if (!Number.isFinite(ratioDiffEma)) {
+            r.ratio = null
         }
 
         //param

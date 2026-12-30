@@ -1679,22 +1679,49 @@ describe('dataConvert(正規化常數依期別、各期統計)', function() {
             assert.deepStrictEqual(namesOf(fd), [])
         })
 
-        it('大小寫之判定為逐字元轉大寫(Windows檔名之規則), 不因字元位置而異: Σ、σ、ς視為相同', async function() {
+        it('大小寫之判定為逐字元轉小寫, 不因字元位置而異: Σ與σ視為相同、與ς不同(同Windows之檔名比對)', async function() {
             //同一次calc之結果內: 整串轉小寫者'AΣ'得'aς'(字尾)而'aσ'不變, 會漏判而後者蓋掉前者
-            for (let [p1, p2] of [['AΣ', 'aσ'], ['aς', 'aσ'], ['aΣb', 'aςb']]) {
+            for (let [p1, p2] of [['AΣ', 'aσ'], ['aΣb', 'aσb']]) {
                 let { kp } = kpOf({ fx: [blk(p1, [1]), blk(p2, [2])] })
                 let fd = fresh()
                 await assert.rejects(call([one('fx')], kp, fd), { message: msg(0, 0) }, `${p1}與${p2}`)
                 assert.deepStrictEqual(namesOf(fd), [])
             }
+            for (let [p1, p2] of [['aς', 'aσ'], ['AΣ', 'aς']]) {
+                let { kp } = kpOf({ fx: [blk(p1, [1]), blk(p2, [2])] })
+                let fd = fresh()
+                await call([one('fx')], kp, fd)
+                assert.deepStrictEqual([p1, p2].map((p) => rowsOf(fd, `price_ohlc_none_X_fx_${p}.json`)[0].param), [1, 2], `${p1}與${p2}為不同檔名, 兩檔皆寫出`)
+            }
             //計算前之判定: 名稱段(期別以外)與本套件calc之期別標籤
-            await early([{ method: 'fx', deals: [{ keyOut: 'aΣ', nm: NM }, { keyOut: 'aς', nm: NM }] }], { fx: [] }, msg(0, 1))
+            await early([{ method: 'fx', deals: [{ keyOut: 'aΣ', nm: NM }, { keyOut: 'aσ', nm: NM }] }], { fx: [] }, msg(0, 1))
             let fd = fresh()
             await assert.rejects(dataConvert('t', 'SYM', '4hr', 'price', 'ohlc', [real('ma', { kp: { 'aΣ': 3 } }), real('ma', { kp: { 'aσ': 12 } })], genOhlc(60), { ma: calcMa }, fd, { keysIn: ['Close'] }), { message: msg(1, 0) })
             assert.deepStrictEqual(namesOf(fd), [])
         })
 
-        it('轉大寫後長度不同之字元(ß轉為SS)保留原字元: 與ss為不同檔名, 兩檔皆寫出', async function() {
+        it('轉大寫為多個字元者(ᾳ轉為ΑΙ)與其大寫(ᾼ)於Windows為同一檔名: 視為相同而拒絕, 不使後者蓋掉前者', async function() {
+            for (let [p1, p2] of [['k_ᾳ', 'k_ᾼ'], ['ᾀ', 'ᾈ'], ['ῳx', 'ῼx']]) {
+                let { kp } = kpOf({ fx: [blk(p1, [1]), blk(p2, [2])] })
+                let fd = fresh()
+                await assert.rejects(call([one('fx')], kp, fd), { message: msg(0, 0) }, `${p1}與${p2}`)
+                assert.deepStrictEqual(namesOf(fd), [], `${p1}與${p2}: 未寫出任何檔`)
+            }
+            await early([{ method: 'fx', deals: [{ keyOut: 'k_ᾳ', nm: NM }, { keyOut: 'k_ᾼ', nm: NM }] }], { fx: [] }, msg(0, 1))
+        })
+
+        it('Windows視為不同而轉小寫後相同者(ß與ẞ)亦拒絕(寧可多拒絕, 不致覆寫); 轉小寫後長度不同者(İ)保留原字元, 與i為不同檔名', async function() {
+            let { kp } = kpOf({ fx: [blk('aß', [1]), blk('aẞ', [2])] })
+            let fd = fresh()
+            await assert.rejects(call([one('fx')], kp, fd), { message: msg(0, 0) })
+            assert.deepStrictEqual(namesOf(fd), [])
+            let { kp: kp2 } = kpOf({ fx: [blk('aİ', [1]), blk('ai', [2])] })
+            fd = fresh()
+            await call([one('fx')], kp2, fd)
+            assert.deepStrictEqual(['aİ', 'ai'].map((p) => rowsOf(fd, `price_ohlc_none_X_fx_${p}.json`)[0].param), [1, 2])
+        })
+
+        it('轉大寫後長度不同之字元(ß轉為SS)與ss為不同檔名, 兩檔皆寫出', async function() {
             let { kp } = kpOf({ fx: [blk('aß', [1]), blk('ass', [2])] })
             let fd = fresh()
             await call([one('fx')], kp, fd)

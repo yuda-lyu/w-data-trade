@@ -5,6 +5,8 @@ import each from 'lodash-es/each.js'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
+import chkField from './chkField.mjs'
+import finOrNull from './finOrNull.mjs'
 
 
 /**
@@ -21,7 +23,7 @@ import chkArr from './chkArr.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcFlow.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、Volumn、TakerBuyBaseAssetVolume欄位，須滿足Volumn為不小於0之有限數、TakerBuyBaseAssetVolume為有限數且0<=TakerBuyBaseAssetVolume<=Volumn×(1+1e-9)，否則reject(任一根無效即整批reject；訊息不含輸入值)；空陣列為無資料，各期vs為空陣列
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、Volumn、TakerBuyBaseAssetVolume欄位，須滿足Volumn為不小於0之有限數、TakerBuyBaseAssetVolume為有限數且0<=TakerBuyBaseAssetVolume<=Volumn×(1+1e-9)，否則reject(任一根無效即整批reject；訊息不含輸入值)；任一欄大於1e100者reject `invalid arr[i].<欄位>: must be a number with an absolute value of at most 1e100`；空陣列為無資料，各期vs為空陣列
  * @param {String} key 輸入計算所用數值欄位名稱字串，本指標固定讀取Volumn/TakerBuyBaseAssetVolume欄位，key目前未被使用，僅為與其他指標介面一致而保留
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.scaleWin=90] 輸入量之尺度所用之最多根數，至少為1之整數(數值或數字字串，數字字串轉為數值使用)，預設90，非預期之輸入(含小於1、非整數、非數值)視為未給而改用預設
@@ -30,7 +32,7 @@ import chkArr from './chkArr.mjs'
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非物件、空物件、任一值非正整數，含參數物件)即reject `invalid opt.kp: must be an object of positive integers`
  * @param {Boolean} [opt.debug=false] 輸入是否於opt.scaleWin、opt.scaleMin出現非預期輸入(視為未給、改用預設)時輸出警告布林值，預設false；警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次
  * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcFlow')，未給則用console.warn，預設未給
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,buyL,buyV,buyA,sellL,sellV,sellA,netL,netV,netA,shareL,shareV,shareA}
+ * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,buyL,buyV,buyA,sellL,sellV,sellA,netL,netV,netA,shareL,shareV,shareA}；尺度(前段均量)極小而使商溢位者各該欄為null
  * @example
  *
  * let arr = [
@@ -126,9 +128,9 @@ let calcFlow = (() => {
             let v = { time: arr[i][kTime] }
             each(COLS, (col) => {
                 let m = M[col]
-                v[`${col}L`] = m[i]
-                v[`${col}V`] = m[i] - m[i - len]
-                v[`${col}A`] = m[i] - 2 * m[i - len] + m[i - 2 * len]
+                v[`${col}L`] = finOrNull(m[i]) //尺度(前段均量)極小而商溢位者為null, 下二欄同
+                v[`${col}V`] = finOrNull(m[i] - m[i - len])
+                v[`${col}A`] = finOrNull(m[i] - 2 * m[i - len] + m[i - 2 * len])
             })
             rs.push(v)
         }
@@ -162,6 +164,8 @@ let calcFlow = (() => {
             if (!isNumber(v) || !Number.isFinite(v) || !(v >= 0) || !isNumber(t) || !Number.isFinite(t) || !(t >= 0) || !(t <= v * (1 + 1e-9))) {
                 throw new Error(`invalid arr: must have a finite Volumn >= 0 and a finite TakerBuyBaseAssetVolume in [0, Volumn] in every element`)
             }
+            chkField(v, i, '.Volumn') //絕對值之上限
+            chkField(t, i, '.TakerBuyBaseAssetVolume')
             vol[i] = v
             tb[i] = t
         }

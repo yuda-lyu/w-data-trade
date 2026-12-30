@@ -46,26 +46,30 @@
     <section>
         <article>
             <pre class="prettyprint source linenums"><code>import size from 'lodash-es/size.js'
+import once from 'lodash-es/once.js'
 import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum from './isFiniteNum.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
+import finOrNull from './finOrNull.mjs'
+import sumRange from './sumRange.mjs'
 
 
 /**
  * 計算各週期之ATS(Average Trade Size，平均單筆成交額)
  *
  * ats(i)=NumberOfTrades(i)>0 ? QuoteAssetVolume(i)/NumberOfTrades(i) : 0
- * atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baseline為0時回1；atsChange為當根ats相對前一根之變化率，前一根ats為0時回0
+ * atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baseline為0(視窗內各根ats皆為0，與其前之資料無關)時回1；atsChange為當根ats相對前一根之變化率，前一根ats為0時回0
  * 第一筆對應輸入索引len-1，資料筆數n小於len+1時該期vs回空陣列
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcAts.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、QuoteAssetVolume、NumberOfTrades欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].&lt;欄位>: must be a finite number`)，不讀到之根不檢核
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、QuoteAssetVolume、NumberOfTrades欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].&lt;欄位>: must be a finite number`)且絕對值不大於1e100(超過者reject `invalid arr[i].&lt;欄位>: must be a number with an absolute value of at most 1e100`)，元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，不讀到之根不檢核
  * @param {String} key 輸入計算所用數值欄位名稱字串，本指標固定讀取QuoteAssetVolume/NumberOfTrades欄位，key目前未被使用，僅為與其他指標介面一致而保留
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`，除下列週期換算相關鍵外本指標無其他可用設定鍵
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject `invalid opt.kp: must be an object of positive integers`
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,atsRatio,atsChange}
+ * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,atsRatio,atsChange}；視窗內有NumberOfTrades極小而使ats溢位之根，或前一根ats極小而使商溢位者，各該欄為null
  * @example
  *
  * let arr = [
@@ -109,7 +113,37 @@ let calcAts = (() => {
         '30day': 180,
     }
 
-    let caAts = (arr, len, opt = {}) => {
+    //caRaws, 逐根檢核並計算各根之ATS(與週期無關, 由各期共用)
+    let caRaws = (arr) => {
+
+        let kQuoteVol = 'QuoteAssetVolume'
+        let kNumTrades = 'NumberOfTrades'
+
+        //n
+        let n = size(arr)
+
+        //計算各根 raw ATS
+        //nt=0 時 ats=0 (d12 行為; ETH 4hr 不會踩到, 防呆而已)
+        let atss = new Array(n).fill(0)
+        for (let i = 0; i &lt; n; i++) {
+            chkBar(arr, i)
+            let qv = arr[i][kQuoteVol]
+            let nt = arr[i][kNumTrades]
+
+            //check
+            chkField(qv, i, '.QuoteAssetVolume')
+            chkField(nt, i, '.NumberOfTrades')
+
+            if (nt > 0) {
+                atss[i] = qv / nt
+            }
+            //else: atss[i] = 0 (預設值)
+        }
+
+        return atss
+    }
+
+    let caAts = (arr, len, getAtss) => {
 
         //n
         let n = size(arr)
@@ -120,35 +154,29 @@ let calcAts = (() => {
         }
 
         let kTime = 'time'
-        let kQuoteVol = 'QuoteAssetVolume'
-        let kNumTrades = 'NumberOfTrades'
 
-        //計算各根 raw ATS
-        //nt=0 時 ats=0 (d12 行為; ETH 4hr 不會踩到, 防呆而已)
-        let atss = new Array(n).fill(0)
-        for (let i = 0; i &lt; n; i++) {
-            let qv = arr[i][kQuoteVol]
-            let nt = arr[i][kNumTrades]
-
-            //check
-            if (!isFiniteNum(qv)) {
-                throw new Error(`invalid arr[${i}].QuoteAssetVolume: must be a finite number`)
-            }
-            if (!isFiniteNum(nt)) {
-                throw new Error(`invalid arr[${i}].NumberOfTrades: must be a finite number`)
-            }
-
-            if (nt > 0) {
-                atss[i] = qv / nt
-            }
-            //else: atss[i] = 0 (預設值)
-        }
+        //atss, 各根之ATS
+        let atss = getAtss()
 
         //rolling SMA baseline (視窗 [i-len+1, i] 之 ATS 均值)
         //running sum 維護, 第一個 baseline 對應 index = len-1
+        //nAts, 視窗內不為0之根數: 全為0時和視為0(滾動和於此留有捨入之殘差而不為0, 其值隨資料之起點而異)
         let sumAts = 0
+        let nAts = 0
         for (let i = 0; i &lt; len; i++) {
             sumAts += atss[i]
+            if (atss[i] !== 0) {
+                nAts++
+            }
+        }
+
+        //calcRatio, 當根 ATS 對視窗均值之比; 視窗內有溢位之 ATS(成交筆數極小)者均值不是有限數值, 為null
+        let calcRatio = (ats) => {
+            let baseline = nAts > 0 ? sumAts / len : 0
+            if (baseline === 0) {
+                return 1
+            }
+            return Number.isFinite(baseline) ? finOrNull(ats / baseline) : null
         }
 
         //rs
@@ -158,8 +186,7 @@ let calcAts = (() => {
         {
             let i = len - 1
             let ats = atss[i]
-            let baseline = sumAts / len
-            let atsRatio = baseline !== 0 ? ats / baseline : 1
+            let atsRatio = calcRatio(ats)
             //i = 0 (len = 1) 無前根可比, atsChange 為 0 (同 atrChange、BBwidthChange、dcWidthChange 首筆無前值為 0 之慣例); 否則 atss[-1] 為 undefined 使結果為 NaN
             let atsPrev = i >= 1 ? atss[i - 1] : 0
             let atsChange = atsPrev !== 0 ? (ats - atsPrev) / atsPrev : 0
@@ -167,7 +194,7 @@ let calcAts = (() => {
             rs.push({
                 time: arr[i][kTime],
                 atsRatio,
-                atsChange,
+                atsChange: finOrNull(atsChange),
             })
         }
 
@@ -175,10 +202,18 @@ let calcAts = (() => {
         for (let i = len; i &lt; n; i++) {
             //視窗滑動: 排掉 i-len, 加上 i
             sumAts = sumAts - atss[i - len] + atss[i]
+            if (atss[i] !== 0) {
+                nAts++
+            }
+            if (atss[i - len] !== 0) {
+                nAts--
+            }
+            if (!Number.isFinite(sumAts)) { //溢位後減去舊值不能復原, 改由視窗內重加
+                sumAts = sumRange(atss, i - len + 1, i)
+            }
 
             let ats = atss[i]
-            let baseline = sumAts / len
-            let atsRatio = baseline !== 0 ? ats / baseline : 1
+            let atsRatio = calcRatio(ats)
 
             let atsPrev = atss[i - 1]
             let atsChange = atsPrev !== 0 ? (ats - atsPrev) / atsPrev : 0
@@ -186,7 +221,7 @@ let calcAts = (() => {
             rs.push({
                 time: arr[i][kTime],
                 atsRatio,
-                atsChange,
+                atsChange: finOrNull(atsChange),
             })
         }
         // console.log('rs', rs)
@@ -199,12 +234,15 @@ let calcAts = (() => {
         //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用)
         let kp = resolvePeriodsBy(KP, opt, null, KP_RULE_INT)
 
+        //getAtss, 第一個筆數足夠之期別始計算, 只計算一次
+        let getAtss = once(() => caRaws(arr))
+
         //rrs
         let rrs = []
         eachPeriod(kp, (len, period) => {
 
             //caAts
-            let rs = caAts(arr, len, opt)
+            let rs = caAts(arr, len, getAtss)
 
             //push
             rrs.push({
@@ -253,7 +291,7 @@ export default calcAts
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 28 2026 07:53:49 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 31 2026 01:10:00 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

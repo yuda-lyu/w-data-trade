@@ -13,7 +13,7 @@ import { genOhlc, assertNear } from './unit-setup.mjs'
 
 
 //SNAP, 改動前(1.0.33)之快照: 各calc對genOhlc(1200)以key='Close'、不給opt之輸出的sha256(JSON.stringify)與內建週期表(period:len)
-//重產: 以npm pack w-data-trade@1.0.33取得1.0.33, 對同一合成序列計算; 不得以現行程式碼重產
+//重產: 以npm pack w-data-trade@1.0.33取得1.0.33, 對同一合成序列計算; 不得以現行程式碼重產(calcMfi之來源見該項)
 let SNAP = {
     calcAdx: {
         kp: ['12hr:3', '16hr:4', '20hr:5', '1day:6', '2day:12', '4day:24', '7day:42', '15day:90', '30day:180'],
@@ -73,7 +73,8 @@ let SNAP = {
     },
     calcMfi: {
         kp: ['12hr:3', '16hr:4', '20hr:5', '1day:6', '2day:12', '4day:24', '7day:42'],
-        sha256: 'a2c2824c05e0a1d61803bde102042c3e8c41f218e43f64060cd6a7a3160646fa',
+        //視窗和改為逐窗重加(晚於1.0.114)後末位與1.0.33不同: 本值由unit-calcMfi之參考實作refMfi(獨立撰寫之逐窗重加)對同一序列之輸出計算, 不取自src
+        sha256: 'bb97a4601159d6af6252b6499cd3d4358de4370c7b37298526b2e4644e0495c0',
     },
     calcObv: {
         kp: ['12hr:3', '16hr:4', '20hr:5', '1day:6', '2day:12', '4day:24', '7day:42', '15day:90', '30day:180'],

@@ -492,8 +492,8 @@ describe('calcLinFit', function() {
         }
     })
 
-    it('L2 極端量級(收盤自次正規數至 1e300 混雜)⇒ rsq 為 [0, 1] 之有限數且與精確有理數相同', async function() {
-        let c = [5e-324, 1e-300, 1, 1e300, 1.7e308, 100, 101, 1e-320, 2e-320, 3e-320, 1e300, 1.0000000001e300, 1.0000000003e300]
+    it('L2 極端量級(收盤自次正規數至上限 1e100 混雜)⇒ rsq 為 [0, 1] 之有限數且與精確有理數相同', async function() {
+        let c = [5e-324, 1e-300, 1, 1e99, 1e100, 100, 101, 1e-320, 2e-320, 3e-320, 1e99, 1.0000000001e99, 1.0000000003e99]
         let lc = c.map((v) => Math.log(v))
         let a = ohlcFromCloses(c, { wick: 0 })
         assert.deepStrictEqual(valuesOf(a, 'Close'), c) //前提: 產生器不改動收盤

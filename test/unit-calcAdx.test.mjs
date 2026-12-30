@@ -290,13 +290,25 @@ describe('calcAdx', function() {
         })
     })
 
-    it('資料筆數少於 2*len+1 時該期回傳空陣列', async function() {
-        //最短之 len 為 3, 需 7 根, 故 6 根時各期皆空
-        let arr = genOhlc(6)
+    it('資料筆數少於 2*len 時該期回傳空陣列', async function() {
+        //最短之 len 為 3, 需 6 根, 故 5 根時各期皆空
+        let arr = genOhlc(5)
         let rrs = await calcAdx(arr, 'Close')
         rrs.forEach((r) => {
             assert.strictEqual(r.vs.length, 0, `${r.period} 應為空`)
         })
+    })
+
+    it('恰為 2*len 根時該期輸出 1 筆(對應最後一根, 即第 2*len-1 根), 其值同較長資料之同一根', async function() {
+        for (let len of [1, 2, 3, 6, 180]) {
+            let arr = genOhlc(2 * len + 1)
+            let long = (await calcAdx(arr, 'Close', { kp: { x: len } }))[0].vs
+            let r = (await calcAdx(arr.slice(0, 2 * len), 'Close', { kp: { x: len } }))[0].vs
+            assert.strictEqual(long.length, 2, `len ${len}: 2*len+1 根`)
+            assert.deepStrictEqual(r, long.slice(0, 1), `len ${len}: 2*len 根`)
+            assert.strictEqual(r[0].time, arr[2 * len - 1].time)
+            assert.deepStrictEqual((await calcAdx(arr.slice(0, 2 * len - 1), 'Close', { kp: { x: len } }))[0].vs, [], `len ${len}: 2*len-1 根`)
+        }
     })
 
     it('恰為 2*len+1 根時該期輸出 2 筆(第一筆對應第 2*len-1 根)', async function() {

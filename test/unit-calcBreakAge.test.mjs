@@ -651,8 +651,8 @@ describe('calcBreakAge', function() {
         assertSameAsRef(vs, mkB(rows), refBreak(mkB(rows), 10, 1000), '常數段後之突破')
     })
 
-    it('B4 對抗①大偏移而小變異: 價格 5e-324(非正規數)、1e-9、100、1e12、1e15、1e300 附近、高低收相鄰僅 1 ulp 之序列 ⇒ 突破判定與位置同手算(比較只看大小、不受量級與相對差影響)', async function() {
-        for (let base of [5e-324, 1e-9, 100, 1e12, 1e15, 1e300]) {
+    it('B4 對抗①大偏移而小變異: 價格 5e-324(非正規數)、1e-9、100、1e12、1e15、1e99 附近、高低收相鄰僅 1 ulp 之序列 ⇒ 突破判定與位置同手算(比較只看大小、不受量級與相對差影響)', async function() {
+        for (let base of [5e-324, 1e-9, 100, 1e12, 1e15, 1e99]) {
             let u = (k) => upBy(base, k)
             //len 3; 第 3 根收盤 = 前段最高 ⇒ 不突破; 第 4 根收盤高於前段最高 1 ulp ⇒ 上破; 第 5 根收盤 = 窗內最低之 1 ulp 以下 ⇒ 下破; 第 6 根收盤 = 前段最低 ⇒ 不突破(齡 1)
             let a = mkB([
@@ -1151,8 +1151,8 @@ describe('calcBreakAge', function() {
         }
     })
 
-    it('B8 對抗①大偏移而小變異(close 來源): 收盤僅差 1 ulp 而影線極寬(hl 全無突破)⇒ 價格 5e-324、1e-9、100、1e12、1e15、1e300 附近之 close 突破判定同手算; ulp 隨機漫步與參考解逐位置相同; 1e12 附近與 100 附近之半單位格點(皆精確)輸出逐位相同', async function() {
-        for (let base of [5e-324, 1e-9, 100, 1e12, 1e15, 1e300]) {
+    it('B8 對抗①大偏移而小變異(close 來源): 收盤僅差 1 ulp 而影線極寬(hl 全無突破)⇒ 價格 5e-324、1e-9、100、1e12、1e15、1e99 附近之 close 突破判定同手算; ulp 隨機漫步與參考解逐位置相同; 1e12 附近與 100 附近之半單位格點(皆精確)輸出逐位相同', async function() {
+        for (let base of [5e-324, 1e-9, 100, 1e12, 1e15, 1e99]) {
             let u = (k) => upBy(base, k)
             //收盤之階為 1、2、2、2、3、2、1、1 個 ulp; 影線恆為 [base, u(10)] ⇒ 收盤皆在 hl 區間內
             let a = mkB([1, 2, 2, 2, 3, 2, 1, 1].map((k) => [u(10), base, u(k)]))

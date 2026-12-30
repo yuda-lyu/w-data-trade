@@ -1,14 +1,14 @@
 {
   "name": "w-data-trade",
-  "version": "1.0.114",
+  "version": "1.0.115",
   "description": "K線之技術指標計算、週期表與指標資料之轉換工具",
   "main": "dist/w-data-trade.umd.js",
   "dependencies": {
-    "w-statistic": "^1.0.122",
-    "wsemi": "^1.9.129"
+    "w-statistic": "^1.0.127",
+    "wsemi": "^1.9.132"
   },
   "devDependencies": {
-    "w-package-tools": "^1.1.45"
+    "w-package-tools": "^1.1.49"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",

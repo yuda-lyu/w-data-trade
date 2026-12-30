@@ -393,8 +393,8 @@ describe('calcRangeCover', function() {
         assert.ok(nLenGeN > 20, `len 不小於 n 之案 ${nLenGeN}`)
     })
 
-    it('C4 對抗①大偏移而小變異: 價格 5e-324(非正規數)、1e-9、100、1e12、1e15、1e300 附近, 區間之邊界與收盤相差僅 1 ulp ⇒ 含等於者計入、差 1 ulp 者不計(比較只看大小、不受量級與相對差影響)', async function() {
-        for (let base of [5e-324, 1e-9, 100, 1e12, 1e15, 1e300]) {
+    it('C4 對抗①大偏移而小變異: 價格 5e-324(非正規數)、1e-9、100、1e12、1e15、1e99 附近, 區間之邊界與收盤相差僅 1 ulp ⇒ 含等於者計入、差 1 ulp 者不計(比較只看大小、不受量級與相對差影響)', async function() {
+        for (let base of [5e-324, 1e-9, 100, 1e12, 1e15, 1e99]) {
             let u = (k) => upBy(base, k)
             //前三根(len 3): 區間 [u0, u2]、[u1, u3]、[u2, u4]; 當根之收盤 c 之涵蓋根數
             let mk = (c) => mkB([
@@ -900,7 +900,7 @@ describe('calcRangeCover', function() {
 //C8 opt.weight(權重: 'time'、'volume'、'range'; 規則帳本 R-RCV-10)
 //規格來源: src/calcRangeCover.mjs 之 JSDoc 之權重段與 opt.weight
 //  C8-1 定義: 'time'(預設)每根權重 1, 即 N(k) ÷ len; 'volume' 之權重為各根之 Volumn, 'range' 之權重為各根之 ln(High ÷ Low); coverFrac = 前段各根中涵蓋當根收盤者之權重和 ÷ 前段各根之權重和(自第 k − len 根起由左至右逐根累加, 只於最後作一次除法)
-//  C8-2 權重和為 0(前段各根之權重全為 0)者退回等權(涵蓋根數 ÷ len), 不輸出 NaN、不中斷 vs; 權重和溢位者以前段之最大權重為單位重算; High ÷ Low 溢位者權重改取 ln(High) − ln(Low)
+//  C8-2 權重和為 0(前段各根之權重全為 0)者退回等權(涵蓋根數 ÷ len), 不輸出 NaN、不中斷 vs; 量之上限為 1e100, 權重和不溢位; High ÷ Low 溢位者權重改取 ln(High) − ln(Low)
 //  C8-3 預設不變: 不給、undefined、null、'time' 與未有此選項之版本逐位相同; 'time' 與 'range' 不讀 Volumn
 //  C8-4 輸入檢核: 'volume' 時 Volumn 須為不小於 0 之有限數(數字字串不收), 任一根無效整批 reject; opt.weight 給了而非 'time'、'volume'、'range' ⇒ reject(K3 之例外, 不改用預設)
 //  C8-5 因果; 與 opt.intervalSec、opt.kp、多期並用; opt.weight 單次呼叫只讀一次
@@ -1421,19 +1421,19 @@ describe('calcRangeCover opt.weight', function() {
                 }
             }
         }
-        //價格 1e290 附近: 乘 2 之冪(2^900)逐位不變
+        //價格 1e90 附近: 乘 2 之冪(2^300)逐位不變
         {
             let a = SETS_W.快照式
             for (let w of ['volume', 'range']) {
-                assert.deepStrictEqual(await vsW(scaleP(a, 2 ** 900), 14, w), await vsW(a, 14, w), `價格乘 2^900 ${w}`)
+                assert.deepStrictEqual(await vsW(scaleP(a, 2 ** 300), 14, w), await vsW(a, 14, w), `價格乘 2^300 ${w}`)
             }
         }
     })
 
-    it('C8-7 對抗②退化之輸入: 全同之 K 線(寬窄皆然, 量為 0 亦然)⇒ 三種權重皆為 1; 窗內量全為 0 ⇒ volume 退回等權(同 time)、不輸出 NaN、vs 不中斷; 窗內全為零寬之 K 線 ⇒ range 退回等權; 涵蓋之根之權重為 0 而不涵蓋者為正 ⇒ 0; 權重和溢位(量 1e308)⇒ 以最大權重為單位重算; High ÷ Low 溢位(Low 為 5e-324)⇒ 權重取 ln(High) − ln(Low)', async function() {
+    it('C8-7 對抗②退化之輸入: 全同之 K 線(寬窄皆然, 量為 0 亦然)⇒ 三種權重皆為 1; 窗內量全為 0 ⇒ volume 退回等權(同 time)、不輸出 NaN、vs 不中斷; 窗內全為零寬之 K 線 ⇒ range 退回等權; 涵蓋之根之權重為 0 而不涵蓋者為正 ⇒ 0; 量為上限 1e100 者權重和不溢位, 大於上限者拒收; High ÷ Low 溢位(Low 為 5e-324)⇒ 權重取 ln(High) − ln(Low)', async function() {
         //全同之 K 線
-        for (let [h, l, c] of [[101, 99, 100], [100, 100, 100], [1e300, 1e299, 5e299], [5e-324, 5e-324, 5e-324]]) {
-            for (let vol of [0, 7, 1e308]) {
+        for (let [h, l, c] of [[101, 99, 100], [100, 100, 100], [1e100, 1e99, 5e99], [5e-324, 5e-324, 5e-324]]) {
+            for (let vol of [0, 7, 1e100]) {
                 let a = mkB(Array.from({ length: 120 }, () => [h, l, c])).map((b) => ({ ...b, Volumn: vol }))
                 for (let w of ['time', 'volume', 'range']) {
                     for (let len of [1, 5, 42]) {
@@ -1494,18 +1494,17 @@ describe('calcRangeCover opt.weight', function() {
             let m2 = [{ ...m[0] }, { time: 'b', High: 30, Low: 5, Close: 25 }, { time: 'c', High: 12, Low: 10, Close: 10 }]
             assert.strictEqual((await vsW(m2, 2, 'range'))[0].coverFrac, 1, 'b 涵蓋(5 ≤ 10 ≤ 30)、a 涵蓋(權重 0)⇒ 全部之權重皆涵蓋 ⇒ 1')
         }
-        //權重和溢位(量極大): 全同之量 ⇒ 同 time; 隨機之大量與 BigInt 精確式在 1e-14 內; 輸出為有限數
+        //量極大: 量之上限為 1e100, 權重和不溢位; 全同之量 ⇒ 同 time; 隨機之大量與 BigInt 精確式在 1e-14 內; 大於上限者拒收
         {
             let a = mkFuzz(300, 51)
-            let eq = withVol(a, Array.from({ length: 300 }, () => 1.7e308))
+            let eq = withVol(a, Array.from({ length: 300 }, () => 1e100))
             for (let len of [2, 14]) {
-                assert.deepStrictEqual(await vsW(eq, len, 'volume'), await vsW(a, len, 'time'), `量全為 1.7e308 len ${len}: 和溢位 ⇒ 同 time`)
+                assertSameAsRef(await vsW(eq, len, 'volume'), eq, refW(eq, len, 'volume'), len, `量全為 1e100 len ${len}`)
             }
             let rnd = mkRand(52)
-            let hugeVols = Array.from({ length: 300 }, () => Math.floor((1 + rnd()) * 2 ** 1022) * 1)
+            let hugeVols = Array.from({ length: 300 }, () => Math.floor((1 + rnd()) * 2 ** 331))
             let big = withVol(a, hugeVols)
-            assert.ok(hugeVols.every((x) => Number.isFinite(x) && x > 4e307), '前提: 量皆為有限之大數')
-            assert.ok(hugeVols[0] + hugeVols[1] + hugeVols[2] + hugeVols[3] === Infinity, '前提: 前段之和溢位')
+            assert.ok(hugeVols.every((x) => x <= 1e100 && x > 4e99), '前提: 量皆為不大於上限之大數')
             for (let len of [4, 14]) {
                 let vs = await vsW(big, len, 'volume')
                 let ex = refExact(big, len, hugeVols)
@@ -1514,33 +1513,26 @@ describe('calcRangeCover opt.weight', function() {
                     assert.ok(Number.isFinite(v.coverFrac) && v.coverFrac >= 0 && v.coverFrac <= 1, `第 ${len + k} 根: ${v.coverFrac}`)
                     maxd = Math.max(maxd, Math.abs(v.coverFrac - ex[len + k]))
                 })
-                assert.ok(maxd < 1e-14, `溢位之重算 len ${len}: 與精確式差 ${maxd}`)
+                assert.ok(maxd < 1e-14, `大量 len ${len}: 與精確式差 ${maxd}`)
                 assert.ok(valsOf(vs).some((x) => x > 0 && x < 1), '前提: 有中間值')
             }
-            //溢位與否之邊界: 量為 MAX_VALUE 之一半(兩根之和恰為 MAX_VALUE, 不溢位)與其下一個之兩倍
-            let half = Number.MAX_VALUE / 2
-            let b2 = withVol(mkB([[10, 8, 9], [11, 9, 10], [10.5, 8.5, 9.5]]), [half, half, 1])
-            assert.strictEqual((await vsW(b2, 2, 'volume'))[0].coverFrac, 1, '兩根皆涵蓋(各 MAX/2, 和為 MAX 不溢位)')
-            let b3 = withVol(mkB([[10, 8, 9], [11, 9, 10], [10.5, 8.5, 9.5]]), [Number.MAX_VALUE, Number.MAX_VALUE, 1])
-            assert.strictEqual((await vsW(b3, 2, 'volume'))[0].coverFrac, 1, '兩根皆涵蓋(和溢位, 重算)')
-            //一根涵蓋(a: [8, 10] 含 9.5)、一根不涵蓋(b: [20, 30]), 量皆為 MAX_VALUE ⇒ 和溢位、重算後為 1 ÷ 2
-            let b4 = withVol(mkB([[10, 8, 9], [30, 20, 25], [10.5, 8.5, 9.5]]), [Number.MAX_VALUE, Number.MAX_VALUE, 1])
-            assert.strictEqual((await vsW(b4, 2, 'volume'))[0].coverFrac, 0.5, '一根涵蓋、一根不涵蓋(和溢位, 重算)')
-            //重算之累加次序同未溢位者(各權重除以最大者後由左至右逐根累加): 量 3B、B、B(B = 2^1022, 和溢位), 僅第一根涵蓋 ⇒ 1 ÷ (1 + 1/3 + 1/3) = 0.6000000000000001, 非精確比值 0.6
-            let B = 2 ** 1022
-            let b5 = withVol(mkB([[10, 5, 7], [30, 20, 25], [30, 20, 25], [8, 6, 7]]), [3 * B, B, B, 1])
-            assert.ok(Number.isFinite(3 * B) && 3 * B + B + B === Infinity && 1 / (1 + 1 / 3 + 1 / 3) !== 3 / 5, '前提: 和溢位而各量有限, 兩種算法之結果可分')
-            assert.strictEqual((await vsW(b5, 3, 'volume'))[0].coverFrac, 1 / (1 + 1 / 3 + 1 / 3), '溢位重算之逐根累加')
+            //一根涵蓋(a: [8, 10] 含 9.5)、一根不涵蓋(b: [20, 30]), 量皆為上限 ⇒ 1 ÷ 2
+            let b1 = withVol(mkB([[10, 8, 9], [30, 20, 25], [10.5, 8.5, 9.5]]), [1e100, 1e100, 1])
+            assert.strictEqual((await vsW(b1, 2, 'volume'))[0].coverFrac, 0.5)
+            //上限之下一個值: weight 為 'volume' 者拒收; 不讀量之權重者照常計算
+            let b2 = withVol(b1, [1, upBy(1e100, 1), 1])
+            await assert.rejects(vsW(b2, 2, 'volume'), { message: 'invalid arr[1].Volumn: must be a number with an absolute value of at most 1e100' })
+            assert.strictEqual((await vsW(b2, 2, 'time'))[0].coverFrac, 0.5)
         }
-        //High ÷ Low 溢位: Low 為 5e-324、High 為 1.7e308
+        //High ÷ Low 溢位: Low 為 5e-324、High 為 1e100
         {
             let a = [
-                { time: 'a', High: 1.7e308, Low: 5e-324, Close: 1 },
-                { time: 'b', High: 1.7e308, Low: 5e-324, Close: 2 },
+                { time: 'a', High: 1e100, Low: 5e-324, Close: 1 },
+                { time: 'b', High: 1e100, Low: 5e-324, Close: 2 },
                 { time: 'c', High: 10, Low: 1, Close: 5 },
                 { time: 'd', High: 3, Low: 1, Close: 2 },
             ]
-            assert.ok(!Number.isFinite(1.7e308 / 5e-324), '前提: High ÷ Low 溢位')
+            assert.ok(!Number.isFinite(1e100 / 5e-324), '前提: High ÷ Low 溢位')
             let vs = await vsW(a, 3, 'range')
             assert.strictEqual(vs.length, 1)
             assert.ok(Number.isFinite(vs[0].coverFrac) && vs[0].coverFrac >= 0 && vs[0].coverFrac <= 1)
@@ -1548,8 +1540,8 @@ describe('calcRangeCover opt.weight', function() {
             assert.strictEqual(vs[0].coverFrac, 1, '三根皆涵蓋收盤 2 ⇒ 1')
             //c 改為 [3, 10](不涵蓋收盤 2): 溢位之兩根之權重各為 ln(High) − ln(Low)
             let a3 = a.map((b) => (b.time === 'c' ? { ...b, Low: 3 } : b))
-            let w1 = Math.log(1.7e308) - Math.log(5e-324)
-            assert.ok(Number.isFinite(w1) && w1 > 1000)
+            let w1 = Math.log(1e100) - Math.log(5e-324)
+            assert.ok(Number.isFinite(w1) && w1 > 900)
             let vs3 = await vsW(a3, 3, 'range')
             assert.strictEqual(vs3[0].coverFrac, (w1 + w1) / (w1 + w1 + Math.log(10 / 3)))
             assert.ok(vs3[0].coverFrac > 0.99 && vs3[0].coverFrac < 1)

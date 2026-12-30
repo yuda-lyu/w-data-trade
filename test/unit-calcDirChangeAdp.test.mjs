@@ -385,8 +385,8 @@ describe('calcDirChangeAdp', function() {
     })
 
     it('A4 退化: th 溢位為 Infinity(振幅比和溢位)⇒ 不翻轉、dirRun 為 0(非 NaN), 其後恢復正常', async function() {
-        //先造出一個下跌翻轉(len 1, 門檻 0.2), 其後一根之高低差/收盤溢位(1.7e308 / 1e-300), 再接正常根
-        let rows = [[110, 90, 100], [77, 63, 70], [1.7e308, 1e-300, 1e-300], [1.7e308, 1e-300, 1e-300], [66, 54, 60], [99, 81, 90]]
+        //先造出一個下跌翻轉(len 1, 門檻 0.2), 其後一根之高低差/收盤溢位(1e100 / 1e-300), 再接正常根
+        let rows = [[110, 90, 100], [77, 63, 70], [1e100, 1e-300, 1e-300], [1e100, 1e-300, 1e-300], [66, 54, 60], [99, 81, 90]]
         let b = mkB(rows)
         let r = (await calcDirChangeAdp(b, 'Close', kpOf(1, 1)))[0]
         assert.strictEqual(r.vs[0].time, 't0001')
@@ -399,18 +399,18 @@ describe('calcDirChangeAdp', function() {
     })
 
     it('A4 退化: Close/tp 溢位或下溢(相差逾雙精度範圍)⇒ 改以兩個對數之差計, 仍為有限值', async function() {
-        //len 1, 振幅比 0.2: 索引 0 起始 ext = 1e-300; 索引 1 Close 1e300 > ext ⇒ ext = 1e300; 索引 2 Close 1e-300 <= 1e300 × 0.8 ⇒ 翻轉(tp = 1e300): Close/tp = 1e-600 下溢為 0
-        let a = mkB([[1.1e-300, 0.9e-300, 1e-300], [1.1e300, 0.9e300, 1e300], [1.1e-300, 0.9e-300, 1e-300]])
+        //len 1, 振幅比 0.2: 索引 0 起始 ext = 1e-300; 索引 1 Close 9e99 > ext ⇒ ext = 9e99; 索引 2 Close 1e-300 <= 9e99 × 0.8 ⇒ 翻轉(tp = 9e99): Close/tp 約 1e-400 下溢為 0
+        let a = mkB([[1.1e-300, 0.9e-300, 1e-300], [9.9e99, 8.1e99, 9e99], [1.1e-300, 0.9e-300, 1e-300]])
         let r = (await calcDirChangeAdp(a, 'Close', kpOf(1, 1)))[0]
         assert.strictEqual(r.vs.length, 1)
-        assert.ok(1e-300 / 1e300 === 0, '前提: 比值下溢')
-        assertNear(r.vs[0].dirRun, (2 * 300 * Math.LN10) / Math.log(1.2), 1e-9, '下溢')
-        //上溢: 先下跌翻轉再大幅反彈 Close/tp 超出 1.8e308: tp = 1e-300、Close = 1e300
-        let b = mkB([[1.1e300, 0.9e300, 1e300], [1.1e-300, 0.9e-300, 1e-300], [1.1e300, 0.9e300, 1e300]])
+        assert.ok(1e-300 / 9e99 === 0, '前提: 比值下溢')
+        assertNear(r.vs[0].dirRun, (Math.log(9e99) - Math.log(1e-300)) / Math.log(1.2), 1e-9, '下溢')
+        //上溢: 先下跌翻轉再大幅反彈 Close/tp 超出 1.8e308: tp = 1e-300、Close = 9e99
+        let b = mkB([[9.9e99, 8.1e99, 9e99], [1.1e-300, 0.9e-300, 1e-300], [9.9e99, 8.1e99, 9e99]])
         let r2 = (await calcDirChangeAdp(b, 'Close', kpOf(1, 1)))[0]
         assert.strictEqual(r2.vs.length, 2)
-        assert.ok(1e300 / 1e-300 === Infinity, '前提: 比值上溢')
-        assertNear(r2.vs[1].dirRun, (2 * 300 * Math.LN10) / Math.log(1.2), 1e-9, '上溢')
+        assert.ok(9e99 / 1e-300 === Infinity, '前提: 比值上溢')
+        assertNear(r2.vs[1].dirRun, (Math.log(9e99) - Math.log(1e-300)) / Math.log(1.2), 1e-9, '上溢')
         assert.ok(Number.isFinite(r2.vs[0].dirRun))
     })
 

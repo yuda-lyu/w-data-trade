@@ -1,10 +1,13 @@
 import size from 'lodash-es/size.js'
+import once from 'lodash-es/once.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import diviProt from './diviProt.mjs'
 import { resolvePeriodsBy, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum from './isFiniteNum.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
+import finOrNull from './finOrNull.mjs'
 
 
 /**
@@ -19,23 +22,23 @@ import isFiniteNum from './isFiniteNum.mjs'
  * Tenkan=(視窗內最高High+最低Low)/2(視窗為最近tenkan根)，Kijun同理(視窗為最近kijun根)
  * SenkouA[i]=(Tenkan[i-kijun]+Kijun[i-kijun])/2，SenkouB[i]=(i-kijun期回看senkouB根之最高High+最低Low)/2
  * cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudTop+cloudBot)/2
- * 第1筆對應輸入索引startIdx=max(2*kijun-1, kijun+senkouB-1)，資料筆數不足startIdx+1時，該期vs為空陣列
+ * 第1筆對應輸入索引startIdx=kijun+max(tenkan,kijun,senkouB)-1(SenkouA與SenkouB皆取自kijun根前，該處須已有tenkan、kijun、senkouB三個視窗之值)，資料筆數不足startIdx+1時，該期vs為空陣列
  * 不輸出Chikou(遲行線)，因其原版定義為Close[i+26]之look-ahead資料，回測不可用
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcIchimoku.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`，i為該根之索引)，某期資料根數不足startIdx+1時該期不讀任何欄位。掃描次序(每期依週期表之次序)：先自第0根起逐根依High、Low之次序檢核全部根，全部通過後才依索引檢核輸出根(自startIdx起)之Close
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`，i為該根之索引)且絕對值不大於1e100(超過者reject `invalid arr[i].<欄位>: must be a number with an absolute value of at most 1e100`)，元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，某期資料根數不足startIdx+1時該期不讀任何欄位。掃描次序(每期依週期表之次序)：先自第0根起逐根依High、Low之次序檢核全部根，全部通過後才依索引檢核輸出根(自startIdx起)之Close
  * @param {String} key 輸入計算所用數值欄位名稱字串，例如'Close'(僅供介面一致性，本函式實際計算取用High/Low/Close)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為{ tenkan, kijun, senkouB }參數物件(三者皆為至少1之整數根數，數字字串轉為數值，不可缺)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、值為正整數、參數物件缺任一欄、任一根數欄給了而非正整數)即reject `invalid opt.kp: must be an object of { tenkan, kijun, senkouB } with positive integers`
  * @param {Boolean} [opt.debug=false] 輸入是否於下列數值選項出現非預期輸入(視為未給、改用預設)時輸出警告布林值，須恰為true才生效，警告為固定詞彙、不含傳入之值，同一個鍵每個行程只警告一次，預設false
  * @param {Function} [opt.funLog] 輸入警告出口函數，以(msg, { fn, reason, key })呼叫(fn為'w-data-trade calcIchimoku')，未給則用console.warn，預設未給
- * @param {Number|String} [opt.plusClose=0] 輸入偏移Close之量，用於穩定cloudDistMod、cloudThickMod、tkDiffMod之分母，須為有效數字(有限數值或數字字串，數字字串轉為數值使用)，預設0，非預期之輸入(含NaN、Infinity、非數字字串、布林、物件)視為未給而改用預設
- * @param {Number|String} [opt.plusCloudMid=0] 輸入偏移cloudMid之量，用於穩定cloudDistMod之分子，有效數字，預設0，非預期之輸入同opt.plusClose
- * @param {Number|String} [opt.plusBandWidth=0] 輸入偏移cloudTop-cloudBot(bandWidth)之量，用於穩定cloudThickMod之分子，有效數字，預設0，非預期之輸入同opt.plusClose
- * @param {Number|String} [opt.plusTenkans=0] 輸入偏移Tenkan(與Kijun同步)之量，用於穩定tkDiffMod之分子，有效數字，預設0，非預期之輸入同opt.plusClose
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,cloudDist,cloudThick,tkDiff,cloudDistMod,cloudThickMod,tkDiffMod}
+ * @param {Number|String} [opt.plusClose=0] 輸入偏移Close之量，三個Mod欄之分母皆為Close+opt.plusClose，cloudDistMod之分子亦含之(cloudDistMod=((Close+opt.plusClose)-(cloudMid+opt.plusCloudMid))÷(Close+opt.plusClose))，須為有效數字(有限數值或數字字串，數字字串轉為數值使用)，預設0，非預期之輸入(含NaN、Infinity、非數字字串、布林、物件)視為未給而改用預設
+ * @param {Number|String} [opt.plusCloudMid=0] 輸入偏移cloudMid之量，只加於cloudDistMod之分子(見opt.plusClose之式；與opt.plusClose同值時分子為Close-cloudMid)，有效數字，預設0，非預期之輸入同opt.plusClose
+ * @param {Number|String} [opt.plusBandWidth=0] 輸入偏移cloudTop-cloudBot(bandWidth)之量，cloudThickMod=(bandWidth+opt.plusBandWidth)÷(Close+opt.plusClose)，有效數字，預設0，非預期之輸入同opt.plusClose
+ * @param {Number|String} [opt.plusTenkans=0] 輸入偏移Tenkan之量，只加於Tenkan、不加於Kijun：tkDiffMod=(Tenkan+opt.plusTenkans-Kijun)÷(Close+opt.plusClose)，故其作用為平移分子(Tenkan等於Kijun時tkDiffMod為opt.plusTenkans÷(Close+opt.plusClose)而不為0)，有效數字，預設0，非預期之輸入同opt.plusClose
+ * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,cloudDist,cloudThick,tkDiff,cloudDistMod,cloudThickMod,tkDiffMod}；Close極小而使商溢位者cloudDist、cloudThick、tkDiff為null，三個Mod欄之商溢位者亦為null
  * @example
  *
  * //最短之4day期需24根senkouB且再回看kijun根，故至少需36根K線，此處給40根
@@ -126,26 +129,39 @@ let calcIchimoku = (() => {
     }
 
 
+    //chkHLs, 逐根檢核全部根之High、Low須為有限數值(與週期無關, 由各期共用)
+    let chkHLs = (arr) => {
+        let kHigh = 'High'
+        let kLow = 'Low'
+        let n = size(arr)
+        for (let j = 0; j < n; j++) {
+            chkBar(arr, j)
+            chkField(arr[j][kHigh], j, '.High')
+            chkField(arr[j][kLow], j, '.Low')
+        }
+    }
+
+
     //o, 由caIchimokus經getOptReader讀取一次之選項(各為數值, 見其處):
     //  plusClose: 偏移 close 為穩定分母 (cp = c + plusClose)
     //  plusCloudMid: 偏移 cloudMid 為穩定 cloudDist 分子
     //    cloudDistMod = (cp - cloudMidp) / cp = ((c-cloudMid) + (plusClose-plusCloudMid)) / cp
     //    當 plusCloudMid = plusClose 時, 分子恢復原始 (c - cloudMid), 中心回到 0 而非 1
     //  plusBandWidth: 偏移 bandWidth 為穩定 cloudThick 分子 (bandWidth 本身 ≥0, 故只加不減)
-    //  plusTenkans: 偏移 tenkan 與 kijun 為穩定 tkDiff 分子, 解決 t-k 雙峰分布
-    //    t 與 k 同步偏移, 維持 (t-k) 之 sign, 但讓兩者基準遠離 0 → 比例變化變平緩
-    let caIchimoku = (arr, tenkan, kijun, senkouB, o) => {
+    //  plusTenkans: 只加於 Tenkan, tkDiffMod = (Tenkan + plusTenkans - Kijun) / (Close + plusClose)
+    //    作用為平移分子: 分子之正負以 Tenkan - Kijun 與 -plusTenkans 之大小決定, 與 tkDiff 之正負可不同
+    let caIchimoku = (arr, tenkan, kijun, senkouB, o, chkOnce) => {
 
         let { plusClose, plusCloudMid, plusBandWidth, plusTenkans } = o
 
         //n
         let n = size(arr)
 
-        //startIdx: 第一個能算出全部 4 線之 index
-        //  Tenkan/Kijun 直接算: 需 kijun-1 根之前
-        //  SenkouA: 需 i-kijun 之 Tenkan/Kijun 都已存在 → i 至少 2*kijun-1
+        //startIdx: 第一個能算出全部 4 線之 index(其後各根皆有值)
+        //  Tenkan/Kijun 直接算: i 至少 tenkan-1、kijun-1
+        //  SenkouA: 需 i-kijun 之 Tenkan/Kijun 都已存在 → i 至少 kijun + max(tenkan, kijun) - 1
         //  SenkouB: 需 i-kijun 期回看 senkouB 根 → i 至少 kijun + senkouB - 1
-        let startIdx = Math.max(2 * kijun - 1, kijun + senkouB - 1)
+        let startIdx = kijun + Math.max(tenkan, kijun, senkouB) - 1
         if (n < startIdx + 1) {
             return []
         }
@@ -156,14 +172,7 @@ let calcIchimoku = (() => {
         let kClose = 'Close'
 
         //check, 全部根之High、Low須為有限數值(先於滑動窗之取極值, 以免非數值或非有限值混入各線)
-        for (let j = 0; j < n; j++) {
-            if (!isFiniteNum(arr[j][kHigh])) {
-                throw new Error(`invalid arr[${j}].High: must be a finite number`)
-            }
-            if (!isFiniteNum(arr[j][kLow])) {
-                throw new Error(`invalid arr[${j}].Low: must be a finite number`)
-            }
-        }
+        chkOnce()
 
         //先 forward 算 Tenkan, Kijun 全序列
         let tenkans = new Array(n).fill(null)
@@ -206,13 +215,8 @@ let calcIchimoku = (() => {
             let sb = senkouBs[i]
             let c = arr[i][kClose]
 
-            //check (理論上 i >= startIdx 後皆有值, 但仍保留 defensive 檢查)
-            if (t === null || k === null || sa === null || sb === null) {
-                continue
-            }
-            if (!isFiniteNum(c)) {
-                throw new Error(`invalid arr[${i}].Close: must be a finite number`)
-            }
+            //check
+            chkField(c, i, '.Close')
 
             //cloud 上下邊界
             let cloudTop = Math.max(sa, sb)
@@ -243,9 +247,9 @@ let calcIchimoku = (() => {
 
             rs.push({
                 time: arr[i][kTime],
-                cloudDist,
-                cloudThick,
-                tkDiff,
+                cloudDist: finOrNull(cloudDist), //Close極小而商溢位者為null, 下二欄同
+                cloudThick: finOrNull(cloudThick),
+                tkDiff: finOrNull(tkDiff),
                 cloudDistMod,
                 cloudThickMod,
                 tkDiffMod,
@@ -272,12 +276,15 @@ let calcIchimoku = (() => {
             plusTenkans: Number(rd('plusTenkans', 0, isNum, 'a valid number', '0')),
         }
 
+        //chkOnce, 第一個筆數足夠之期別始檢核, 只檢核一次
+        let chkOnce = once(() => chkHLs(arr))
+
         //rrs
         let rrs = []
         eachPeriod(kp, (cfg, period) => {
 
             //caIchimoku
-            let rs = caIchimoku(arr, cfg.tenkan, cfg.kijun, cfg.senkouB, o)
+            let rs = caIchimoku(arr, cfg.tenkan, cfg.kijun, cfg.senkouB, o, chkOnce)
 
             //push (用 senkouB 當 period 的代表 length, 對應最長 lookback)
             rrs.push({

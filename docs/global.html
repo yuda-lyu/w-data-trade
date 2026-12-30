@@ -152,7 +152,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="caEma.mjs.html">caEma.mjs</a>, <a href="caEma.mjs.html#line49">line 49</a>
+        <a href="caEma.mjs.html">caEma.mjs</a>, <a href="caEma.mjs.html#line50">line 50</a>
     </li></ul></dd>
     
 
@@ -555,7 +555,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
 
         
 <div class="param-desc">
-    <p>回傳各筆結果陣列，第0筆為{time,param}，其後各筆為{time,value,diff,ratio,param}</p>
+    <p>回傳各筆結果陣列，第0筆為{time,param}，其後各筆為{time,value,diff,ratio,param}；現值極小而使商溢位者ratio為null，opt.norm為true且opt.normBase為'value'時param亦為null</p>
 </div>
 
 
@@ -594,7 +594,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之ADX(Average Directional Index，動向指標，含+DI/-DI/DIcross)</p>
 <p>自輸入索引1起算+DM、-DM與TR(True Range)，經兩層Wilder's平滑後得+DI、-DI、DX與ADX
-第二層平滑之ADX種子對應輸入索引2<em>len-1起算，其後逐根遞推；資料筆數n小於2</em>len+1時該期vs回空陣列
+第二層平滑之ADX種子對應輸入索引2<em>len-1起算，其後逐根遞推；資料筆數n小於2</em>len時該期vs回空陣列(恰2*len根者輸出1筆)
 第一筆ADXslope因無前值可比故為0</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcAdx.test.mjs">Github</a></p></li></ul></dd>
     
@@ -602,7 +602,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcAdx.mjs.html">calcAdx.mjs</a>, <a href="calcAdx.mjs.html#line48">line 48</a>
+        <a href="calcAdx.mjs.html">calcAdx.mjs</a>, <a href="calcAdx.mjs.html#line51">line 51</a>
     </li></ul></dd>
     
 
@@ -712,7 +712,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -925,7 +925,7 @@ vs為必須參數且須為陣列(否則throw <code>invalid vs: must be an array<
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,ADX,plusDI,minusDI,DIcross,ADXslope}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,ADX,plusDI,minusDI,DIcross,ADXslope}；High、Low、Close互相矛盾(如Close遠在High與Low之外)而分母極小使商溢位者，各該欄為null</p>
 </div>
 
 
@@ -972,7 +972,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcAtr.mjs.html">calcAtr.mjs</a>, <a href="calcAtr.mjs.html#line52">line 52</a>
+        <a href="calcAtr.mjs.html">calcAtr.mjs</a>, <a href="calcAtr.mjs.html#line55">line 55</a>
     </li></ul></dd>
     
 
@@ -1082,7 +1082,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)，不讀到之根不檢核(第0根之High、Low不讀；資料筆數小於len+1之期不讀任何欄位)。掃描次序(每期依週期表之次序)：先自第1根起逐根依High(第i根)、Low(第i根)、Close(第i-1根)之次序，全部通過後才檢核末根之Close</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核(第0根之High、Low不讀；資料筆數小於len+1之期不讀任何欄位)。掃描次序(每期依週期表之次序)：先自第1根起逐根依High(第i根)、Low(第i根)、Close(第i-1根)之次序，全部通過後才檢核末根之Close</p></td>
         </tr>
 
     
@@ -1416,7 +1416,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,atr,atrRatio,atrRatioMod,atrChange,trRank}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,atr,atrRatio,atrRatioMod,atrChange,trRank}；商溢位者(Close極小之atrRatio、前一筆ATR極小之atrChange、分子極大之atrRatioMod)為null</p>
 </div>
 
 
@@ -1455,7 +1455,7 @@ atrRatio於close為0時回0；atrRatioMod以diviProt保護分母(close+opt.plusC
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之ATS(Average Trade Size，平均單筆成交額)</p>
 <p>ats(i)=NumberOfTrades(i)&gt;0 ? QuoteAssetVolume(i)/NumberOfTrades(i) : 0
-atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baseline為0時回1；atsChange為當根ats相對前一根之變化率，前一根ats為0時回0
+atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baseline為0(視窗內各根ats皆為0，與其前之資料無關)時回1；atsChange為當根ats相對前一根之變化率，前一根ats為0時回0
 第一筆對應輸入索引len-1，資料筆數n小於len+1時該期vs回空陣列</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcAts.test.mjs">Github</a></p></li></ul></dd>
     
@@ -1463,7 +1463,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcAts.mjs.html">calcAts.mjs</a>, <a href="calcAts.mjs.html#line45">line 45</a>
+        <a href="calcAts.mjs.html">calcAts.mjs</a>, <a href="calcAts.mjs.html#line49">line 49</a>
     </li></ul></dd>
     
 
@@ -1573,7 +1573,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、QuoteAssetVolume、NumberOfTrades欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、QuoteAssetVolume、NumberOfTrades欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -1786,7 +1786,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,atsRatio,atsChange}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,atsRatio,atsChange}；視窗內有NumberOfTrades極小而使ats溢位之根，或前一根ats極小而使商溢位者，各該欄為null</p>
 </div>
 
 
@@ -1824,7 +1824,7 @@ atsRatio為當根ats相對最近len根(含當根)簡單平均之倍數，baselin
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之BBpctB(布林通道%B)與BBwidth(布林通道寬度)</p>
-<p>Middle=SMA(Close,len)，Sigma為母體標準差，Upper/Lower=Middle±opt.k*Sigma(opt.k預設2)
+<p>Middle=SMA(Close,len)，Sigma為母體標準差(視窗內各根Close全部相同者恰為0，與其前之資料無關)，Upper/Lower=Middle±opt.k*Sigma(opt.k預設2)
 BBpctB=(Close-Lower)/(Upper-Lower)，通道寬度為0時回0.5；BBwidth=(Upper-Lower)/Middle，Middle為0時回0；BBwidthChange為與前一筆BBwidth之差，首筆回0
 BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母為(Middle-opt.subMid)取opt.powMid次方後加opt.plusMid，分子為通道寬度加opt.plusBandWidth，供分母易趨近0之情境(如以指數OHLC計算)使用；分子或分母不是有限數值(如(Middle-opt.subMid)為0而opt.powMid小於0)時BBwidthMod為null，BBwidthChangeMod於當筆或前一筆之BBwidthMod為null時亦為null，首筆仍為0
 第一筆對應輸入索引len-1，資料筆數n小於len時該期vs回空陣列</p>
@@ -1834,7 +1834,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcBbpb.mjs.html">calcBbpb.mjs</a>, <a href="calcBbpb.mjs.html#line56">line 56</a>
+        <a href="calcBbpb.mjs.html">calcBbpb.mjs</a>, <a href="calcBbpb.mjs.html#line59">line 59</a>
     </li></ul></dd>
     
 
@@ -1944,7 +1944,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與計算所用之數值欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與計算所用之數值欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -2450,7 +2450,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,BBpctB,BBwidth,BBwidthChange,BBwidthMod,BBwidthChangeMod}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,BBpctB,BBwidth,BBwidthChange,BBwidthMod,BBwidthChangeMod}；Middle極小而使商溢位者，BBwidth與BBwidthChange為null</p>
 </div>
 
 
@@ -2521,7 +2521,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcBreakAge.mjs.html">calcBreakAge.mjs</a>, <a href="calcBreakAge.mjs.html#line85">line 85</a>
+        <a href="calcBreakAge.mjs.html">calcBreakAge.mjs</a>, <a href="calcBreakAge.mjs.html#line86">line 86</a>
     </li></ul></dd>
     
 
@@ -2631,7 +2631,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>，含未給、null、{}、數字、字串等；空陣列為無資料，各期vs為空陣列)，各元素需含time、High、Low、Close欄位(time原樣帶至輸出、不檢核)，High、Low、Close皆須為正之有限數(數字字串不收)且Low&lt;=Close&lt;=High，否則reject(任一根無效即整批reject，含最後一次突破之後者；訊息不含輸入值)</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>，含未給、null、{}、數字、字串等；空陣列為無資料，各期vs為空陣列)，各元素需含time、High、Low、Close欄位(time原樣帶至輸出、不檢核)，High、Low、Close皆須為正之有限數(數字字串不收)且Low&lt;=Close&lt;=High，否則reject(任一根無效即整批reject，含最後一次突破之後者；訊息不含輸入值)；High大於1e100者reject <code>invalid arr[i].High: must be a number with an absolute value of at most 1e100</code>(High不小於Low與Close，故只檢High)</p></td>
         </tr>
 
     
@@ -2922,7 +2922,7 @@ BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母�
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各根K線之型態特徵量(Candle Pattern，含實體、影線比例與吞噬強度)</p>
-<p>本指標僅反映當下該根K線自身形狀，無週期累積概念，kp僅含'4hr':1一組
+<p>本指標僅反映當下該根K線自身形狀，無週期累積概念，內建表僅含'4hr':1一組；根數(len)只原樣帶至輸出之len，不影響計算(opt.kp給其他根數或參數物件者，筆數與各值皆同)
 bodyRatio、upperWickRatio、lowerWickRatio、candleDir分別為實體、上影線、下影線佔全根範圍(High-Low)之比例與收開差方向強度，範圍(High-Low)為0時四值皆回0
 engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算，為方向號誌乘上當根實體與前一根範圍之比值，否則回0
 因engulfStrength需前一根資料，第一筆對應輸入第2根(index 1)，資料筆數n小於2時回空陣列</p>
@@ -2932,7 +2932,7 @@ engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcCandle.mjs.html">calcCandle.mjs</a>, <a href="calcCandle.mjs.html#line45">line 45</a>
+        <a href="calcCandle.mjs.html">calcCandle.mjs</a>, <a href="calcCandle.mjs.html#line47">line 47</a>
     </li></ul></dd>
     
 
@@ -3042,7 +3042,7 @@ engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)，不讀到之根不檢核(資料筆數小於2時不檢核任何根)。掃描次序：第0根依Open、High、Low、Close之次序，其後自第1根起逐根依同一次序</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核(資料筆數小於2時不檢核任何根)。掃描次序：第0根依Open、High、Low、Close之次序，其後自第1根起逐根依同一次序</p></td>
         </tr>
 
     
@@ -3255,7 +3255,7 @@ engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,bodyRatio,upperWickRatio,lowerWickRatio,candleDir,engulfStrength}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,bodyRatio,upperWickRatio,lowerWickRatio,candleDir,engulfStrength}；前一根之範圍極小而使商溢位者engulfStrength為null，Open或Close在High與Low之外(互相矛盾)而使商溢位者其餘各欄亦為null</p>
 </div>
 
 
@@ -3294,16 +3294,16 @@ engulfStrength僅於當根與前一根方向相反且前一根有範圍時計算
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之CVD(Cumulative Volume Delta，累積量能差)</p>
 <p>delta(i)=(2*TakerBuyBaseAssetVolume(i)-Volumn(i))/Volumn(i)，Volumn(i)小於等於0時delta回0
-cvd為視窗[i-len+1,i]內delta加總後除以√len之歸一化累積值，第一筆對應輸入索引len-1
+cvd為視窗[i-len+1,i]內delta加總後除以√len之歸一化累積值，自輸入索引len-1起可算
 cvdSlope=(cvd(i)-cvd(i-3))/3，固定回看3根(根數，與內建表最短期同根數；每根4hr時為12hr)以呈現累積動能之變化速度
-資料筆數n小於len+3時該期vs回空陣列</p>
+各期第1筆對應輸入索引len+2(cvdSlope須回看3根)，資料筆數n小於len+3時該期vs回空陣列</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcCvd.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcCvd.mjs.html">calcCvd.mjs</a>, <a href="calcCvd.mjs.html#line49">line 49</a>
+        <a href="calcCvd.mjs.html">calcCvd.mjs</a>, <a href="calcCvd.mjs.html#line53">line 53</a>
     </li></ul></dd>
     
 
@@ -3413,7 +3413,7 @@ cvdSlope=(cvd(i)-cvd(i-3))/3，固定回看3根(根數，與內建表最短期�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Volumn、TakerBuyBaseAssetVolume欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Volumn、TakerBuyBaseAssetVolume欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -3626,7 +3626,7 @@ cvdSlope=(cvd(i)-cvd(i-3))/3，固定回看3根(根數，與內建表最短期�
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,cvd,cvdSlope}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,cvd,cvdSlope}；TakerBuyBaseAssetVolume大於Volumn(互相矛盾)而使delta溢位者，視窗含該根之cvd與回看到之cvdSlope為null</p>
 </div>
 
 
@@ -3681,7 +3681,7 @@ dirAge為自最近一次確認起經過之根數，確認當根為0
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcDirChange.mjs.html">calcDirChange.mjs</a>, <a href="calcDirChange.mjs.html#line58">line 58</a>
+        <a href="calcDirChange.mjs.html">calcDirChange.mjs</a>, <a href="calcDirChange.mjs.html#line59">line 59</a>
     </li></ul></dd>
     
 
@@ -3791,7 +3791,7 @@ dirAge為自最近一次確認起經過之根數，確認當根為0
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close欄位，Close須為正之有限數，否則reject(任一根無效即整批reject)；空陣列為無資料，各門檻vs為空陣列</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close欄位，Close須為正之有限數，否則reject(任一根無效即整批reject)；Close大於1e100者reject <code>invalid arr[i].Close: must be a number with an absolute value of at most 1e100</code>；空陣列為無資料，各門檻vs為空陣列</p></td>
         </tr>
 
     
@@ -4074,7 +4074,7 @@ Close/tp溢位或下溢(兩者相差逾雙精度範圍，如1e-300與1e300)：�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcDirChangeAdp.mjs.html">calcDirChangeAdp.mjs</a>, <a href="calcDirChangeAdp.mjs.html#line73">line 73</a>
+        <a href="calcDirChangeAdp.mjs.html">calcDirChangeAdp.mjs</a>, <a href="calcDirChangeAdp.mjs.html#line74">line 74</a>
     </li></ul></dd>
     
 
@@ -4184,7 +4184,7 @@ Close/tp溢位或下溢(兩者相差逾雙精度範圍，如1e-300與1e300)：�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>，含未給、null、{}、數字、字串等；空陣列為無資料，各期vs為空陣列)，各元素需含time、High、Low、Close欄位(time原樣帶至輸出、不檢核)，High、Low、Close皆須為正之有限數(數字字串不收)且Low&lt;=Close&lt;=High，否則reject(任一根無效即整批reject，含最後一次翻轉之後者；訊息不含輸入值)</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>，含未給、null、{}、數字、字串等；空陣列為無資料，各期vs為空陣列)，各元素需含time、High、Low、Close欄位(time原樣帶至輸出、不檢核)，High、Low、Close皆須為正之有限數(數字字串不收)且Low&lt;=Close&lt;=High，否則reject(任一根無效即整批reject，含最後一次翻轉之後者；訊息不含輸入值)；High大於1e100者reject <code>invalid arr[i].High: must be a number with an absolute value of at most 1e100</code>(High不小於Low與Close，故只檢High)</p></td>
         </tr>
 
     
@@ -4446,7 +4446,7 @@ dcWidthMod之分子或分母不是有限數值(如(mid-opt.subMid)為0而opt.pow
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcDonchian.mjs.html">calcDonchian.mjs</a>, <a href="calcDonchian.mjs.html#line59">line 59</a>
+        <a href="calcDonchian.mjs.html">calcDonchian.mjs</a>, <a href="calcDonchian.mjs.html#line60">line 60</a>
     </li></ul></dd>
     
 
@@ -4556,7 +4556,7 @@ dcWidthMod之分子或分母不是有限數值(如(mid-opt.subMid)為0而opt.pow
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -5059,7 +5059,7 @@ dcWidthMod之分子或分母不是有限數值(如(mid-opt.subMid)為0而opt.pow
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,dcPctB,dcWidth,dcWidthChange,dcWidthMod,dcWidthChangeMod}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,dcPctB,dcWidth,dcWidthChange,dcWidthMod,dcWidthChangeMod}；opt.excludeCurrent為true而通道極窄使商溢位者dcPctB為null</p>
 </div>
 
 
@@ -5111,7 +5111,7 @@ crashN=W(i,len)內「σ(j)大於0且r(j)/σ(j)不大於-opt.crashK」之根數�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcDown.mjs.html">calcDown.mjs</a>, <a href="calcDown.mjs.html#line60">line 60</a>
+        <a href="calcDown.mjs.html">calcDown.mjs</a>, <a href="calcDown.mjs.html#line61">line 61</a>
     </li></ul></dd>
     
 
@@ -5221,7 +5221,7 @@ crashN=W(i,len)內「σ(j)大於0且r(j)/σ(j)不大於-opt.crashK」之根數�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Volumn與key指定之欄位，key欄位須為正之有限數、Volumn須為不小於0之有限數，否則reject(任一根無效即整批reject；訊息不含輸入值)；空陣列為無資料，各期vs為空陣列</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Volumn與key指定之欄位，key欄位須為正之有限數、Volumn須為不小於0之有限數，否則reject(任一根無效即整批reject；訊息不含輸入值)；key欄位或Volumn大於1e100者reject <code>invalid arr[i][key]: must be a number with an absolute value of at most 1e100</code>(訊息之[key]為固定字樣)或<code>invalid arr[i].Volumn: must be a number with an absolute value of at most 1e100</code>；空陣列為無資料，各期vs為空陣列</p></td>
         </tr>
 
     
@@ -5637,7 +5637,7 @@ crashN=W(i,len)內「σ(j)大於0且r(j)/σ(j)不大於-opt.crashK」之根數�
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之指數移動平均EMA(Exponential Moving Average)</p>
 <p>各週期len為該期涵蓋之K線根數(根數為本，任何每根時長下不變；期別標籤為根數×每根時長，每根4hr時'1day'即6根)，資料筆數不足該期len時，該期vs為空陣列
-第1筆為種子值(取前len筆之算術平均SMA)，對應輸入之第len根，物件僅含{time,param}
+第1筆為種子值(取前len筆之算術平均SMA)，對應輸入索引len-1，物件僅含{time,param}
 其後各筆依EMA公式(alpha=2/(len+1))遞推，逐根對齊至最後一根，物件另含{value,diff,ratio}
 diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcEma.test.mjs">Github</a></p></li></ul></dd>
@@ -5756,7 +5756,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為非空陣列：非陣列reject <code>invalid arr: must be an array</code>，空陣列reject <code>invalid arr: must be a non-empty array</code>)，各元素需含time與計算所用之數值欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為非空陣列：非陣列reject <code>invalid arr: must be an array</code>，空陣列reject <code>invalid arr: must be a non-empty array</code>)，各元素需含time與計算所用之數值欄位；元素不是物件(null、陣列之空洞、數字、字串等)、沒有time、time不是字串或該欄之值不是有效數字者略過該元素而不reject，其餘照序計算(故各期之視窗以留下之元素計數)；有效值之絕對值大於1e15者reject <code>invalid arr[i][key]: must be a number with an absolute value of at most 1e15</code></p></td>
         </tr>
 
     
@@ -6127,7 +6127,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,param}(第1筆種子值僅含{time,param}，其後各筆另含{value,diff,ratio})</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,param}(第1筆種子值僅含{time,param}，其後各筆另含{value,diff,ratio})；現值極小而使商溢位者ratio為null，opt.norm為true且opt.normBase為'value'時param亦為null</p>
 </div>
 
 
@@ -6179,7 +6179,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcFlow.mjs.html">calcFlow.mjs</a>, <a href="calcFlow.mjs.html#line59">line 59</a>
+        <a href="calcFlow.mjs.html">calcFlow.mjs</a>, <a href="calcFlow.mjs.html#line61">line 61</a>
     </li></ul></dd>
     
 
@@ -6289,7 +6289,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Volumn、TakerBuyBaseAssetVolume欄位，須滿足Volumn為不小於0之有限數、TakerBuyBaseAssetVolume為有限數且0&lt;=TakerBuyBaseAssetVolume&lt;=Volumn×(1+1e-9)，否則reject(任一根無效即整批reject；訊息不含輸入值)；空陣列為無資料，各期vs為空陣列</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Volumn、TakerBuyBaseAssetVolume欄位，須滿足Volumn為不小於0之有限數、TakerBuyBaseAssetVolume為有限數且0&lt;=TakerBuyBaseAssetVolume&lt;=Volumn×(1+1e-9)，否則reject(任一根無效即整批reject；訊息不含輸入值)；任一欄大於1e100者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>；空陣列為無資料，各期vs為空陣列</p></td>
         </tr>
 
     
@@ -6666,7 +6666,7 @@ diff=EMA-現值，ratio=diff/現值(現值為0時ratio給0)</p>
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,buyL,buyV,buyA,sellL,sellV,sellA,netL,netV,netA,shareL,shareV,shareA}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,buyL,buyV,buyA,sellL,sellV,sellA,netL,netV,netA,shareL,shareV,shareA}；尺度(前段均量)極小而使商溢位者各該欄為null</p>
 </div>
 
 
@@ -6713,7 +6713,7 @@ period標籤為senkouB(最長lookback)根數×每根時長(每根4hr時即下表
 Tenkan=(視窗內最高High+最低Low)/2(視窗為最近tenkan根)，Kijun同理(視窗為最近kijun根)
 SenkouA[i]=(Tenkan[i-kijun]+Kijun[i-kijun])/2，SenkouB[i]=(i-kijun期回看senkouB根之最高High+最低Low)/2
 cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudTop+cloudBot)/2
-第1筆對應輸入索引startIdx=max(2*kijun-1, kijun+senkouB-1)，資料筆數不足startIdx+1時，該期vs為空陣列
+第1筆對應輸入索引startIdx=kijun+max(tenkan,kijun,senkouB)-1(SenkouA與SenkouB皆取自kijun根前，該處須已有tenkan、kijun、senkouB三個視窗之值)，資料筆數不足startIdx+1時，該期vs為空陣列
 不輸出Chikou(遲行線)，因其原版定義為Close[i+26]之look-ahead資料，回測不可用</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcIchimoku.test.mjs">Github</a></p></li></ul></dd>
     
@@ -6721,7 +6721,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcIchimoku.mjs.html">calcIchimoku.mjs</a>, <a href="calcIchimoku.mjs.html#line77">line 77</a>
+        <a href="calcIchimoku.mjs.html">calcIchimoku.mjs</a>, <a href="calcIchimoku.mjs.html#line80">line 80</a>
     </li></ul></dd>
     
 
@@ -6831,7 +6831,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)，某期資料根數不足startIdx+1時該期不讀任何欄位。掃描次序(每期依週期表之次序)：先自第0根起逐根依High、Low之次序檢核全部根，全部通過後才依索引檢核輸出根(自startIdx起)之Close</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，某期資料根數不足startIdx+1時該期不讀任何欄位。掃描次序(每期依週期表之次序)：先自第0根起逐根依High、Low之次序檢核全部根，全部通過後才依索引檢核輸出根(自startIdx起)之Close</p></td>
         </tr>
 
     
@@ -7132,7 +7132,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入偏移Close之量，用於穩定cloudDistMod、cloudThickMod、tkDiffMod之分母，須為有效數字(有限數值或數字字串，數字字串轉為數值使用)，預設0，非預期之輸入(含NaN、Infinity、非數字字串、布林、物件)視為未給而改用預設</p></td>
+            <td class="description last"><p>輸入偏移Close之量，三個Mod欄之分母皆為Close+opt.plusClose，cloudDistMod之分子亦含之(cloudDistMod=((Close+opt.plusClose)-(cloudMid+opt.plusCloudMid))÷(Close+opt.plusClose))，須為有效數字(有限數值或數字字串，數字字串轉為數值使用)，預設0，非預期之輸入(含NaN、Infinity、非數字字串、布林、物件)視為未給而改用預設</p></td>
         </tr>
 
     
@@ -7175,7 +7175,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入偏移cloudMid之量，用於穩定cloudDistMod之分子，有效數字，預設0，非預期之輸入同opt.plusClose</p></td>
+            <td class="description last"><p>輸入偏移cloudMid之量，只加於cloudDistMod之分子(見opt.plusClose之式；與opt.plusClose同值時分子為Close-cloudMid)，有效數字，預設0，非預期之輸入同opt.plusClose</p></td>
         </tr>
 
     
@@ -7218,7 +7218,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入偏移cloudTop-cloudBot(bandWidth)之量，用於穩定cloudThickMod之分子，有效數字，預設0，非預期之輸入同opt.plusClose</p></td>
+            <td class="description last"><p>輸入偏移cloudTop-cloudBot(bandWidth)之量，cloudThickMod=(bandWidth+opt.plusBandWidth)÷(Close+opt.plusClose)，有效數字，預設0，非預期之輸入同opt.plusClose</p></td>
         </tr>
 
     
@@ -7261,7 +7261,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
                 </td>
             
 
-            <td class="description last"><p>輸入偏移Tenkan(與Kijun同步)之量，用於穩定tkDiffMod之分子，有效數字，預設0，非預期之輸入同opt.plusClose</p></td>
+            <td class="description last"><p>輸入偏移Tenkan之量，只加於Tenkan、不加於Kijun：tkDiffMod=(Tenkan+opt.plusTenkans-Kijun)÷(Close+opt.plusClose)，故其作用為平移分子(Tenkan等於Kijun時tkDiffMod為opt.plusTenkans÷(Close+opt.plusClose)而不為0)，有效數字，預設0，非預期之輸入同opt.plusClose</p></td>
         </tr>
 
     
@@ -7294,7 +7294,7 @@ cloudTop=max(SenkouA,SenkouB)，cloudBot=min(SenkouA,SenkouB)，cloudMid=(cloudT
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,cloudDist,cloudThick,tkDiff,cloudDistMod,cloudThickMod,tkDiffMod}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,cloudDist,cloudThick,tkDiff,cloudDistMod,cloudThickMod,tkDiffMod}；Close極小而使商溢位者cloudDist、cloudThick、tkDiff為null，三個Mod欄之商溢位者亦為null</p>
 </div>
 
 
@@ -7343,7 +7343,7 @@ opt目前未被讀取(本函式尚未提供可調整之設定項)</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcKdj.mjs.html">calcKdj.mjs</a>, <a href="calcKdj.mjs.html#line51">line 51</a>
+        <a href="calcKdj.mjs.html">calcKdj.mjs</a>, <a href="calcKdj.mjs.html#line53">line 53</a>
     </li></ul></dd>
     
 
@@ -7453,7 +7453,7 @@ opt目前未被讀取(本函式尚未提供可調整之設定項)</p>
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -7666,7 +7666,7 @@ opt目前未被讀取(本函式尚未提供可調整之設定項)</p>
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,K,D,J,KminusD}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,K,D,J,KminusD}；Close在視窗之最高High與最低Low之外(互相矛盾)且兩者之差極小而使RSV溢位者，自該根起各欄為null</p>
 </div>
 
 
@@ -7723,7 +7723,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcKeltner.mjs.html">calcKeltner.mjs</a>, <a href="calcKeltner.mjs.html#line62">line 62</a>
+        <a href="calcKeltner.mjs.html">calcKeltner.mjs</a>, <a href="calcKeltner.mjs.html#line65">line 65</a>
     </li></ul></dd>
     
 
@@ -7833,7 +7833,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -8167,7 +8167,7 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,kcPctB,kcWidth,kcWidthMod}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,kcPctB,kcWidth,kcWidthMod}；中線極小而使商溢位者kcWidth為null，通道極窄而使商溢位者kcPctB為null</p>
 </div>
 
 
@@ -8205,8 +8205,8 @@ middle=EMA(Close,len)，ATR以Wilder平滑遞推(種子為前len筆TR之算術�
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之K線OHLC比值(K-Line OHLC Ratio)</p>
-<p>僅一期'4hr'(len固定為1)，逐根獨立計算同根Open/High/Low/Close間之六種比值，不需回看歷史根數，
-輸出自輸入索引0起，逐根對齊至最後一根，資料筆數不足len(即輸入為空陣列)時，該期vs為空陣列
+<p>內建表僅一期'4hr'(len為1)，逐根獨立計算同根Open/High/Low/Close間之六種比值，不需回看歷史根數，
+輸出自輸入索引0起，逐根對齊至最後一根，輸入為空陣列時該期vs為空陣列；根數(len)只原樣帶至輸出之len，不影響計算：opt.kp給其他根數者，不論資料筆數是否足該根數，筆數與各值皆同
 ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C同步加上opt.plusClose後才經diviProt計算(分母保護：|分母|&lt;0.00001時clamp至±0.00001，保留符號)</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcKlr.test.mjs">Github</a></p></li></ul></dd>
     
@@ -8214,7 +8214,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcKlr.mjs.html">calcKlr.mjs</a>, <a href="calcKlr.mjs.html#line51">line 51</a>
+        <a href="calcKlr.mjs.html">calcKlr.mjs</a>, <a href="calcKlr.mjs.html#line52">line 52</a>
     </li></ul></dd>
     
 
@@ -8324,7 +8324,7 @@ ho=H/O，lo=L/O，co=C/O，hc=H/C，lc=L/C，hl=H/L，六比值皆先將O/H/L/C�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位；四欄須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)，資料筆數不足len之期不讀任何欄位。掃描次序(每期依週期表之次序)：自第0根起逐根依Open、High、Low、Close之次序</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位；四欄須為有限數值(NaN、±Infinity、null、undefined、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>，i為該根之索引)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)。掃描次序(每期依週期表之次序)：自第0根起逐根依Open、High、Low、Close之次序</p></td>
         </tr>
 
     
@@ -8711,7 +8711,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcLinFit.mjs.html">calcLinFit.mjs</a>, <a href="calcLinFit.mjs.html#line58">line 58</a>
+        <a href="calcLinFit.mjs.html">calcLinFit.mjs</a>, <a href="calcLinFit.mjs.html#line59">line 59</a>
     </li></ul></dd>
     
 
@@ -8821,7 +8821,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與key指定之欄位(time原樣帶至輸出、不檢核，缺者為undefined)，key欄位須為正之有限數，否則reject(任一根無效即整批reject；訊息不含輸入值)；空陣列為無資料，各期vs為空陣列</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與key指定之欄位(time原樣帶至輸出、不檢核，缺者為undefined)，key欄位須為正之有限數，否則reject(任一根無效即整批reject；訊息不含輸入值)；其值大於1e100者reject <code>invalid arr[i][key]: must be a number with an absolute value of at most 1e100</code>(訊息之[key]為固定字樣)；空陣列為無資料，各期vs為空陣列</p></td>
         </tr>
 
     
@@ -9073,14 +9073,14 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之移動平均MA(Moving Average)</p>
 <p>各週期len為該期涵蓋之K線根數(根數為本，任何每根時長下不變；期別標籤為根數×每根時長，每根4hr時'1day'即6根)，資料筆數不足該期len時，該期vs為空陣列
-各期第1筆對應輸入之第len根，其後逐根對齊至最後一根</p>
+各期第1筆對應輸入索引len-1，其後逐根對齊至最後一根</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcMa.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcMa.mjs.html">calcMa.mjs</a>, <a href="calcMa.mjs.html#line51">line 51</a>
+        <a href="calcMa.mjs.html">calcMa.mjs</a>, <a href="calcMa.mjs.html#line52">line 52</a>
     </li></ul></dd>
     
 
@@ -9190,7 +9190,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為非空陣列：非陣列reject <code>invalid arr: must be an array</code>，空陣列reject <code>invalid arr: must be a non-empty array</code>)，各元素需含time與計算所用之數值欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為非空陣列：非陣列reject <code>invalid arr: must be an array</code>，空陣列reject <code>invalid arr: must be a non-empty array</code>)，各元素需含time與計算所用之數值欄位；元素不是物件(null、陣列之空洞、數字、字串等)、沒有time、time不是字串或該欄之值不是有效數字者略過該元素而不reject，其餘照序計算(故各期之視窗以留下之元素計數)；有效值之絕對值大於1e15者reject <code>invalid arr[i][key]: must be a number with an absolute value of at most 1e15</code></p></td>
         </tr>
 
     
@@ -9561,7 +9561,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,param}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,param}；opt.norm為true且opt.normBase為'value'而現值極小使商溢位者param為null</p>
 </div>
 
 
@@ -9602,7 +9602,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
 <p>各週期len為基準倍率(根數為本，任何每根時長下不變)，實際採用快線期數fastPeriod=len<em>12、慢線期數slowPeriod=len</em>26、訊號線期數signalPeriod=len<em>9(即標準MACD(12,26,9)之等比放大)
 DIF(快線)為收盤價快線EMA減慢線EMA，DEM(慢線，即訊號線)為DIF之EMA，OSC(柱狀動能)為DIF減DEM
 資料筆數n小於len或小於slowPeriod+signalPeriod-1時，該期vs為空陣列；此時有缺time或Close之列者亦先回空陣列，不reject(筆數足夠者有缺漏即reject)
-各期第1筆對應輸入之第35</em>len-2根(即索引(slowPeriod-1)+(signalPeriod-1))，其後逐根對齊至最後一根</p>
+各期第1筆對應輸入索引35</em>len-2(即(slowPeriod-1)+(signalPeriod-1))，其後逐根對齊至最後一根</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcMacd.test.mjs">Github</a></p></li></ul></dd>
     
 
@@ -9719,7 +9719,7 @@ DIF(快線)為收盤價快線EMA減慢線EMA，DEM(慢線，即訊號線)為DIF�
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與計算所用之數值欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time(字串)與Close；筆數足夠之期，任一元素不是物件(null、陣列之空洞、數字、字串等)、沒有time、time不是字串或Close不是有效數字即reject <code>invalid data</code>；Close之絕對值大於1e15者reject <code>invalid arr[i][key]: must be a number with an absolute value of at most 1e15</code></p></td>
         </tr>
 
     
@@ -9974,15 +9974,16 @@ DIF(快線)為收盤價快線EMA減慢線EMA，DEM(慢線，即訊號線)為DIF�
 典型價tp=(High+Low+Close)/3，原始資金流rawMF=tp*Volumn；tp較前一根上升時計入正向資金流posMF，下降時計入負向資金流negMF，持平則兩者皆不計入
 MFI=100-100/(1+視窗內sumPosMF/sumNegMF之比值)；sumPosMF與sumNegMF皆小於等於opt.eps時給50(完全平盤)，僅sumNegMF小於等於opt.eps時給100(全部正向)，僅sumPosMF小於等於opt.eps時給0(全部負向)
 MFIratio=sumPosMF/(sumPosMF+sumNegMF)，兩者總和小於等於opt.eps時給0.5
+視窗內之和逐窗由各根重加(不以加新值減舊值滾動)，故MFI與MFIratio只取決於視窗內之值，與資料自哪一根開始無關；視窗內典型價全部上漲者MFI恰為100，全部下跌者恰為0
 MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向相同給1，相反給-1，任一方向為0或無歷史值則給0
-各期第1筆對應輸入之第len根，其後逐根對齊至最後一根</p>
+各期第1筆對應輸入索引len(正負流量需前一根之典型價)，其後逐根對齊至最後一根</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcMfi.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcMfi.mjs.html">calcMfi.mjs</a>, <a href="calcMfi.mjs.html#line50">line 50</a>
+        <a href="calcMfi.mjs.html">calcMfi.mjs</a>, <a href="calcMfi.mjs.html#line53">line 53</a>
     </li></ul></dd>
     
 
@@ -10092,7 +10093,7 @@ MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close、Volumn等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close、Volumn等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -10479,7 +10480,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcMomz.mjs.html">calcMomz.mjs</a>, <a href="calcMomz.mjs.html#line61">line 61</a>
+        <a href="calcMomz.mjs.html">calcMomz.mjs</a>, <a href="calcMomz.mjs.html#line62">line 62</a>
     </li></ul></dd>
     
 
@@ -10589,7 +10590,7 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與key指定之欄位，key欄位須為正之有限數，否則reject(任一根無效即整批reject；訊息不含輸入值)；空陣列為無資料，各期vs為空陣列</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與key指定之欄位，key欄位須為正之有限數，否則reject(任一根無效即整批reject；訊息不含輸入值)；其值大於1e100者reject <code>invalid arr[i][key]: must be a number with an absolute value of at most 1e100</code>(訊息之[key]為固定字樣)；空陣列為無資料，各期vs為空陣列</p></td>
         </tr>
 
     
@@ -10965,15 +10966,16 @@ len須為至少2之整數(內建週期表皆符合；opt.kp之值不符時reject
 累積OBV：Close較前一根上升時obv累加該根Volumn，下降時obv累減該根Volumn，持平則obv不變，obv[0]=0
 OBVnorm=(obv-視窗len根obv之算術平均OBV_MA)/|OBV_MA|，OBV_MA=0時給0
 OBVslope=(obv-len根前之obv)/(len*|len根前之obv|)，len根前之obv為0時分母改為len
-OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向相同給1，相反給-1，任一方向為0則給0
-各期第1筆對應輸入之第len根，其後逐根對齊至最後一根</p>
+OBVdiv為obv減len根前之obv(即最近len根之帶號量之和)之正負號，與Close之len根漲跌方向相同給1，相反給-1，任一方向為0則給0；該差在累積之捨入誤差以內者，改以最近len根之帶號量重加判定，和在加總之捨入誤差以內者以0計，故OBVdiv只取決於最近len+1根之值，與資料自哪一根開始無關
+OBVnorm、OBVslope之分母為累積量OBV(自輸入之第0根起累積)，其值依資料之起點而異，且可接近0而使比值極大：同一根於不同起點之輸入下，此二欄不同，不宜以固定門檻比較
+各期第1筆對應輸入索引len，其後逐根對齊至最後一根</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcObv.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcObv.mjs.html">calcObv.mjs</a>, <a href="calcObv.mjs.html#line45">line 45</a>
+        <a href="calcObv.mjs.html">calcObv.mjs</a>, <a href="calcObv.mjs.html#line49">line 49</a>
     </li></ul></dd>
     
 
@@ -11083,7 +11085,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close、Volumn等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close、Volumn等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -11296,7 +11298,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,OBVnorm,OBVslope,OBVdiv}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,OBVnorm,OBVslope,OBVdiv}；分母極小而使商溢位者OBVnorm、OBVslope為null</p>
 </div>
 
 
@@ -11342,7 +11344,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcOrig.mjs.html">calcOrig.mjs</a>, <a href="calcOrig.mjs.html#line40">line 40</a>
+        <a href="calcOrig.mjs.html">calcOrig.mjs</a>, <a href="calcOrig.mjs.html#line42">line 42</a>
     </li></ul></dd>
     
 
@@ -11436,7 +11438,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
 
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與計算所用之數值欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time與計算所用之數值欄位；元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，key欄位為有效數字者其絕對值須不大於1e100(數字字串以其數值判定)，否則reject <code>invalid arr[i][key]: must be a number with an absolute value of at most 1e100</code>(訊息之[key]為固定字樣，不含key之內容)</p></td>
         </tr>
 
     
@@ -11527,7 +11529,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
 <p>預設只用High、Low、Close(opt.weight為'volume'時另讀Volumn)，逐根且只看到當根(含)以前之資料(因果)。記號：各期之len為前段區間之根數
 欄位coverFrac(第k根，k至少為len)=N(k)÷len，N(k)為前段區間(當根之前len根，即第k-len至k-1根，不含當根)之中，滿足Low[j]&lt;=Close[k]且Close[k]&lt;=High[j]之根j之個數(以收盤落在該根之高低區間內，含等於上下緣，為涵蓋)，即當根收盤於前段各根之高低區間內「停留」之時間比例；0表示前段無任何一根之高低區間含當根收盤，1表示每一根皆含
 權重(opt.weight，各期共用同一種)：'time'(預設)為上列之定義，每根之權重皆為1；'volume'以各根之成交量Volumn為權重；'range'以各根之日內振幅ln(High÷Low)為權重(High等於Low之零寬K線，權重為0)；此二者之coverFrac(第k根)=前段區間中滿足上列涵蓋條件之各根之權重之和÷前段區間各根之權重之和(分子與分母各自自第k-len根起依序逐根累加，只於最後作一次除法)，仍為0至1之數。涵蓋之判定本身不因權重而變(仍為上列之比較)，權重只改變各根被計入之份量，故當根收盤嚴格高於前段最高High或低於最低Low者，三種權重下皆必為0
-權重之和為0(前段區間各根之權重全為0：'volume'時前段各根之Volumn皆為0，'range'時前段各根皆為零寬之K線)時比例無定義，該根退回等權(取與'time'相同之涵蓋根數÷len)，不輸出NaN、不中斷vs(同本套件calcDown、calcFlow於分母不大於0時回固定值之慣例，惟此處無適當之固定值，故取等權；呼叫端若需區分，須自行判定該根之前段區間之權重和是否為0)。權重之和溢位(各根權重皆極大而其和超過數值上限)時，以前段區間之最大權重為單位重算各權重再取比例，結果仍為0至1之有限數，與未溢位時之定義相同
+權重之和為0(前段區間各根之權重全為0：'volume'時前段各根之Volumn皆為0，'range'時前段各根皆為零寬之K線)時比例無定義，該根退回等權(取與'time'相同之涵蓋根數÷len)，不輸出NaN、不中斷vs(同本套件calcDown、calcFlow於分母不大於0時回固定值之慣例，惟此處無適當之固定值，故取等權；呼叫端若需區分，須自行判定該根之前段區間之權重和是否為0)。Volumn至多1e100，權重之和不溢位
 各期第一筆對應輸入索引len(其前之根無完整之前段len根)，其後逐根對齊至最後一根(自此起每根皆有值，不會中斷)；資料筆數n不大於len時該期vs回空陣列
 與calcDonchian、calcBreakAge之界線：三者之視窗(前段區間)可相同，但量不同：calcDonchian量當根收盤於前段最高與最低之間之位置(dcPctB等)，calcBreakAge量距上次收盤突破前段極值之根數(預設以前段之最高High與最低Low為界，opt.rangeSrc為'close'時改用最高與最低Close)，兩者皆只用兩個極值；本函數量當根收盤「被前段各根之高低區間涵蓋之時間」，逐根各自判定，與各根高低區間之相對疏密有關(例：收盤雖在前段最高與最低之間，若落在各根高低區間之間隙，涵蓋之根數仍可為0)；當根收盤嚴格高於前段最高High或低於最低Low(即calcBreakAge於opt.rangeSrc為'hl'時之breakAge為0)者必為0，反之不成立；於'close'時breakAge為0不推得本函數為0(收盤高於前段各收盤仍可落在前段某根之影線內)
 輸出為0至1之數，'time'時為整數÷len(精確之整數比，除法只在最後一步，無累計誤差)，'volume'與'range'時為權重和之比(權重為一般之浮點數，逐根累加有浮點之捨入，但分子之各項為分母各項之子集，累加後分子不大於分母，故仍為0至1)；檢核通過之輸入下不輸出NaN或Infinity
@@ -11553,7 +11555,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcRangeCover.mjs.html">calcRangeCover.mjs</a>, <a href="calcRangeCover.mjs.html#line92">line 92</a>
+        <a href="calcRangeCover.mjs.html">calcRangeCover.mjs</a>, <a href="calcRangeCover.mjs.html#line93">line 93</a>
     </li></ul></dd>
     
 
@@ -11665,7 +11667,7 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>，含未給、null、{}、數字、字串等；空陣列為無資料，各期vs為空陣列)，各元素需含time、High、Low、Close欄位(time原樣帶至輸出、不檢核)，High、Low、Close皆須為正之有限數(數字字串不收)且Low&lt;=Close&lt;=High，否則reject(任一根無效即整批reject；訊息不含輸入值)；opt.weight為'volume'時另須含Volumn欄位，須為不小於0之有限數(數字字串不收)，否則reject <code>invalid arr: must have a finite Volumn &gt;= 0 in every element</code>(其餘權重不讀Volumn，無Volumn之K線照算)</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>，含未給、null、{}、數字、字串等；空陣列為無資料，各期vs為空陣列)，各元素需含time、High、Low、Close欄位(time原樣帶至輸出、不檢核)，High、Low、Close皆須為正之有限數(數字字串不收)且Low&lt;=Close&lt;=High，否則reject(任一根無效即整批reject；訊息不含輸入值)；opt.weight為'volume'時另須含Volumn欄位，須為不小於0之有限數(數字字串不收)，否則reject <code>invalid arr: must have a finite Volumn &gt;= 0 in every element</code>(其餘權重不讀Volumn，無Volumn之K線照算)；High或所讀之Volumn大於1e100者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>(High不小於Low與Close，故價格只檢High)</p></td>
         </tr>
 
     
@@ -11962,14 +11964,14 @@ OBVdiv為obv與len根前之obv取正負號比較，與Close之len根漲跌方向
 種子(opt.seed='first')：avgGain、avgLoss分別取第1根之up、down，再以Wilder遞推方式(avg=(avg*(len-1)+x)/len)推進至第len根
 其後每根皆以avg=(avg*(len-1)+x)/len遞推；RS=avgGain/avgLoss，RSI=100-100/(1+RS)
 avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小於等於opt.eps時給100(一路上漲)，僅avgGain小於等於opt.eps時給0(一路下跌)
-各期第1筆對應輸入之第len根，其後逐根對齊至最後一根</p>
+各期第1筆對應輸入索引len，其後逐根對齊至最後一根</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcRsi.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcRsi.mjs.html">calcRsi.mjs</a>, <a href="calcRsi.mjs.html#line52">line 52</a>
+        <a href="calcRsi.mjs.html">calcRsi.mjs</a>, <a href="calcRsi.mjs.html#line53">line 53</a>
     </li></ul></dd>
     
 
@@ -12079,7 +12081,7 @@ avgGain與avgLoss皆小於等於opt.eps時RSI給50(完全平盤)，僅avgLoss小
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Close等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -12499,14 +12501,14 @@ finalUpper僅在basicUpper較前值小或前一根Close高於前值時更新為b
 ST線line：多頭取finalLower，空頭取finalUpper
 stDistance=(Close-line)/Close，Close=0時給0
 stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plusClose=0時退化為stDistance；diviProt對分母絕對值小於0.00001時會鎖定為±0.00001(保留正負號)以避免除以0爆炸
-各期第1筆對應輸入之第len根，其後逐根對齊至最後一根</p>
+各期第1筆對應輸入索引len，其後逐根對齊至最後一根</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcSupertrend.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcSupertrend.mjs.html">calcSupertrend.mjs</a>, <a href="calcSupertrend.mjs.html#line54">line 54</a>
+        <a href="calcSupertrend.mjs.html">calcSupertrend.mjs</a>, <a href="calcSupertrend.mjs.html#line57">line 57</a>
     </li></ul></dd>
     
 
@@ -12616,7 +12618,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -12950,7 +12952,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,stDistance,stDistanceMod}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,stDistance,stDistanceMod}；Close極小而使商溢位者stDistance為null</p>
 </div>
 
 
@@ -12989,7 +12991,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之差值向量Vec(後一值減前一值，非真實速度)</p>
 <p>各週期len為該期涵蓋之K線根數(根數為本，任何每根時長下不變；期別標籤為根數×每根時長，每根4hr時'1day'即6根)，資料筆數不足該期len時，該期vs為空陣列
-各期第1筆對應輸入之第len根(非len-1，因需與len根前之值相減)，其後逐根對齊至最後一根</p>
+各期第1筆對應輸入索引len(非len-1，因需與len根前之值相減)，其後逐根對齊至最後一根</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcVec.test.mjs">Github</a></p></li></ul></dd>
     
 
@@ -13106,7 +13108,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為非空陣列：非陣列reject <code>invalid arr: must be an array</code>，空陣列reject <code>invalid arr: must be a non-empty array</code>)，各元素需含time與計算所用之數值欄位</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為非空陣列：非陣列reject <code>invalid arr: must be an array</code>，空陣列reject <code>invalid arr: must be a non-empty array</code>)，各元素需含time與計算所用之數值欄位；元素不是物件(null、陣列之空洞、數字、字串等)、沒有time、time不是字串或該欄之值不是有效數字者略過該元素而不reject，其餘照序計算(故各期之視窗以留下之元素計數)；有效值之絕對值大於1e15者reject <code>invalid arr[i][key]: must be a number with an absolute value of at most 1e15</code></p></td>
         </tr>
 
     
@@ -13477,7 +13479,7 @@ stDistanceMod=diviProt(Close+opt.plusClose-line, Close+opt.plusClose)，opt.plus
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,param}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,param}；opt.norm為true且opt.normBase為'value'而現值極小使商溢位者param為null</p>
 </div>
 
 
@@ -13536,7 +13538,7 @@ len須為至少2之整數(chop除以log10(len))，內建週期表皆符合；opt
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcVolx.mjs.html">calcVolx.mjs</a>, <a href="calcVolx.mjs.html#line68">line 68</a>
+        <a href="calcVolx.mjs.html">calcVolx.mjs</a>, <a href="calcVolx.mjs.html#line69">line 69</a>
     </li></ul></dd>
     
 
@@ -13646,7 +13648,7 @@ len須為至少2之整數(chop除以log10(len))，內建週期表皆符合；opt
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位，四者皆須為正之有限數且Low不大於Open與Close、High不小於Open與Close(高低涵蓋開收，亦即High不小於Low)，否則reject(任一根無效或自相矛盾即整批reject；訊息不含輸入值)；空陣列為無資料，各期vs為空陣列</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、Open、High、Low、Close欄位，四者皆須為正之有限數且Low不大於Open與Close、High不小於Open與Close(高低涵蓋開收，亦即High不小於Low)，否則reject(任一根無效或自相矛盾即整批reject；訊息不含輸入值)；High大於1e100者reject <code>invalid arr[i].High: must be a number with an absolute value of at most 1e100</code>(High不小於其餘三者，故只檢High)；空陣列為無資料，各期vs為空陣列</p></td>
         </tr>
 
     
@@ -14148,15 +14150,15 @@ len須為至少2之整數(chop除以log10(len))，內建週期表皆符合；opt
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之Vortex Indicator(VI+/VI-，Etienne Botes與Douglas Siepman原始定義)</p>
 <p>各週期len為該期涵蓋之K線根數(根數為本，任何每根時長下不變；期別標籤為根數×每根時長，每根4hr時'1day'即6根)，直接讀取輸入arr內High、Low、Close欄位計算，資料筆數不足len+1根時，該期vs為空陣列
-各期第1筆對應輸入之第len根(因每根計算VM+/VM-/TR皆需前一根資料，故自輸入第1根起算，累積滿len根視窗後才有第1筆輸出)，其後逐根對齊至最後一根
-sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
+各期第1筆對應輸入索引len(因每根計算VM+/VM-/TR皆需前一根資料，故自輸入索引1起算，累積滿len根視窗後才有第1筆輸出)，其後逐根對齊至最後一根
+sum(TR)為0(視窗內各根TR皆為0，與其前之資料無關)時，VI+與VI-皆直接給0以避免除以0</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcVortex.test.mjs">Github</a></p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcVortex.mjs.html">calcVortex.mjs</a>, <a href="calcVortex.mjs.html#line51">line 51</a>
+        <a href="calcVortex.mjs.html">calcVortex.mjs</a>, <a href="calcVortex.mjs.html#line54">line 54</a>
     </li></ul></dd>
     
 
@@ -14266,7 +14268,7 @@ sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -14479,7 +14481,7 @@ sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,VIplus,VIminus,VIdiff,VIsum}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,VIplus,VIminus,VIdiff,VIsum}；視窗內之TR和極小而使商溢位者各該欄為null</p>
 </div>
 
 
@@ -14518,8 +14520,8 @@ sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0</p>
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算各週期之Rolling VWAP偏離度(vwapDist)與其以ATR正規化後之偏離度(vwapDistATR)</p>
 <p>各週期len為該期涵蓋之K線根數(根數為本，任何每根時長下不變；期別標籤為根數×每根時長，每根4hr時'1day'即6根)，直接讀取輸入arr內High、Low、Close、Volumn欄位計算，資料筆數不足len+1根時，該期vs為空陣列
-ATR以Wilder平滑計算，種子為前len根TR之簡單平均；VWAP為典型價((High+Low+Close)/3)乘Volumn後之rolling窗口總和除以Volumn總和
-各期第1筆對應輸入之第len根(與ATR對齊)，其後逐根對齊至最後一根
+ATR以Wilder平滑計算，種子為前len根TR之簡單平均；VWAP為典型價((High+Low+Close)/3)乘Volumn後之rolling窗口總和除以Volumn總和；視窗內各根Volumn皆為0(與其前之資料無關)或總和為0時VWAP以Close計，vwapDist與vwapDistATR為0
+各期第1筆對應輸入索引len(與ATR對齊)，其後逐根對齊至最後一根
 vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcVwap.test.mjs">Github</a></p></li></ul></dd>
     
@@ -14527,7 +14529,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="calcVwap.mjs.html">calcVwap.mjs</a>, <a href="calcVwap.mjs.html#line50">line 50</a>
+        <a href="calcVwap.mjs.html">calcVwap.mjs</a>, <a href="calcVwap.mjs.html#line53">line 53</a>
     </li></ul></dd>
     
 
@@ -14637,7 +14639,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
                 </td>
             
 
-            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close、Volumn欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)，不讀到之根不檢核</p></td>
+            <td class="description last"><p>輸入K線陣列(必須參數，須為陣列，否則reject <code>invalid arr: must be an array</code>)，各元素需含time、High、Low、Close、Volumn欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject <code>invalid arr[i].&lt;欄位&gt;: must be a finite number</code>)且絕對值不大於1e100(超過者reject <code>invalid arr[i].&lt;欄位&gt;: must be a number with an absolute value of at most 1e100</code>)，元素須為物件(null、陣列之空洞、數字、字串等reject <code>invalid arr[i]: must be an object</code>)，不讀到之根不檢核</p></td>
         </tr>
 
     
@@ -14850,7 +14852,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,vwapDist,vwapDistATR}</p>
+    <p>回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,vwapDist,vwapDistATR}；Close極小而使商溢位者vwapDist為null，ATR極小而使商溢位者vwapDistATR為null</p>
 </div>
 
 
@@ -15062,7 +15064,7 @@ vwapDist於Close為0時給0；vwapDistATR於ATR為0時給0</p>
 計算失敗(calcFn拋錯或reject，其回傳不是各期物件{period,len,vs}之陣列〔vs須為陣列，period與len不得為undefined或null，其內容不限〕，或其回傳之各期全部列皆沒有keyOutSrc該鍵〔列之鍵含自有鍵與類別實例之存取器，不含只由Object.prototype繼承者如'toString'；keyOutRef同〕)之候選不採用，其餘候選照常比較，失敗數附於opt.funLog之進度訊息(有失敗者才附，如<code>(score 0.0123, eval 26, fail 3)</code>)；沒有任何候選(含起點)得到有限分數而其中有失敗者，不回傳「不採納」，而以第一個失敗之原因reject：calcFn拋錯者為<code>invalid calcFn: must give a usable result for at least one candidate</code>，原錯誤於err.cause；回傳不是各期物件之陣列者為<code>invalid calcFn: must return an array of { period, len, vs } objects</code>；沒有該鍵者為<code>invalid pairs[i].keyOutSrc: must be a key of the rows returned by calcFn</code>。但參考側任一pair之形狀無法估計(見下)者，任何候選之分數皆為Infinity而與候選失敗與否無關，不因候選失敗而reject，照常回傳adopt為false。搜尋後以最終之optMethod計算形狀對照(detail)失敗者(如opt.params含optMethodInit沒有之鍵，而calcFn於缺該鍵時拋錯)亦reject：calcFn拋錯者為<code>invalid calcFn: must succeed for the resulting optMethod</code>，原錯誤於err.cause；其餘兩種之訊息同上。參考側之計算於搜尋前進行：calcFn拋錯者照原樣傳出，回傳不是各期物件之陣列者以上述之同一訊息reject，沒有keyOutRef該鍵者reject <code>invalid pairs[i].keyOutRef: must be a key of the rows returned by calcFn</code>(i為pairs元素之索引；訊息皆不含輸入值)
 有效數字(數字字串轉為數值；缺值，即沒有該鍵、null、空字串與其他非有效數字者〔以wsemi之isenum判定〕，不計入)不足100筆(含各期皆至多1列且總列數不足100列，而無從判定有無該鍵者)、標準差為0(離均差平方於浮點下溢為0者視同標準差為0)，或平均或標準差不是有限值(極大值溢位)者形狀無法估計，其分數為Infinity，不屬計算失敗：沒有候選失敗而皆如此者照常回傳(adopt為false，score0與scoreBest為Infinity)
 opt.params與opt.keyIn決定搜尋之參數與傳入calcFn之欄位，屬跨套件規格K3之例外：給了而無效即reject固定訊息(不含輸入值)、不改用預設；其餘opt鍵經wsemi之getOptReader宣告(K3、K4、V11)：非預期之opt輸入視為未給、改用預設
-optMethodInit與opt.optMethodRef之intervalSec(每根秒數，見resolvePeriods)給了而無效時，於任何計算(calcFn之呼叫)之前即reject(訊息同calc)，兩者為類別實例等原型非Object.prototype與null之物件者reject <code>invalid opt: must be a readable object</code>，同calc(optMethodRef為陣列、函數、原始值等者不屬此而視為未給，見opt.optMethodRef)；未給時行為與既有相同；intervalSec為固定之每根時長，不是校正參數，須以opt.params排除(預設params為optMethodInit全部鍵)
+optMethodInit與opt.optMethodRef之intervalSec(每根秒數，見resolvePeriods)給了而無效時，於任何計算(calcFn之呼叫)之前即reject(訊息同calc)，兩者為類別實例等原型非Object.prototype與null之物件者reject <code>invalid opt: must be a readable object</code>，同calc(optMethodRef為陣列、函數、原始值等者不屬此而視為未給，見opt.optMethodRef)；未給時行為與既有相同；intervalSec為固定之每根時長，不是校正參數，須以opt.params排除(預設params含optMethodInit內起始值為有效數字之全部鍵)
 optMethodInit與opt.optMethodRef(一般物件者)各於入口取一份快照：每個鍵於本次呼叫只讀使用端物件一次(跨套件規格V11)，intervalSec之檢核、calcFn與回傳之optMethod皆由快照而來；快照與原物件同原型、含其全部可列舉之自有鍵(本套件不認得之鍵與Symbol鍵亦保留；不可列舉之鍵視為沒有，兩側之calcFn皆收不到)，存取器於首次被讀到值時呼叫一次並留存該值(拋錯者照原樣傳出、不留存)，對既有鍵之寫入照舊寫回原物件、刪除鍵只作用於快照；calcFn自optMethodRef取得者不是原物件本身，於其上新增原物件沒有之鍵不會出現在原物件上
 必須參數(calcFn、arrSrc、arrRef、pairs、optMethodInit)給錯值即reject，依此次序檢核、報第一個無效者，先於pairs元素與opt之檢核及任何計算(calcFn不被呼叫)；訊息依跨套件規格V19(<code>invalid &lt;名稱&gt;: must &lt;種類&gt;</code>，固定詞彙、不含輸入值)：<code>invalid calcFn: must be a function</code>、<code>invalid arrSrc: must be a non-empty array</code>、<code>invalid arrRef: must be a non-empty array</code>、<code>invalid pairs: must be a non-empty array</code>、<code>invalid optMethodInit: must be a non-empty object</code>(arrSrc、arrRef、pairs不是陣列者之訊息為<code>invalid &lt;名稱&gt;: must be an array</code>，上列non-empty之訊息只用於是陣列但為空者, 含只有一個無效元素之陣列如[null])</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-dataCalibrate.test.mjs">Github</a></p></li></ul></dd>
@@ -15071,7 +15073,7 @@ optMethodInit與opt.optMethodRef(一般物件者)各於入口取一份快照：�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dataCalibrate.mjs.html">dataCalibrate.mjs</a>, <a href="dataCalibrate.mjs.html#line112">line 112</a>
+        <a href="dataCalibrate.mjs.html">dataCalibrate.mjs</a>, <a href="dataCalibrate.mjs.html#line115">line 115</a>
     </li></ul></dd>
     
 
@@ -15358,7 +15360,7 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
                 </td>
             
 
-            <td class="description last"><p>輸入現行optMethod(搜尋起點與防churn比較基準)，params中不存在之鍵搜尋時以0起算</p></td>
+            <td class="description last"><p>輸入現行optMethod(搜尋起點與防churn比較基準)，params中不存在之鍵搜尋時以0起算；opt.params所列之鍵，其起始值給了(undefined與null為未給)而非有效數字(以wsemi之isenum判定，數字字串為有效)者，先於任何計算reject <code>invalid optMethodInit[i]: must be a valid number for the key opt.params[i]</code>(i為該鍵於opt.params之索引；不含鍵名與輸入值)；不在opt.params內之鍵不限型別，每次皆原樣傳入calcFn並原樣回傳</p></td>
         </tr>
 
     
@@ -15456,12 +15458,10 @@ dataCalibrate(calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
             
                 <td class="default">
                 
-                    <code>keys(optMethodInit)</code>
-                
                 </td>
             
 
-            <td class="description last"><p>輸入要校正之參數名陣列，預設為optMethodInit全部鍵；未給(undefined、null)取預設，給了須為非空陣列且元素皆為非空字串，否則(含鍵或元素之讀取拋錯)於任何計算之前reject <code>invalid opt.params: must be a non-empty array of non-empty strings</code></p></td>
+            <td class="description last"><p>輸入要校正之參數名陣列，預設為optMethodInit內起始值為有效數字之全部鍵(其餘鍵，如字串、布林、物件與未給值者，不搜尋；沒有任何可搜尋之鍵者以下述之同一訊息reject)；未給(undefined、null)取預設，給了須為非空陣列且元素皆為非空字串，否則(含鍵或元素之讀取拋錯)於任何計算之前reject <code>invalid opt.params: must be a non-empty array of non-empty strings</code></p></td>
         </tr>
 
     
@@ -15825,7 +15825,7 @@ deal.nm.byPeriod(選配，null與undefined視為未給)為物件，鍵為期別�
 deal.keyOut須為計算結果列之鍵：該次calc回傳之各期全部列皆沒有該鍵者，於寫出該次calc之任何檔前reject <code>invalid methods[i].deals[j].keyOut: must be a key of the rows returned by the method</code>(i、j為索引，不含輸入值；opt.denyOutput為true時亦檢核；先前之calc已寫出之檔保留)。只有部分列沒有該鍵者為缺值，不拒(如calcEma各期之第0列無value、diff、ratio)；各期皆至多1列者(資料筆數不足)無從判定，不拒。列之鍵含自有鍵與類別實例之存取器，不含只由Object.prototype繼承者(如'toString'、'constructor')
 除非opt.denyOutput為true，否則會將各期正規化後之序列以檔名<code>${cointpe}_${keyKind}_${keyIn}_${keyOut}_${method}_${period}.json</code>寫入fdSelfData資料夾(不存在時建立)
 組成檔名之各段(cointpe、keyKind、keysIn之元素、各methods[i].method、會處理之deal之keyOut、各期之period)須可作為檔名之一段(wsemi之chkPath之segment，固定套Windows之嚴格規則而不依執行環境，同一值於各平台之結果相同)：非空字串、不含NUL字元、不含'/'與反斜線、不為'.'與'..'、不含控制字元(0x00~0x1F)與<code>&lt; &gt; : &quot; | ? *</code>(冒號含磁碟機代號，如'D:')、尾端非點或空白、不為Windows保留裝置名(CON、PRN、AUX、NUL、COM0~COM9、LPT0~LPT9等，大小寫不分，含加副檔名者如'nul.txt')(空白、中文、'..'起首之一般名稱可用，如'..a'與'a b')；period須為非空字串或有限數(含bigint，以其字串檢核)。period以外各段於任何計算(含opt.funAddKeysIn與calc)與寫檔前檢核；period於該次calc回傳後、寫出其任何檔前檢核(先前之calc已寫出之檔保留)；opt.denyOutput為true時亦檢核。不合即reject chkPath之說明字串(格式<code>invalid &lt;名稱&gt;: must …</code>，名稱依位置為<code>cointpe</code>、<code>keyKind</code>、<code>opt.keysIn[i]</code>、<code>methods[i].method</code>、<code>deal.keyOut</code>、<code>methods[i].result[j].period</code>，i、j為索引；非字串或空字串為<code>must be a non-empty string</code>，含NUL為<code>must not contain a NUL character</code>，其餘為<code>must be a single file or folder name (no path separators, not '.' or '..', no control characters or &lt;&gt;:&quot;|?*, no trailing dot or space, not a Windows reserved device name)</code>；訊息不含輸入值)。method、deals、keyOut與period各以檢核時讀得之值使用。寫每檔前另以wsemi之isPathInside確認組好之完整路徑位於fdSelfData內，否則reject <code>invalid output file: must be inside fdSelfData</code>
-輸出檔名(含期別)不得重複(不分大小寫，固定依Windows之規則：逐字元轉大寫後比對，如'Σ'、'σ'、'ς'視為相同)，否則後寫者會蓋掉先寫者，重複者reject <code>invalid methods[i].deals[j]: must have a unique output file name (case-insensitive)</code>(i、j為後出現者之索引)。期別以外各段相同者(如同一method列兩次，或同一deals內兩個deal之keyOut相同)，計算前確知期別亦重複者於任何計算與寫檔前即拒：兩者為kp內之同一函式、optMethod深層相等(未給視為{}；不分鍵之次序)且keyIn相同，或兩者皆為本套件之calc函式且期別標籤有交集；其餘(如期別由其他選項或keyIn決定之自訂函式)於該次calc回傳後、寫出其任何檔前以實際之檔名判定(先前已寫出之檔保留，不被蓋掉)，期別不重複者可用。同一次calc之結果內有兩期之標籤相同(不分大小寫，數值與其字串視為相同)者亦以同一訊息拒絕。要以不同之optMethod或nm各輸出一份者，於kp內以不同名稱登記同一函式即可。opt.denyOutput為true時不寫檔，故不檢核；keysIn之元素重複者不拒：calc函式須為同一輸入得同一輸出者，兩次寫入之內容相同
+輸出檔名(含期別)不得重複(不分大小寫，固定依Windows之規則：逐字元轉小寫後比對，轉後長度改變者保留原字元：'Σ'與'σ'、'ᾳ'與'ᾼ'視為相同，'ς'與'σ'不同；Windows視為不同之少數字元如'ß'與'ẞ'亦視為相同而拒絕)，否則後寫者會蓋掉先寫者，重複者reject <code>invalid methods[i].deals[j]: must have a unique output file name (case-insensitive)</code>(i、j為後出現者之索引)。期別以外各段相同者(如同一method列兩次，或同一deals內兩個deal之keyOut相同)，計算前確知期別亦重複者於任何計算與寫檔前即拒：兩者為kp內之同一函式、optMethod深層相等(未給視為{}；不分鍵之次序)且keyIn相同，或兩者皆為本套件之calc函式且期別標籤有交集；其餘(如期別由其他選項或keyIn決定之自訂函式)於該次calc回傳後、寫出其任何檔前以實際之檔名判定(先前已寫出之檔保留，不被蓋掉)，期別不重複者可用。同一次calc之結果內有兩期之標籤相同(不分大小寫，數值與其字串視為相同)者亦以同一訊息拒絕。要以不同之optMethod或nm各輸出一份者，於kp內以不同名稱登記同一函式即可。opt.denyOutput為true時不寫檔，故不檢核；keysIn之元素重複者不拒：calc函式須為同一輸入得同一輸出者，兩次寫入之內容相同
 keysIn之元素拼錯者：kp內之函式為本套件之calcOrig、calcMa、calcEma或calcVec(讀取keyIn該欄，整欄皆無值時不拒絕)，且有會處理該元素之deal，而該元素不是任何一列(轉換後，見opt.funAddKeysIn)之鍵(判法同上，不含只由Object.prototype繼承者)者，於該次計算前reject <code>invalid opt.keysIn[i]: must be a key of the rows</code>(i為opt.keysIn之索引；opt.denyOutput為true時亦檢核；calcMa、calcEma、calcVec可用'a.b'之巢狀路徑)。其餘calc函式與自訂函式不判定
 須待計算才得知之檢核(期別標籤、keyOut、輸出檔名、keysIn之元素)以單次calc為單位，於寫出該次calc之任何檔前進行，不等全部calc算完才寫檔：中途reject時，較早之calc已寫出之檔保留，修正後以相同名稱重跑者即覆寫；修正時改了組成檔名之名稱(如kp之method名、keyIn、keyOut)或期別標籤者，以舊名稱寫出之檔不會被覆寫，須自行刪除
 各檔先寫同資料夾之暫存檔(檔名以<code>.tmp</code>結尾)再改名取代目標檔(wsemi之fsWriteTextAtomic)，故同名之既有檔維持原內容或換成完整之新內容，不會出現寫到一半之檔(行程於改名前被強制終止，或失敗後暫存檔本身刪不掉時，可能殘留該暫存檔)；既有之目標須為一般檔或不存在，為資料夾、連結(符號連結、目錄連結〔junction〕)或其他特殊項目時不寫(連結與其指向之物皆不改)，即以下列寫入失敗之訊息reject(err.code為EISDIR或EINVAL)
@@ -16537,7 +16537,7 @@ dataConvert('demo', 'BTCUSDT', '4hr', 'price', 'ohlc', methods, arr, kp, './tmp/
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>計算u/d，並保護分母避免趨近0時比值爆炸</p>
 <p>分母絕對值小於0.00001時以±0.00001計算(保留正負號，0視為正)；opt.plusDenominator先加於分母(分母不小於0者加、小於0者減，使其離開0)再行判定
-u與d之數字字串轉為數值後計算；任一為缺值，即undefined、null、空字串與其他非有效數字者〔以wsemi之isenum判定，含NaN、±Infinity、布林與BigInt〕，回傳null，不當成0計算
+u與d之數字字串轉為數值後計算；任一為缺值，即undefined、null、空字串與其他非有效數字者〔以wsemi之isenum判定，含NaN、±Infinity、布林與BigInt〕，回傳null，不當成0計算；商溢位而不是有限數值者(如1e308÷0.00001)亦回傳null
 回傳值續做加減乘除前須先判定是否為null(null於運算中會當成0)</p>
 <p>Unit Test: <a href="https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-diviProt.test.mjs">Github</a></p></li></ul></dd>
     
@@ -16914,7 +16914,7 @@ u與d之數字字串轉為數值後計算；任一為缺值，即undefined、nul
 
         
 <div class="param-desc">
-    <p>回傳比值，u或d為缺值者回傳null</p>
+    <p>回傳比值，u或d為缺值者、商不是有限數值者回傳null</p>
 </div>
 
 
@@ -18440,7 +18440,7 @@ opt內之其他鍵(含已移除之舊選項barsPerDay)視為未知鍵，忽略
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 28 2026 07:53:49 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 31 2026 01:10:00 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

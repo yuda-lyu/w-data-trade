@@ -16,6 +16,7 @@ import dataCalibrate from '../src/dataCalibrate.mjs'
 //    有效數字(數字字串轉為數值, 缺值不計入)不足 100 筆、標準差為 0, 或平均、標準差不是有限值者為形狀無法估計, 不屬計算失敗
 //    鍵是否存在(keyOutSrc、keyOutRef)不計由 Object.prototype 繼承者
 //    搜尋時寫入選項鍵一律建立自有鍵(鍵名為 __proto__ 等者亦同): 評分所用之值與回傳之 optMethod、optMethodBest 相同
+//    起始值不是有效數字之鍵: 未給 opt.params 時不搜尋而原樣傳入 calcFn; opt.params 列出者拒收(未給起始值, 即沒有該鍵、undefined、null 者以 0 起算或照舊); 沒有任何可搜尋之鍵者同空之 opt.params
 //    opt.funLog 回傳 Promise 者等待其完成; 其拒絕與同步拋錯相同, 由回傳之 Promise 傳出
 //    回傳 { adopt, optMethod, optMethodBest, score0, scoreBest, nEval, detail }
 //      adopt=false 時 optMethod 維持 optMethodInit, optMethodBest 仍為搜尋所得最佳值
@@ -701,6 +702,108 @@ describe('dataCalibrate', function() {
             }
         })
     }
+
+    describe('起始值不是有效數字之鍵', function() {
+
+        let nonNums = [['字串', 'abc'], ['空字串', ''], ['布林', true], ['BigInt', 10n], ['NaN', NaN], ['Infinity', Infinity], ['陣列', [1]], ['物件', { x: 1 }], ['循環之物件', (() => {
+            let o = {}
+            o.me = o
+            return o
+        })()], ['函數', () => 1], ['符號', Symbol('SENT-5c')]]
+
+        it('未給 opt.params: 只搜尋起始值為有效數字(含數字字串)之鍵, 其餘鍵每次皆原樣傳入 calcFn 並原樣回傳; 搜尋過程同沒有該鍵者', async function() {
+            let arr = mkArr(400)
+            let base = mkCalcFn()
+            let r0 = await dataCalibrate(base.calcFn, arr, arr, ['X'], { a: 0 }, { optMethodRef: { a: 0.1 } })
+            assert.strictEqual(r0.adopt, true, '前提: 有採納')
+            for (let [tag, v] of nonNums) {
+                let m = mkCalcFn()
+                let r = await dataCalibrate(m.calcFn, arr, arr, ['X'], { mode: v, a: 0 }, { optMethodRef: { a: 0.1 } })
+                assert.ok(Object.is(r.optMethod.mode, v) && Object.is(r.optMethodBest.mode, v), `${tag}: 原樣回傳`)
+                assert.deepStrictEqual([r.adopt, r.optMethod.a, r.score0, r.scoreBest, r.nEval, r.detail], [r0.adopt, r0.optMethod.a, r0.score0, r0.scoreBest, r0.nEval, r0.detail], tag)
+                assert.deepStrictEqual(m.calls.slice(1).map((c) => c.optMethod.a), base.calls.slice(1).map((c) => c.optMethod.a), `${tag}: 候選相同`)
+                assert.ok(m.calls.slice(1).every((c) => Object.is(c.optMethod.mode, v)), `${tag}: 每次皆原樣傳入`)
+            }
+            //數字字串之起始值照舊搜尋
+            let m = mkCalcFn()
+            let r = await dataCalibrate(m.calcFn, arr, arr, ['X'], { a: '0' }, { optMethodRef: { a: 0.1 } })
+            assert.strictEqual(r.optMethod.a, 0.1)
+        })
+
+        it('預設輪數依可搜尋之鍵數: 只有一個數字鍵者 1 輪', async function() {
+            let arr = mkArr(400)
+            let logs = []
+            await dataCalibrate(mkCalcFn().calcFn, arr, arr, ['X'], { a: 0, mode: 'abc', norm: true }, { optMethodRef: { a: 0.1 }, funLog: (msg) => logs.push(msg.split(':')[0]) })
+            assert.deepStrictEqual(logs, ['sweep1 a'])
+        })
+
+        it('opt.params 列出者拒收: 固定訊息(指名 opt.params 之索引, 不含輸入值與鍵名), 先於任何計算', async function() {
+            let arr = mkArr(400)
+            for (let [tag, v] of nonNums) {
+                for (let [params, i] of [[['mode'], 0], [['a', 'mode'], 1]]) {
+                    let m = mkCalcFn()
+                    await assert.rejects(dataCalibrate(m.calcFn, arr, arr, ['X'], { a: 0, mode: v }, { params }), { message: `invalid optMethodInit[${i}]: must be a valid number for the key opt.params[${i}]` }, `${tag} ${params}`)
+                    assert.strictEqual(m.calls.length, 0, `${tag}: calcFn 不得被呼叫`)
+                }
+            }
+        })
+
+        it('相異之候選各計算一次: 未給之起始值(null)與溢位之候選(Infinity)不得視為同一候選; -0 與 0 為同一候選', async function() {
+            let arr = mkArr(400)
+            //a 為 Infinity 者與參考側形狀一致, 為 null 或有限數者不一致
+            let coefOf = (a) => (a === null ? 0.5 : (a === Infinity ? 0.1 : (a > 0 ? 0.2 : 0.4)))
+            let seen = []
+            let calcFn = (arr, keyIn, om) => {
+                seen.push(om.a)
+                return [{ period: 'p1', len: 1, vs: arr.map((v) => ({ time: v.time, X: v.u + coefOf(om.a) * v.u * v.u })) }]
+            }
+            let r = await dataCalibrate(calcFn, arr, arr, ['X'], { a: null }, { params: ['a'], mags: [1e308], optMethodRef: { a: Infinity } })
+            assert.strictEqual(seen.slice(1).filter((a) => a === null).length, 1)
+            assert.strictEqual(seen.slice(1, 1 + r.nEval).filter((a) => a === Infinity).length, 1)
+            assert.strictEqual(r.optMethodBest.a, Infinity)
+            assert.strictEqual(r.scoreBest, 0)
+            let ns = []
+            for (let a of [0, -0]) {
+                ns.push((await dataCalibrate(mkCalcFn().calcFn, arr, arr, ['X'], { a }, { optMethodRef: { a: 0.1 }, nSweep: 2 })).nEval)
+            }
+            assert.strictEqual(ns[0], ns[1])
+        })
+
+        it('opt.params 列出而未給起始值(沒有該鍵、undefined、null)者不拒; 名為 Object.prototype 成員者以沒有該鍵計', async function() {
+            let arr = mkArr(400)
+            for (let init of [{ b: 1 }, { b: 1, a: undefined }, { b: 1, a: null }]) {
+                let r = await dataCalibrate(mkCalcFn().calcFn, arr, arr, ['X'], init, { params: ['a'], optMethodRef: { a: 0.1 } })
+                assert.ok(r.nEval > 1)
+            }
+            let r = await dataCalibrate(mkCalcFn().calcFn, arr, arr, ['X'], { b: 1 }, { params: ['toString'], nSweep: 0 })
+            assert.strictEqual(r.optMethodBest.toString, 0)
+        })
+
+        it('沒有任何起始值為有效數字之鍵而未給 opt.params ⇒ 同空之 opt.params: reject 固定訊息, 先於任何計算而後於 intervalSec 之檢核', async function() {
+            let arr = mkArr(400)
+            for (let init of [{ mode: 'abc' }, { mode: 'abc', norm: true, x: null }]) {
+                let m = mkCalcFn()
+                await assert.rejects(dataCalibrate(m.calcFn, arr, arr, ['X'], init), { message: 'invalid opt.params: must be a non-empty array of non-empty strings' })
+                assert.strictEqual(m.calls.length, 0, 'calcFn 不得被呼叫')
+            }
+            await assert.rejects(dataCalibrate(mkCalcFn().calcFn, arr, arr, ['X'], { intervalSec: 'abc' }), (err) => /intervalSec: must be/.test(err.message))
+        })
+
+        it('快取: 數值與數字字串為不同之候選, -0 與 0 相同', async function() {
+            let arr = mkArr(400)
+            //起點'0.5'與階梯之0.5各評估一次; 起點-0與候選0只評估一次
+            let run = async (a) => {
+                let m = mkCalcFn()
+                let r = await dataCalibrate(m.calcFn, arr, arr, ['X'], { a }, { mags: [0.5], nSweep: 1, optMethodRef: { a: 0 } })
+                return { r, as: m.calls.slice(1, 1 + r.nEval).map((c) => c.optMethod.a) }
+            }
+            let s = await run('0.5')
+            assert.ok(s.as.includes('0.5') && s.as.includes(0.5), JSON.stringify(s.as))
+            let z = await run(-0)
+            assert.strictEqual(z.as.filter((v) => v === 0).length, 1, JSON.stringify(z.as))
+        })
+
+    })
 
     it('opt.mags 可自訂粗掃階梯', async function() {
         //階梯不含 0.1 且細化倍率無法由其他候選乘抵至 0.1 時, 最佳值不會是 0.1

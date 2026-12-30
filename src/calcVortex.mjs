@@ -1,24 +1,27 @@
 import size from 'lodash-es/size.js'
+import once from 'lodash-es/once.js'
 import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum from './isFiniteNum.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
+import finOrNull from './finOrNull.mjs'
 
 
 /**
  * 計算各週期之Vortex Indicator(VI+/VI-，Etienne Botes與Douglas Siepman原始定義)
  *
  * 各週期len為該期涵蓋之K線根數(根數為本，任何每根時長下不變；期別標籤為根數×每根時長，每根4hr時'1day'即6根)，直接讀取輸入arr內High、Low、Close欄位計算，資料筆數不足len+1根時，該期vs為空陣列
- * 各期第1筆對應輸入之第len根(因每根計算VM+/VM-/TR皆需前一根資料，故自輸入第1根起算，累積滿len根視窗後才有第1筆輸出)，其後逐根對齊至最後一根
- * sum(TR)為0(視窗內無波動)時，VI+與VI-皆直接給0以避免除以0
+ * 各期第1筆對應輸入索引len(因每根計算VM+/VM-/TR皆需前一根資料，故自輸入索引1起算，累積滿len根視窗後才有第1筆輸出)，其後逐根對齊至最後一根
+ * sum(TR)為0(視窗內各根TR皆為0，與其前之資料無關)時，VI+與VI-皆直接給0以避免除以0
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcVortex.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)，不讀到之根不檢核
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)且絕對值不大於1e100(超過者reject `invalid arr[i].<欄位>: must be a number with an absolute value of at most 1e100`)，元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，不讀到之根不檢核
  * @param {String} key 保留參數(與同系列calc函式介面一致)，目前函式內部未使用
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`，除下列週期換算相關鍵外函式內部未使用其他鍵值
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
  * @param {Object} [opt.kp] 輸入直接採用之週期表物件，鍵為週期標籤，值為正整數根數(至少為1之整數，數字字串轉為數值)，給予時不換算，未給(undefined、null)採內建週期表，給了而無效(非一般物件、空物件、任一期之值非正整數，含參數物件如{ len: 14 })即reject `invalid opt.kp: must be an object of positive integers`
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,VIplus,VIminus,VIdiff,VIsum}
+ * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,VIplus,VIminus,VIdiff,VIsum}；視窗內之TR和極小而使商溢位者各該欄為null
  * @example
  *
  * let arr = [
@@ -60,7 +63,52 @@ let calcVortex = (() => {
         '7day': 42, // 7 days = 42 * 4 hours
     }
 
-    let caVortex = (arr, len, opt = {}) => {
+    //caBars, 逐根檢核並計算各根之 vm+/vm-/tr, 取用索引i代表「第i根K所計算的量」(需要i-1; 與週期無關, 由各期共用)
+    let caBars = (arr) => {
+
+        let kHigh = 'High'
+        let kLow = 'Low'
+        let kClose = 'Close'
+
+        //n
+        let n = size(arr)
+
+        let vps = new Array(n).fill(0)
+        let vms = new Array(n).fill(0)
+        let trs = new Array(n).fill(0)
+        chkBar(arr, 0) //第0根只作前一根使用, 不經下列迴圈之檢核
+        for (let i = 1; i < n; i++) {
+
+            chkBar(arr, i)
+            let h = arr[i][kHigh]
+            let l = arr[i][kLow]
+            let cPrev = arr[i - 1][kClose]
+            let hPrev = arr[i - 1][kHigh]
+            let lPrev = arr[i - 1][kLow]
+
+            //check
+            chkField(h, i, '.High')
+            chkField(l, i, '.Low')
+            chkField(cPrev, i - 1, '.Close')
+            chkField(hPrev, i - 1, '.High')
+            chkField(lPrev, i - 1, '.Low')
+
+            //VM+ / VM-
+            vps[i] = Math.abs(h - lPrev)
+            vms[i] = Math.abs(l - hPrev)
+
+            //TR
+            let tr1 = Math.abs(h - l)
+            let tr2 = Math.abs(h - cPrev)
+            let tr3 = Math.abs(l - cPrev)
+            trs[i] = Math.max(tr1, tr2, tr3)
+
+        }
+
+        return { vps, vms, trs }
+    }
+
+    let caVortex = (arr, len, getBars) => {
 
         //n
         let n = size(arr)
@@ -71,65 +119,27 @@ let calcVortex = (() => {
         }
 
         let kTime = 'time'
-        let kHigh = 'High'
-        let kLow = 'Low'
-        let kClose = 'Close'
 
         //用running sum維持 period 內 sum(VM+), sum(VM-), sum(TR)
         let sumVp = 0 //sum(VM+)
         let sumVm = 0 //sum(VM-)
         let sumTr = 0 //sum(TR)
+        let nTr = 0 //視窗內TR不為0之根數: 全為0時和視為0(滾動和於此留有捨入之殘差而不為0, 其值隨資料之起點而異)
 
-        //暫存每根的 vm+/vm-/tr 以便視窗滑動時扣掉最舊那根, 取用索引i代表「第i根K所計算的量」(需要i-1)
-        let vps = new Array(n).fill(0)
-        let vms = new Array(n).fill(0)
-        let trs = new Array(n).fill(0)
+        //每根的 vm+/vm-/tr, 視窗滑動時據以扣掉最舊那根
+        let { vps, vms, trs } = getBars()
 
         //rs
         let rs = []
         for (let i = 1; i < n; i++) {
 
-            let h = arr[i][kHigh]
-            let l = arr[i][kLow]
-            let cPrev = arr[i - 1][kClose]
-            let hPrev = arr[i - 1][kHigh]
-            let lPrev = arr[i - 1][kLow]
-
-            //check
-            if (!isFiniteNum(h)) {
-                throw new Error(`invalid arr[${i}].High: must be a finite number`)
-            }
-            if (!isFiniteNum(l)) {
-                throw new Error(`invalid arr[${i}].Low: must be a finite number`)
-            }
-            if (!isFiniteNum(cPrev)) {
-                throw new Error(`invalid arr[${i - 1}].Close: must be a finite number`)
-            }
-            if (!isFiniteNum(hPrev)) {
-                throw new Error(`invalid arr[${i - 1}].High: must be a finite number`)
-            }
-            if (!isFiniteNum(lPrev)) {
-                throw new Error(`invalid arr[${i - 1}].Low: must be a finite number`)
-            }
-
-            //VM+ / VM-
-            let vp = Math.abs(h - lPrev)
-            let vm = Math.abs(l - hPrev)
-
-            //TR
-            let tr1 = Math.abs(h - l)
-            let tr2 = Math.abs(h - cPrev)
-            let tr3 = Math.abs(l - cPrev)
-            let tr = Math.max(tr1, tr2, tr3)
-
-            vps[i] = vp
-            vms[i] = vm
-            trs[i] = tr
-
             //加入running sum
-            sumVp += vp
-            sumVm += vm
-            sumTr += tr
+            sumVp += vps[i]
+            sumVm += vms[i]
+            sumTr += trs[i]
+            if (trs[i] !== 0) {
+                nTr++
+            }
 
             //維護視窗大小, 視窗涵蓋的指標是(i-len+1)至i, 所以移動視窗後皆要扣掉已超出視窗的前1個也就是(i-len)位置的值, 且因為計算量從i=1才開始, 故使用idxDrop>=1
             let idxDrop = i - len
@@ -137,6 +147,9 @@ let calcVortex = (() => {
                 sumVp -= vps[idxDrop]
                 sumVm -= vms[idxDrop]
                 sumTr -= trs[idxDrop]
+                if (trs[idxDrop] !== 0) {
+                    nTr--
+                }
             }
 
             //check, 視窗未滿len, 需要累積到i>=len才有len根量
@@ -147,7 +160,7 @@ let calcVortex = (() => {
             //VI+ / VI-
             let VIplus = null
             let VIminus = null
-            if (sumTr === 0) {
+            if (nTr === 0 || sumTr === 0) {
                 //極端情況，避免除以0
                 VIplus = 0
                 VIminus = 0
@@ -160,10 +173,10 @@ let calcVortex = (() => {
             //push
             rs.push({
                 time: arr[i][kTime],
-                VIplus,
-                VIminus,
-                VIdiff: VIplus - VIminus,
-                VIsum: VIplus + VIminus,
+                VIplus: finOrNull(VIplus), //TR極小而商溢位者為null, 下三欄同
+                VIminus: finOrNull(VIminus),
+                VIdiff: finOrNull(VIplus - VIminus),
+                VIsum: finOrNull(VIplus + VIminus),
             })
 
         }
@@ -177,12 +190,15 @@ let calcVortex = (() => {
         //kp, 週期表(resolvePeriods: opt.intervalSec根數不變、標籤依根數×每根時長換算, 未給時同內建表; opt.kp直接採用)
         let kp = resolvePeriodsBy(KP, opt, null, KP_RULE_INT)
 
+        //getBars, 第一個筆數足夠之期別始計算, 只計算一次
+        let getBars = once(() => caBars(arr))
+
         //rrs
         let rrs = []
         eachPeriod(kp, (len, period) => {
 
             //caVortex
-            let rs = caVortex(arr, len, opt)
+            let rs = caVortex(arr, len, getBars)
 
             //push
             rrs.push({

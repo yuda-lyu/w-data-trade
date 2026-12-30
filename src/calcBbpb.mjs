@@ -1,23 +1,26 @@
 import size from 'lodash-es/size.js'
+import once from 'lodash-es/once.js'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import diviProt from './diviProt.mjs'
 import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum from './isFiniteNum.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
+import finRow from './finRow.mjs'
 
 
 /**
  * 計算各週期之BBpctB(布林通道%B)與BBwidth(布林通道寬度)
  *
- * Middle=SMA(Close,len)，Sigma為母體標準差，Upper/Lower=Middle±opt.k*Sigma(opt.k預設2)
+ * Middle=SMA(Close,len)，Sigma為母體標準差(視窗內各根Close全部相同者恰為0，與其前之資料無關)，Upper/Lower=Middle±opt.k*Sigma(opt.k預設2)
  * BBpctB=(Close-Lower)/(Upper-Lower)，通道寬度為0時回0.5；BBwidth=(Upper-Lower)/Middle，Middle為0時回0；BBwidthChange為與前一筆BBwidth之差，首筆回0
  * BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母為(Middle-opt.subMid)取opt.powMid次方後加opt.plusMid，分子為通道寬度加opt.plusBandWidth，供分母易趨近0之情境(如以指數OHLC計算)使用；分子或分母不是有限數值(如(Middle-opt.subMid)為0而opt.powMid小於0)時BBwidthMod為null，BBwidthChangeMod於當筆或前一筆之BBwidthMod為null時亦為null，首筆仍為0
  * 第一筆對應輸入索引len-1，資料筆數n小於len時該期vs回空陣列
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcBbpb.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time與計算所用之數值欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)，不讀到之根不檢核
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time與計算所用之數值欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)且絕對值不大於1e100(超過者reject `invalid arr[i].<欄位>: must be a number with an absolute value of at most 1e100`)，元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，不讀到之根不檢核
  * @param {String} key 輸入計算所用數值欄位名稱字串，例如'Close'
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
@@ -29,7 +32,7 @@ import isFiniteNum from './isFiniteNum.mjs'
  * @param {Number|String} [opt.plusMid=0] 輸入平移(去中心化後之)mid以遠離0之數值，有效數字，預設0，非預期之輸入同opt.k
  * @param {Number|String} [opt.powMid=1] 輸入對mid絕對值取冪次之次方數，保留原符號，有效數字，預設1，非預期之輸入同opt.k
  * @param {Number|String} [opt.plusBandWidth=0] 輸入偏移bandWidth以穩定BBwidthMod分子之數值，有效數字，預設0，非預期之輸入同opt.k
- * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,BBpctB,BBwidth,BBwidthChange,BBwidthMod,BBwidthChangeMod}
+ * @returns {Promise} 回傳Promise，resolve為各期結果陣列，各元素為{period,len,vs}，vs內各元素為{time,BBpctB,BBwidth,BBwidthChange,BBwidthMod,BBwidthChangeMod}；Middle極小而使商溢位者，BBwidth與BBwidthChange為null
  * @example
  *
  * let arr = [
@@ -78,7 +81,28 @@ let calcBbpb = (() => {
     //  plusMid: 平移 mid (扣均值後) 遠離 0
     //  powMid: 對 mid 之絕對值次方, 保留原符號 (powMid=0.5 為 sqrt)
     //  plusBandWidth: 偏移 bandWidth (=upper-lower, ≥0) 為穩定 BBwidth 分子, 連動微調差分分布
-    let caBbpb = (arr, len, o) => {
+    //caBars, 逐根檢核並取各根之Close與至該根為止Close連續相同之根數(與週期無關, 由各期共用)
+    let caBars = (arr) => {
+
+        let kClose = 'Close'
+
+        //n
+        let n = size(arr)
+
+        let closes = new Array(n).fill(0)
+        let nSames = new Array(n).fill(0) //含該根
+        for (let i = 0; i < n; i++) {
+            chkBar(arr, i)
+            let c = arr[i][kClose]
+            chkField(c, i, '.Close')
+            closes[i] = c
+            nSames[i] = i > 0 && c - closes[i - 1] === 0 ? nSames[i - 1] + 1 : 1
+        }
+
+        return { closes, nSames }
+    }
+
+    let caBbpb = (arr, len, o, getBars) => {
 
         let { k, subMid, plusMid, powMid, plusBandWidth } = o
 
@@ -91,7 +115,9 @@ let calcBbpb = (() => {
         }
 
         let kTime = 'time'
-        let kClose = 'Close'
+
+        //closes, nSames, 各根之Close與至該根為止Close連續相同之根數
+        let { closes, nSames } = getBars()
 
         //用running sum維持視窗內的sum與sumSq
         let sumClose = 0
@@ -103,12 +129,7 @@ let calcBbpb = (() => {
         let bwModPrev = null
         for (let i = 0; i < n; i++) {
 
-            let c = arr[i][kClose]
-
-            //check
-            if (!isFiniteNum(c)) {
-                throw new Error(`invalid arr[${i}].Close: must be a finite number`)
-            }
+            let c = closes[i]
 
             //加入running sum
             sumClose += c
@@ -117,7 +138,7 @@ let calcBbpb = (() => {
             //維護視窗大小, 扣掉超出視窗的最舊值
             let idxDrop = i - len
             if (idxDrop >= 0) {
-                let cDrop = arr[idxDrop][kClose]
+                let cDrop = closes[idxDrop]
                 sumClose -= cDrop
                 sumCloseSq -= cDrop * cDrop
             }
@@ -132,7 +153,7 @@ let calcBbpb = (() => {
 
             //StdDev = sqrt(E[X^2] - (E[X])^2)
             let variance = (sumCloseSq / len) - (middle * middle)
-            if (variance < 0) variance = 0 //避免浮點誤差
+            if (variance < 0 || nSames[i] >= len) variance = 0 //避免浮點誤差; 視窗內Close全部相同者標準差為0(滾動和之殘差使其不為0, 其值隨資料之起點而異)
             let sigma = Math.sqrt(variance)
 
             //Upper / Lower Band
@@ -164,15 +185,23 @@ let calcBbpb = (() => {
                 BBwidthChangeMod = BBwidthMod !== null && bwModPrev !== null ? BBwidthMod - bwModPrev : null
             }
 
-            //push
-            rs.push({
+            //r
+            let r = {
                 time: arr[i][kTime],
                 BBpctB,
                 BBwidth,
                 BBwidthChange,
                 BBwidthMod,
                 BBwidthChangeMod,
-            })
+            }
+
+            //check, 中線極小而商溢位者為null
+            if (!Number.isFinite(BBpctB + BBwidth + BBwidthChange)) {
+                finRow(r)
+            }
+
+            //push
+            rs.push(r)
 
             bwPrev = BBwidth
             bwModPrev = BBwidthMod
@@ -200,12 +229,15 @@ let calcBbpb = (() => {
             plusBandWidth: Number(rd('plusBandWidth', 0, isNum, 'a valid number', '0')),
         }
 
+        //getBars, 第一個筆數足夠之期別始計算, 只計算一次
+        let getBars = once(() => caBars(arr))
+
         //rrs
         let rrs = []
         eachPeriod(kp, (len, period) => {
 
             //caBbpb
-            let rs = caBbpb(arr, len, o)
+            let rs = caBbpb(arr, len, o, getBars)
 
             //push
             rrs.push({

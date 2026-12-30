@@ -3,7 +3,9 @@ import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
-import isFiniteNum from './isFiniteNum.mjs'
+import chkBar from './chkBar.mjs'
+import chkField from './chkField.mjs'
+import sumRange from './sumRange.mjs'
 
 
 /**
@@ -13,12 +15,13 @@ import isFiniteNum from './isFiniteNum.mjs'
  * 典型價tp=(High+Low+Close)/3，原始資金流rawMF=tp*Volumn；tp較前一根上升時計入正向資金流posMF，下降時計入負向資金流negMF，持平則兩者皆不計入
  * MFI=100-100/(1+視窗內sumPosMF/sumNegMF之比值)；sumPosMF與sumNegMF皆小於等於opt.eps時給50(完全平盤)，僅sumNegMF小於等於opt.eps時給100(全部正向)，僅sumPosMF小於等於opt.eps時給0(全部負向)
  * MFIratio=sumPosMF/(sumPosMF+sumNegMF)，兩者總和小於等於opt.eps時給0.5
+ * 視窗內之和逐窗由各根重加(不以加新值減舊值滾動)，故MFI與MFIratio只取決於視窗內之值，與資料自哪一根開始無關；視窗內典型價全部上漲者MFI恰為100，全部下跌者恰為0
  * MFIdiv為MFI與len根前之MFI取正負號比較，與Close之len根漲跌方向相同給1，相反給-1，任一方向為0或無歷史值則給0
- * 各期第1筆對應輸入之第len根，其後逐根對齊至最後一根
+ * 各期第1筆對應輸入索引len(正負流量需前一根之典型價)，其後逐根對齊至最後一根
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcMfi.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close、Volumn等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)，不讀到之根不檢核
+ * @param {Array} arr 輸入K線陣列(必須參數，須為陣列，否則reject `invalid arr: must be an array`)，各元素需含time、High、Low、Close、Volumn等欄位；計算所讀之欄位值須為有限數值(NaN、±Infinity、數字字串、缺漏等皆reject `invalid arr[i].<欄位>: must be a finite number`)且絕對值不大於1e100(超過者reject `invalid arr[i].<欄位>: must be a number with an absolute value of at most 1e100`)，元素須為物件(null、陣列之空洞、數字、字串等reject `invalid arr[i]: must be an object`)，不讀到之根不檢核
  * @param {String} key 輸入計算所用數值欄位名稱字串，目前未實際使用(內部固定採用High、Low、Close、Volumn)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
@@ -85,24 +88,17 @@ let calcMfi = (() => {
         let tps = new Array(n).fill(0)
         for (let i = 0; i < n; i++) {
 
+            chkBar(arr, i)
             let h = arr[i][kHigh]
             let l = arr[i][kLow]
             let c = arr[i][kClose]
             let vol = arr[i][kVolumn]
 
             //check
-            if (!isFiniteNum(h)) {
-                throw new Error(`invalid arr[${i}].High: must be a finite number`)
-            }
-            if (!isFiniteNum(l)) {
-                throw new Error(`invalid arr[${i}].Low: must be a finite number`)
-            }
-            if (!isFiniteNum(c)) {
-                throw new Error(`invalid arr[${i}].Close: must be a finite number`)
-            }
-            if (!isFiniteNum(vol)) {
-                throw new Error(`invalid arr[${i}].Volumn: must be a finite number`)
-            }
+            chkField(h, i, '.High')
+            chkField(l, i, '.Low')
+            chkField(c, i, '.Close')
+            chkField(vol, i, '.Volumn')
 
             //Typical Price
             let tp = (h + l + c) / 3
@@ -122,10 +118,6 @@ let calcMfi = (() => {
 
         }
 
-        //用running sum維持視窗內的正負向資金流
-        let sumPosMF = 0
-        let sumNegMF = 0
-
         //暫存MFI值用於計算MFIdiv
         let mfiVals = []
 
@@ -133,22 +125,16 @@ let calcMfi = (() => {
         let rs = []
         for (let i = 1; i < n; i++) {
 
-            //加入running sum
-            sumPosMF += posMFs[i]
-            sumNegMF += negMFs[i]
-
-            //維護視窗大小, 扣掉超出視窗的最舊值
-            let idxDrop = i - len
-            if (idxDrop >= 1) {
-                sumPosMF -= posMFs[idxDrop]
-                sumNegMF -= negMFs[idxDrop]
-            }
-
             //check, 視窗未滿len
             if (i < len) {
                 mfiVals.push(null)
                 continue
             }
+
+            //sumPosMF, sumNegMF, 視窗[i-len+1, i]內正負向資金流之和, 每個視窗由舊至新重加
+            //  不用滾動和(加新值、減舊值): 其殘差使單向之視窗得不到恰0或恰100, 而MFIdiv以MFI之差取號, 殘差即成為方向
+            let sumPosMF = sumRange(posMFs, i - len + 1, i)
+            let sumNegMF = sumRange(negMFs, i - len + 1, i)
 
             //MFI = 100 - 100 / (1 + Money Flow Ratio)
             let MFI

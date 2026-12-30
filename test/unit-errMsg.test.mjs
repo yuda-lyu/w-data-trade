@@ -15,6 +15,7 @@ import { genOhlc } from './unit-setup.mjs'
 //  E3 `dataCalibrate` 之 pairs 元素之訊息為 `invalid pairs[i].keyOutSrc|keyOutRef: must be a non-empty string`
 //  E4 src 內不得有 console 之使用(排程第 694 項件 2: 原 `calcMacd` 之 4 行除錯輸出)
 //  E5 src 內 `new Error(...)` 之實參只能為字串字面值、`MSG_*` 常數或樣板字串, 樣板內之運算式只能為位置(索引、鍵名)且逐檔釘住(新增、消失皆使測試失敗, 迫使逐項審查); `throw` 之對象只能為 `new Error(...)`
+//  E6 K 線元素與欄位之檢核一律經 `chkBar`、`chkField`(訊息只寫於該兩檔): 各呼叫站之索引與欄名逐檔釘住, 欄名只能為字串字面值(或 calcCandle 首根之固定欄名清單), 不得為輸入值
 //  掃描器本身有盲點自測(夾具字串, 見〈E5 掃描器自測〉), 且先對已知正例驗過再採信空結果
 
 
@@ -221,6 +222,8 @@ let scanCode = (code) => {
     let consoles = 0
     let throws = [] //{ kind }
     let chkArrs = [] //[第 1 引數之原文, 第 2 引數(字串字面值或 <種類> 或 null)]
+    let chkFields = [] //`<索引之原文>|<欄名: 字串字面值, 其他為 <種類> 原文>`
+    let chkBars = [] //`<陣列之原文>|<索引之原文>`
     let walk = (node, parent, key) => {
         if (node === null || typeof node !== 'object') {
             return
@@ -264,6 +267,13 @@ let scanCode = (code) => {
             let [a, b] = node.arguments
             chkArrs.push([a ? code.slice(a.start, a.end) : null, b === undefined ? null : (b.type === 'Literal' && typeof b.value === 'string' ? b.value : `<${b.type}>`)])
         }
+        if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'chkField') {
+            let [, i, at] = node.arguments
+            chkFields.push(`${code.slice(i.start, i.end)}|${at.type === 'Literal' && typeof at.value === 'string' ? at.value : `<${at.type}> ${code.slice(at.start, at.end)}`}`)
+        }
+        if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'chkBar') {
+            chkBars.push(node.arguments.map((a) => code.slice(a.start, a.end)).join('|'))
+        }
         for (let k of Object.keys(node)) {
             if (k === 'type' || k === 'start' || k === 'end' || k === 'loc' || k === 'range') {
                 continue
@@ -272,35 +282,74 @@ let scanCode = (code) => {
         }
     }
     walk(ast, null, null)
-    return { errArgs, consoles, throws, chkArrs }
+    return { errArgs, consoles, throws, chkArrs, chkFields, chkBars }
 }
 
 
-//EXPRS, 各檔 `new Error(樣板)` 內運算式之清單(釘住: 皆為位置: 索引 i、i - 1、j、len(arr[...] 之索引)、物件之鍵名 period(`resolvePeriods` 之 kp 為物件, 鍵名為位置, V20 之①)、K 線欄名 k(取自固定之 Open/High/Low/Close 清單)、列索引 len(末列或首個 ATR 列)); 新增或消失皆使測試失敗
+//EXPRS, 各檔 `new Error(樣板)` 內運算式之清單(釘住: 皆為位置: 索引 i、物件之鍵名 period(`resolvePeriods` 之 kp 為物件, 鍵名為位置, V20 之①)、chkField 之欄名 at(呼叫站見 FIELDS)); 新增或消失皆使測試失敗
 let EXPRS = {
     'caEma.mjs': ['i'],
-    'calcAdx.mjs': ['i', 'i', 'i - 1', 'i - 1', 'i - 1'],
-    'calcAtr.mjs': ['i', 'i', 'i', 'i - 1', 'len'],
-    'calcAts.mjs': ['i', 'i'],
-    'calcBbpb.mjs': ['i'],
-    'calcCandle.mjs': ['i', 'i', 'i', 'i', 'k'],
-    'calcCvd.mjs': ['i', 'i'],
-    'calcDonchian.mjs': ['j', 'j', 'i'],
-    'calcIchimoku.mjs': ['i', 'j', 'j'],
-    'calcKdj.mjs': ['i', 'i', 'i'],
-    'calcKeltner.mjs': ['i', 'i', 'i - 1', 'i', 'len', 'i'],
-    'calcKlr.mjs': ['i', 'i', 'i', 'i'],
-    'calcMfi.mjs': ['i', 'i', 'i', 'i'],
-    'calcObv.mjs': ['i', 'i - 1', 'i'],
-    'calcRsi.mjs': ['i - 1', 'i'],
-    'calcSupertrend.mjs': ['i', 'i', 'i - 1', 'i'],
-    'calcVortex.mjs': ['i', 'i', 'i - 1', 'i - 1', 'i - 1'],
-    'calcVwap.mjs': ['i', 'i', 'i - 1', 'i', 'i', 'i', 'i'],
     'chkArr.mjs': ['name'], //name: 參數名, 呼叫端一律傳字串字面值(下方〈chkArr 之呼叫站〉逐檔釘住), 不是輸入值(第 899 項)
-    'dataCalibrate.mjs': ['i', 'i', 'i', 'i'], //i: pairs之索引
+    'chkBar.mjs': ['i'],
+    'chkField.mjs': ['i', 'at', 'i', 'at'], //at: 欄名, 呼叫端一律傳字串字面值(下方 FIELDS 逐檔釘住)
+    'dataCalibrate.mjs': ['i', 'i', 'i', 'i', 'i', 'i'], //i: pairs之索引(4)與opt.params之索引(2)
     'dataConvert.mjs': ['i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'ik', 'deal.j', 'deal.j', 'deal.j'], //i: keysIn元素與methods之索引; ik: keysIn元素之索引; deal.j: deals之索引(deal.j為入口檢核時記下之原索引, 不是輸入值)(第795項: 檔名段之檢核改為 wsemi 之 chkPath 之說明字串〔見 ALLOW_ID〕, 原 4 站〔keysIn 元素、method、period 之索引 i、j〕之樣板隨之移除)
     'pickValue.mjs': ['i'],
     'resolvePeriods.mjs': ['period', 'period'],
+}
+
+//FIELDS, 各檔 chkField 之呼叫站(`<索引>|<欄名>`; 欄名為字串字面值): 索引須為該值所在之根(前一根為 i - 1, 末根為 n - 1); 新增或消失皆使測試失敗
+//  calcCandle 首根之欄名為樣板, 其 k 取自固定清單 ['Open', 'High', 'Low', 'Close'](另以原始碼核對)
+let FIELDS = {
+    'calcAdx.mjs': ['i|.High', 'i|.Low', 'i - 1|.Close', 'i - 1|.High', 'i - 1|.Low'],
+    'calcAtr.mjs': ['i|.High', 'i|.Low', 'i - 1|.Close', 'n - 1|.Close'],
+    'calcAts.mjs': ['i|.QuoteAssetVolume', 'i|.NumberOfTrades'],
+    'calcBbpb.mjs': ['i|.Close'],
+    'calcBreakAge.mjs': ['i|.High'],
+    'calcCandle.mjs': [`0|<TemplateLiteral> \`.\${k}\``, 'i|.Open', 'i|.High', 'i|.Low', 'i|.Close'],
+    'calcCvd.mjs': ['i|.Volumn', 'i|.TakerBuyBaseAssetVolume'],
+    'calcDirChange.mjs': ['i|.Close'],
+    'calcDirChangeAdp.mjs': ['i|.High'],
+    'calcDonchian.mjs': ['j|.High', 'j|.Low', 'i|.Close'],
+    'calcDown.mjs': ['i|[key]', 'i|.Volumn'],
+    'calcFlow.mjs': ['i|.Volumn', 'i|.TakerBuyBaseAssetVolume'],
+    'calcIchimoku.mjs': ['j|.High', 'j|.Low', 'i|.Close'],
+    'calcKdj.mjs': ['i|.High', 'i|.Low', 'i|.Close'],
+    'calcKeltner.mjs': ['i|.High', 'i|.Low', 'i - 1|.Close', 'n - 1|.Close'],
+    'calcKlr.mjs': ['i|.Open', 'i|.High', 'i|.Low', 'i|.Close'],
+    'calcLinFit.mjs': ['i|[key]'],
+    'calcMfi.mjs': ['i|.High', 'i|.Low', 'i|.Close', 'i|.Volumn'],
+    'calcMomz.mjs': ['i|[key]'],
+    'calcObv.mjs': ['i|.Close', 'i - 1|.Close', 'i|.Volumn'],
+    'calcOrig.mjs': ['i|[key]'],
+    'calcRangeCover.mjs': ['i|.High', 'i|.Volumn'],
+    'calcRsi.mjs': ['i - 1|.Close', 'i|.Close'],
+    'calcSupertrend.mjs': ['i|.High', 'i|.Low', 'i - 1|.Close', 'n - 1|.Close'],
+    'calcVolx.mjs': ['i|.High'],
+    'calcVortex.mjs': ['i|.High', 'i|.Low', 'i - 1|.Close', 'i - 1|.High', 'i - 1|.Low'],
+    'calcVwap.mjs': ['i|.High', 'i|.Low', 'i - 1|.Close', 'i|.High', 'i|.Low', 'i|.Close', 'i|.Volumn'],
+}
+
+//BARS, 各檔 chkBar 之呼叫站: 讀前一根者另檢第 0 根(不經其後之迴圈); 自有固定訊息之 calc(calcBreakAge 等 9 個)與經 pickValue 取值者不呼叫
+let BARS = {
+    'calcAdx.mjs': ['arr|0', 'arr|i'],
+    'calcAtr.mjs': ['arr|0', 'arr|i'],
+    'calcAts.mjs': ['arr|i'],
+    'calcBbpb.mjs': ['arr|i'],
+    'calcCandle.mjs': ['arr|0', 'arr|i'],
+    'calcCvd.mjs': ['arr|i'],
+    'calcDonchian.mjs': ['arr|j', 'arr|i'],
+    'calcIchimoku.mjs': ['arr|j'],
+    'calcKdj.mjs': ['arr|i'],
+    'calcKeltner.mjs': ['arr|0', 'arr|i'],
+    'calcKlr.mjs': ['arr|i'],
+    'calcMfi.mjs': ['arr|i'],
+    'calcObv.mjs': ['arr|0', 'arr|i'],
+    'calcOrig.mjs': ['arr|i'],
+    'calcRsi.mjs': ['arr|0', 'arr|i'],
+    'calcSupertrend.mjs': ['arr|0', 'arr|i'],
+    'calcVortex.mjs': ['arr|0', 'arr|i'],
+    'calcVwap.mjs': ['arr|0', 'arr|i'],
 }
 
 //ALLOW_ID, `new Error(變數)` 之允許站點(逐檔釘住變數名之清單; 新增或消失皆使測試失敗): dataConvert.mjs 之 chkPart 拋 wsemi 之 chkPath 回傳之說明字串 msg(格式 `invalid <名稱>: must …`, 名稱為位置與索引, 不含輸入值, 跨套件規格 K9、V19、V20; 該變數之來源以下方之 E5 專案測試核對)
@@ -364,6 +413,20 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
             assert.deepStrictEqual(s.chkArrs, [['arr', null], ['vs', 'vs'], ['a', '<Identifier>'], ['b', '<TemplateLiteral>'], ['c', '<CallExpression>']])
         })
 
+        it('chkField、chkBar 呼叫: 欄名之字面值照記, 變數、樣板、呼叫記為其種類與原文(盲點寫法)', function() {
+            let s = scanCode([
+                `chkField(h, i - 1, '.High')`,
+                `chkField(h, i, k)`,
+                `chkField(h, i, \`.\${k}\`)`,
+                `chkField(h, i, f(k))`,
+                `obj.chkField(h, i, k)`,
+                `chkBar(arr, i)`,
+                `chkBar(arr, i - 1)`,
+            ].join('\n'))
+            assert.deepStrictEqual(s.chkFields, ['i - 1|.High', 'i|<Identifier> k', `i|<TemplateLiteral> \`.\${k}\``, 'i|<CallExpression> f(k)'])
+            assert.deepStrictEqual(s.chkBars, ['arr|i', 'arr|i - 1'])
+        })
+
         it('throw: new 以外之對象(變數、呼叫、成員)被分類', function() {
             let s = scanCode('function f() { throw new Error("a") }\nfunction g(e) { throw e }\nfunction h(e) { throw wrap(e) }\nfunction k(e) { throw e.cause }')
             assert.deepStrictEqual(s.throws.map((v) => v.kind), ['New', 'Other:Identifier', 'Other:CallExpression', 'Other:MemberExpression'])
@@ -371,11 +434,11 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
 
     })
 
-    it('掃描範圍: src 內 .mjs 檔 48 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
-        assert.strictEqual(files.length, 48, `掃描檔數(實際 ${files.length})`)
+    it('掃描範圍: src 內 .mjs 檔 53 個、其中含 new Error 者皆已掃到(先驗已知正例再採信空結果)', function() {
+        assert.strictEqual(files.length, 53, `掃描檔數(實際 ${files.length})`)
         assert.ok(scans['chkArr.mjs'].errArgs.length === 1, 'chkArr 應掃到 Error 站點(arr 之固定訊息)')
-        assert.ok(scans['calcAtr.mjs'].errArgs.length >= 4, 'calcAtr 應掃到 Error 站點')
-        assert.deepStrictEqual(scans['calcAtr.mjs'].errArgs.filter((v) => v.kind === 'Template' && v.exprs.length > 0).map((v) => v.exprs[0]), ['i', 'i', 'i - 1', 'len', 'i'])
+        assert.deepStrictEqual(scans['chkField.mjs'].errArgs, [{ kind: 'Template', exprs: ['i', 'at'] }, { kind: 'Template', exprs: ['i', 'at'] }], 'chkField 應掃到兩個 Error 站點')
+        assert.deepStrictEqual(scans['calcAtr.mjs'].chkFields, ['i|.High', 'i|.Low', 'i - 1|.Close', 'n - 1|.Close'], 'calcAtr 應掃到 chkField 之呼叫站')
         assert.ok(scans['dataConvert.mjs'].errArgs.length >= 10)
     })
 
@@ -398,6 +461,25 @@ describe('src 之原始碼掃描(排程第 694 項件 1、2)', function() {
         exp['dataCalibrate.mjs'] = [['arrSrc', 'arrSrc'], ['arrRef', 'arrRef'], ['pairs', 'pairs']]
         assert.strictEqual(Object.keys(exp).length, 35, 'calc 31 個 + helper 4 檔')
         assert.deepStrictEqual(got, exp)
+    })
+
+    it('E6 chkField、chkBar 之呼叫站逐檔釘住(索引為該值所在之根; 欄名為字串字面值)', function() {
+        let gotF = {}
+        let gotB = {}
+        files.forEach((f) => {
+            if (scans[f].chkFields.length > 0) {
+                gotF[f] = scans[f].chkFields
+            }
+            if (scans[f].chkBars.length > 0) {
+                gotB[f] = scans[f].chkBars
+            }
+        })
+        assert.deepStrictEqual(gotF, FIELDS)
+        assert.deepStrictEqual(gotB, BARS)
+        let code = fs.readFileSync(path.join(rootSrc, 'calcCandle.mjs'), 'utf8')
+        assert.ok(/for \(let k of \[kOpen, kHigh, kLow, kClose\]\) \{\r?\n\s+chkField\(arr\[0\]\[k\], 0, /.test(code), 'calcCandle 首根之欄名取自固定清單')
+        let consts = [...code.matchAll(/let k(Open|High|Low|Close) = '(\w+)'/g)].map((m) => [m[1], m[2]])
+        assert.deepStrictEqual(consts, [['Open', 'Open'], ['High', 'High'], ['Low', 'Low'], ['Close', 'Close']], '固定清單之各欄名為常數')
     })
 
     it('E4 src 內無 console 之使用(含別名、解構、括號存取; 註解與 JSDoc 範例不計)', function() {
