@@ -146,6 +146,40 @@ describe('視窗和與資料起點無關', function() {
         assert.equal(over[0].OBVdiv, 1)
     })
 
+    it('W3 calcObv: 截至該根之累積量皆為0者(收盤全程不變, 或沒有成交)OBVdiv為0且不逐根重掃視窗, 其後始有漲跌者照常判定', async function() {
+        //每根重掃視窗者, 每根取絕對值len次: 以計數量測, 不以耗時斷言(calcObv於第一個await之前即算完, 故呼叫後立即還原)
+        let countAbs = async (arr, len) => {
+            let { abs } = Math
+            let n = 0
+            Math.abs = (v) => {
+                n++
+                return abs(v)
+            }
+            let p = null
+            try {
+                p = wdt.calcObv(arr, 'Close', { kp: { x: len } })
+            }
+            finally {
+                Math.abs = abs
+            }
+            return { n, vs: (await p)[0].vs }
+        }
+        let len = 500
+        let mk = (n, fnClose, fnVol) => Array.from({ length: n }, (_, i) => ({ time: `t${i}`, Close: fnClose(i), Volumn: fnVol(i) }))
+        for (let [tag, arr] of [['收盤不變', mk(3000, () => 100, (i) => 1 + i)], ['沒有成交', mk(3000, (i) => 100 + i, () => 0)]]) {
+            let { n, vs } = await countAbs(arr, len)
+            assert.equal(vs.length, 2500, tag)
+            assert.ok(vs.every((v) => v.OBVnorm === 0 && v.OBVslope === 0 && v.OBVdiv === 0), tag)
+            assert.ok(n > 0 && n <= 10 * arr.length, `${tag}: 取絕對值 ${n} 次, 每根至多10次`)
+        }
+        //第1999根起始有一次上漲(量5): 含該根之視窗為同向1, 其前為0; 視窗離開該根後, 收盤與len根前相同而為0
+        let { vs } = await countAbs(mk(3000, (i) => (i < 1999 ? 100 : 101), () => 5), len)
+        vs.forEach((v, k) => {
+            let i = len + k
+            assert.equal(v.OBVdiv, i >= 1999 && i < 1999 + len ? 1 : 0, `第 ${i} 根`)
+        })
+    })
+
     it('W4 有雜訊之前段後接無成交且價格不變之段: 視窗全在該段內者取定義之替代值(atsRatio 1、vwapDist與vwapDistATR 0、VIplus與VIminus 0、BBpctB 0.5與BBwidth 0)', async function() {
         let exps = {
             calcAts: { atsRatio: 1, atsChange: 0 },

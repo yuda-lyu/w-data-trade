@@ -36,6 +36,7 @@ import calcVec from './calcVec.mjs'
 import calcVolx from './calcVolx.mjs'
 import calcVortex from './calcVortex.mjs'
 import calcVwap from './calcVwap.mjs'
+import outputVersions from './outputVersions.mjs'
 
 
 let r = {
@@ -77,6 +78,7 @@ let r = {
     calcVolx,
     calcVortex,
     calcVwap,
+    outputVersions, //各函數之輸出版本(物件, 非函數)
 }
 
 

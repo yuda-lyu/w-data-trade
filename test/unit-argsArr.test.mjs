@@ -195,7 +195,7 @@ describe('匯出 helper 之陣列參數為同一判準與訊息(排程第 899 �
 
     //本案只釘住 helper 全集(新增者轉紅, 須逐一判其參數); 下列 SITES 所涵蓋者為已判定有陣列參數之七站, 源碼之呼叫站另由 unit-errMsg 之〈chkArr 之呼叫站〉釘住
     it('H1 站點全集: 聚合匯出中非 calc 之 helper 恰為這 7 個', function() {
-        let helpers = Object.keys(wdt).filter((k) => !/^calc[A-Z]/.test(k)).sort()
+        let helpers = Object.keys(wdt).filter((k) => !/^calc[A-Z]/.test(k) && k !== 'outputVersions').sort() //outputVersions為物件而非函數, 無參數可判
         assert.deepStrictEqual(helpers, ['caEma', 'dataCalibrate', 'dataConvert', 'diviProt', 'periodInfo', 'pickValue', 'resolvePeriods'])
     })
 

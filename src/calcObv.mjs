@@ -172,8 +172,12 @@ let calcObv = (() => {
 
             //OBVdiv: OBV方向 vs 價格方向, 1=同向, -1=背離, 0=無方向
             //  兩累積值之差含累積之捨入誤差, 近0時取號不可靠(量互相抵銷者應為0); 此時改以視窗內之帶號量判定, 只取決於視窗內之值
+            //  截至該根之|OBV|最大值為0者, 各根之帶號量皆為0, 方向即為0, 不掃視窗(否則收盤全程不變之資料每根皆須重掃)
             let obvNet = obvs[i] - obvPast
-            let obvDir = Math.abs(obvNet) <= 4 * len * len * Number.EPSILON * obvMaxs[i] ? dirOfWindow(svs, i - len + 1, i) : Math.sign(obvNet)
+            let obvDir = 0
+            if (obvMaxs[i] > 0) {
+                obvDir = Math.abs(obvNet) <= 4 * len * len * Number.EPSILON * obvMaxs[i] ? dirOfWindow(svs, i - len + 1, i) : Math.sign(obvNet)
+            }
             let priceDir = Math.sign(arr[i][kClose] - arr[i - len][kClose])
             let OBVdiv = 0
             if (obvDir !== 0 && priceDir !== 0) {

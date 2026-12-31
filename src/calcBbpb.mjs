@@ -15,7 +15,7 @@ import finRow from './finRow.mjs'
  *
  * Middle=SMA(Close,len)，Sigma為母體標準差(視窗內各根Close全部相同者恰為0，與其前之資料無關)，Upper/Lower=Middle±opt.k*Sigma(opt.k預設2)
  * BBpctB=(Close-Lower)/(Upper-Lower)，通道寬度為0時回0.5；BBwidth=(Upper-Lower)/Middle，Middle為0時回0；BBwidthChange為與前一筆BBwidth之差，首筆回0
- * BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母為(Middle-opt.subMid)取opt.powMid次方後加opt.plusMid，分子為通道寬度加opt.plusBandWidth，供分母易趨近0之情境(如以指數OHLC計算)使用；分子或分母不是有限數值(如(Middle-opt.subMid)為0而opt.powMid小於0)時BBwidthMod為null，BBwidthChangeMod於當筆或前一筆之BBwidthMod為null時亦為null，首筆仍為0
+ * BBwidthMod、BBwidthChangeMod為以diviProt保護分母之修正版本，分母為(Middle-opt.subMid)取opt.powMid次方後加opt.plusMid，分子為通道寬度加opt.plusBandWidth，供分母易趨近0之情境(如以指數OHLC計算)使用；分子或分母不是有限數值(如(Middle-opt.subMid)為0而opt.powMid小於0)時BBwidthMod為null，BBwidthChangeMod於當筆或前一筆之BBwidthMod為null時，或兩者之差不是有限數值時為null，首筆仍為0
  * 第一筆對應輸入索引len-1，資料筆數n小於len時該期vs回空陣列
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcBbpb.test.mjs Github}
@@ -195,8 +195,8 @@ let calcBbpb = (() => {
                 BBwidthChangeMod,
             }
 
-            //check, 中線極小而商溢位者為null
-            if (!Number.isFinite(BBpctB + BBwidth + BBwidthChange)) {
+            //check, 中線極小而商溢位者, 及兩筆極大之BBwidthMod相減而溢位者為null(BBwidthChangeMod為null者於加總時當成0, 不影響判斷)
+            if (!Number.isFinite(BBpctB + BBwidth + BBwidthChange + BBwidthChangeMod)) {
                 finRow(r)
             }
 

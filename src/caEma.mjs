@@ -21,7 +21,7 @@ import NORM_BASES from './normBases.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-caEma.test.mjs Github}
  * @function
- * @param {Array} vs 輸入數值序列(必須參數，須為陣列，否則throw `invalid vs: must be an array`；空陣列為無資料，回傳空陣列)，各元素為{time,value}；value須為有效數字(數值或數字字串)，否則throw `invalid vs[i].value: must be a finite number`
+ * @param {Array} vs 輸入數值序列(必須參數，須為陣列，否則throw `invalid vs: must be an array`；空陣列為無資料，回傳空陣列)，各元素為{time,value}；value須為有效數字(數值或數字字串)，否則throw `invalid vs[i].value: must be a finite number`；其絕對值大於1e100者throw `invalid vs[i].value: must be a number with an absolute value of at most 1e100`(使首筆之和與其後之差不溢位)
  * @param {Number|String} len 輸入計算所用之期數(K線根數)，須為正整數(數值或數字字串，數字字串轉為數值使用)，否則throw `invalid len: must be a positive integer`(含0、負數、非整數、Infinity、NaN、包裝物件)
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)throw `invalid opt: must be a readable object`(因本函數讀取嚴格鍵opt.normBase)
  * @param {Boolean} [opt.norm=false] 輸入是否將param改為(EMA-現值)/現值布林值，預設false；只收true與false(不收1、0、'true'、'y'等)，非預期之輸入視為未給而改用預設，opt.debug恰為true時警告一次(固定詞彙、不含傳入之值，出口為opt.funLog或console.warn)
@@ -80,7 +80,11 @@ let caEma = (vs, len, opt = {}) => {
         if (!isenum(x)) {
             throw new Error(`invalid vs[${i}].value: must be a finite number`)
         }
-        return Number(x)
+        x = Number(x)
+        if (Math.abs(x) > 1e100) { //上限同K線欄位(chkField): 首筆之和(前len筆相加)與均值減現值皆不溢位
+            throw new Error(`invalid vs[${i}].value: must be a number with an absolute value of at most 1e100`)
+        }
+        return x
     })
 
     //smoothing factor

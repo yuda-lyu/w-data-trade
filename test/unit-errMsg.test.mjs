@@ -288,7 +288,7 @@ let scanCode = (code) => {
 
 //EXPRS, 各檔 `new Error(樣板)` 內運算式之清單(釘住: 皆為位置: 索引 i、物件之鍵名 period(`resolvePeriods` 之 kp 為物件, 鍵名為位置, V20 之①)、chkField 之欄名 at(呼叫站見 FIELDS)); 新增或消失皆使測試失敗
 let EXPRS = {
-    'caEma.mjs': ['i'],
+    'caEma.mjs': ['i', 'i'],
     'chkArr.mjs': ['name'], //name: 參數名, 呼叫端一律傳字串字面值(下方〈chkArr 之呼叫站〉逐檔釘住), 不是輸入值(第 899 項)
     'chkBar.mjs': ['i'],
     'chkField.mjs': ['i', 'at', 'i', 'at'], //at: 欄名, 呼叫端一律傳字串字面值(下方 FIELDS 逐檔釘住)

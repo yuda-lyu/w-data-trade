@@ -285,6 +285,26 @@ describe('K線欄位之值域: 全部calc', function() {
             assert.ok(Number.isFinite(vw[0].vwapDistATR))
         })
 
+        it('手算例: calcBbpb、calcDonchian之兩筆極大之寬度比值相減而溢位者, 該差分欄為null, 其餘欄位照常, 其後一筆以前一筆之比值(非null)照常相減', async function() {
+            //中線即Close(len為1), 分母為Close-1.5, 分子為1.7e308(通道寬度為0): 比值依序為 -1.7e308、1.7e308、1.7e308、-1.7e308、-1.7e308÷1.25
+            let q = 1.7e308
+            let arr = [0.5, 2.5, 2.5, 0.5, 0.25].map((c, i) => ({ time: `t${i}`, High: c, Low: c, Close: c }))
+            let mods = [-q, q, q, -q, -q / 1.25]
+            let chgs = [0, null, 0, null, q - q / 1.25]
+            let opt = { kp: { x: 1 }, subMid: 1.5, plusBandWidth: q }
+            let b = (await wdt.calcBbpb(arr, 'Close', opt))[0].vs
+            assert.deepEqual(b, arr.map((v, i) => ({ time: v.time, BBpctB: 0.5, BBwidth: 0, BBwidthChange: 0, BBwidthMod: mods[i], BBwidthChangeMod: chgs[i] })))
+            let d = (await wdt.calcDonchian(arr, 'Close', opt))[0].vs
+            assert.deepEqual(d, arr.map((v, i) => ({ time: v.time, dcPctB: 0.5, dcWidth: 0, dcWidthChange: 0, dcWidthMod: mods[i], dcWidthChangeMod: chgs[i] })))
+            //視窗不含當根: 第2根之視窗為第1根(通道寬5e-324、中線0), dcPctB之商與差分皆溢位, 兩欄皆為null
+            let bars = [[2, 2, 2], [5e-324, 0, 0], [1, 1, 1]].map(([h, l, c], i) => ({ time: `t${i}`, High: h, Low: l, Close: c }))
+            let e = (await wdt.calcDonchian(bars, 'Close', { kp: { x: 1 }, excludeCurrent: true, subMid: 1, plusBandWidth: q }))[0].vs
+            assert.deepEqual(e, [
+                { time: 't1', dcPctB: 0.5, dcWidth: 0, dcWidthChange: 0, dcWidthMod: q, dcWidthChangeMod: 0 },
+                { time: 't2', dcPctB: null, dcWidth: 0, dcWidthChange: 0, dcWidthMod: -q, dcWidthChangeMod: null },
+            ])
+        })
+
         it('calcFlow、calcDown: 量為界限值者不溢位(原以1e308之量得±Infinity或NaN), 大於界限者拒', async function() {
             let bars = (v) => Array.from({ length: 4 }, (_, i) => ({ time: `t${i}`, Close: 120 - 10 * i, Volumn: v, TakerBuyBaseAssetVolume: v }))
             for (let [name, opt] of [['calcFlow', { scaleWin: 1, scaleMin: 1, kp: { x: 1 } }], ['calcDown', { volLen: 2, kp: { x: 2 } }]]) {

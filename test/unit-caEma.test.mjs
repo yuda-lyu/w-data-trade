@@ -250,6 +250,26 @@ describe('caEma', function() {
             assert.throws(() => caEma([{ time: 't0', value: 1 }, { time: 't1', value: 2 }, undefined], 2), { message: 'invalid vs[2].value: must be a finite number' })
         })
 
+        it('絕對值大於 1e100 者 throw 固定訊息(正負、數值與數字字串、種子段與遞迴段); 恰為 1e100 者照收, 各欄皆為有限數', function() {
+            let msg = (i) => `invalid vs[${i}].value: must be a number with an absolute value of at most 1e100`
+            for (let bad of [1.0000000000000002e100, 1e101, 1.7e308, Number.MAX_VALUE]) {
+                for (let v of [bad, -bad, String(bad)]) {
+                    for (let i of [0, 1, 2, 4]) {
+                        let vs = toVs(genTimes(5), [1, 2, 3, 4, 5])
+                        vs[i].value = v
+                        assert.throws(() => caEma(vs, 2), { message: msg(i) })
+                    }
+                }
+            }
+            for (let opt of [undefined, { norm: true }, { norm: true, normBase: 'meanAbs' }]) {
+                for (let r of caEma(toVs(genTimes(6), [1e100, 1e100, -1e100, 1e100, '-1e100', 0]), 2, opt)) {
+                    for (let k of Object.keys(r).filter((k) => k !== 'time')) {
+                        assert.ok(Number.isFinite(r[k]), `${k}: ${r[k]}`)
+                    }
+                }
+            }
+        })
+
         it('筆數不足 len 者不讀取元素: 含缺值仍回傳空陣列; len 與 opt 之檢核先於元素', function() {
             assert.deepStrictEqual(caEma([{ time: 't0', value: null }], 2), [])
             let vs = toVs(genTimes(3), [1, null, 3])

@@ -345,6 +345,33 @@ A missing value is everything that is not a valid number as judged by `isenum` o
 - **`dataConvert`, output file names**: names are compared with every character in lower case instead of upper case (a character whose lower case has another length is kept), which has no miss against the file names of Windows: `ᾳ` and `ᾼ` are now equal and rejected (before, the second file replaced the first one), and `ς` is no longer equal to `σ`. A few characters that Windows keeps apart, such as `ß` and `ẞ`, are equal here and rejected.
 - All other output for valid input is unchanged, bit for bit.
 
+#### Breaking changes: BBwidthChangeMod and dcWidthChangeMod (versions later than 1.0.115)
+- **`calcBbpb` and `calcDonchian`**: `BBwidthChangeMod` and `dcWidthChangeMod` are also `null` when the difference of the two ratios is too large for a number. This needs two ratios of opposite sign near the largest number (about 1.8e308), which only an extreme `opt.plusBandWidth` (or `opt.k` of `calcBbpb`) can give; with ordinary options it does not happen. The other fields of the row are given as usual, and the next row is still compared with the ratio of this row.
+- **`caEma`**: a `value` with an absolute value larger than 1e100 throws `invalid vs[i].value: must be a number with an absolute value of at most 1e100`, the same limit as the fields of a candle. The functions of this package that use `caEma` never give it such a value.
+- All other output for valid input is unchanged, bit for bit.
+
+#### Output version of each function: outputVersions
+`outputVersions` is a frozen object with one key for every function that this package exports; each value is a positive integer. The value of a function is increased by 1 when the same input and options give a different result: another number (`-0` and `0` are different), more or fewer fields, another order of the keys, or a rejection instead of a result. It never decreases. It stays the same when only a message, the speed or the documentation changes, when a new option does not change the result of calls without it, and when an input that was rejected now gives a result.
+
+Use it when you store results: save the values of the functions you used together with the data, and compare them when you read the data back. Calculate again when a value is different. Data without such a record are of unknown origin, so calculate them again too.
+```alias
+import wdt from 'w-data-trade'
+
+let names = ['calcRsi', 'dataConvert'] //the functions that the stored data depend on
+let pickVersions = () => Object.fromEntries(names.map((k) => [k, wdt.outputVersions[k]]))
+
+//save
+let saved = { versions: pickVersions(), data: [] }
+
+//read back
+let now = pickVersions()
+let isUsable = names.every((k) => saved.versions && saved.versions[k] === now[k])
+console.log(isUsable)
+// => true
+```
+- List every function that the data depend on. `dataConvert` calls the functions in its `kp`, and its own value does not change when one of them changes, so save the values of those functions as well.
+- Input data, options and your own functions are not covered; keep track of them yourself.
+
 #### dataConvert: per-period normalization constants and period statistics:
 `deal.nm.byPeriod` (optional) gives each period its own `avg` and `std`; the returned rows also carry quantiles and per-period statistics.
 ```alias

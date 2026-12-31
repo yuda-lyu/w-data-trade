@@ -25,6 +25,7 @@ import fsWriteTextAtomic from 'wsemi/src/fsWriteTextAtomic.mjs'
 import chkFsResult from 'wsemi/src/chkFsResult.mjs'
 import chkPath from 'wsemi/src/chkPath.mjs'
 import isPathInside from 'wsemi/src/isPathInside.mjs'
+import foldFileName from 'wsemi/src/foldFileName.mjs'
 import arrAverage from 'w-statistic/src/arrAverage.mjs'
 import arrStd from 'w-statistic/src/arrStd.mjs'
 import { INTERVAL_SEC_BASE, readIntervalSec } from './resolvePeriods.mjs'
@@ -32,7 +33,6 @@ import snapOpt from './snapOpt.mjs'
 import hasField from './hasField.mjs'
 import hasOutKey from './hasOutKey.mjs'
 import isPeriodResults from './isPeriodResults.mjs'
-import foldName from './foldName.mjs'
 import calcOrig from './calcOrig.mjs'
 import { KEY_CALCS, calcLabels } from './builtinCalcs.mjs'
 
@@ -467,12 +467,12 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
     //isDeal, 某deal是否處理某keyIn(有指定deal.keyIn者須相符)
     let isDeal = (deal, keyIn) => !isestr(deal.keyIn) || deal.keyIn === keyIn
 
-    //labelsOf, 某method之各期別標籤(經foldName折疊大小寫, 每個method至多取一次); 無從得知者為null(見calcLabels)
+    //labelsOf, 某method之各期別標籤(經foldFileName折疊大小寫, 每個method至多取一次); 無從得知者為null(見calcLabels)
     let labels = new Map()
     let labelsOf = async (plan) => {
         if (!labels.has(plan)) {
             let ps = await calcLabels(kp[plan.method], plan.om)
-            labels.set(plan, ps === null ? null : map(ps, (p) => foldName(p)))
+            labels.set(plan, ps === null ? null : map(ps, (p) => foldFileName(p)))
         }
         return labels.get(plan)
     }
@@ -494,7 +494,7 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
         for (let keyIn of uniq(keysIn)) {
             for (let [i, plan] of plans.entries()) {
                 for (let deal of filter(plan.deals, (deal) => isDeal(deal, keyIn))) {
-                    let key = foldName(outName(keyIn, deal.keyOut, plan.method))
+                    let key = foldFileName(outName(keyIn, deal.keyOut, plan.method))
                     let cur = { keyIn, plan }
                     let prevs = outs.get(key) || []
                     for (let prev of prevs) { //須與先前之每一個比對, 不可只比最近一個
@@ -632,7 +632,7 @@ let dataConvert = async (name, symbol, interval, cointpe, keyKind, methods, arrO
                     let id = JSON.stringify([keyIn, i, deal.j])
                     let own = new Set() //本deal於本次結果內已出現之檔名
                     each(rrs, (v) => {
-                        let key = foldName(`${outName(keyIn, deal.keyOut, method)}_${periodTags.get(v).name}`)
+                        let key = foldFileName(`${outName(keyIn, deal.keyOut, method)}_${periodTags.get(v).name}`)
                         if (own.has(key) || (outFiles.has(key) && outFiles.get(key) !== id)) {
                             throw new Error(`invalid methods[${i}].deals[${deal.j}]: must have a unique output file name (case-insensitive)`)
                         }

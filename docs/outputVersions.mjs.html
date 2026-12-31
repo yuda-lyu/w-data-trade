@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+    <meta charset="utf-8">
+    <title>outputVersions.mjs - Documentation</title>
+    
+    
+    <script src="scripts/prettify/prettify.js"></script>
+    <script src="scripts/prettify/lang-css.js"></script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc.css">
+    <script src="scripts/nav.js" defer></script>
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+
+<input type="checkbox" id="nav-trigger" class="nav-trigger" />
+<label for="nav-trigger" class="navicon-button x">
+  <div class="navicon"></div>
+</label>
+
+<label for="nav-trigger" class="overlay"></label>
+
+<nav >
+    
+    
+    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#caEma">caEma</a></li><li><a href="global.html#calcAdx">calcAdx</a></li><li><a href="global.html#calcAtr">calcAtr</a></li><li><a href="global.html#calcAts">calcAts</a></li><li><a href="global.html#calcBbpb">calcBbpb</a></li><li><a href="global.html#calcBreakAge">calcBreakAge</a></li><li><a href="global.html#calcCandle">calcCandle</a></li><li><a href="global.html#calcCvd">calcCvd</a></li><li><a href="global.html#calcDirChange">calcDirChange</a></li><li><a href="global.html#calcDirChangeAdp">calcDirChangeAdp</a></li><li><a href="global.html#calcDonchian">calcDonchian</a></li><li><a href="global.html#calcDown">calcDown</a></li><li><a href="global.html#calcEma">calcEma</a></li><li><a href="global.html#calcFlow">calcFlow</a></li><li><a href="global.html#calcIchimoku">calcIchimoku</a></li><li><a href="global.html#calcKdj">calcKdj</a></li><li><a href="global.html#calcKeltner">calcKeltner</a></li><li><a href="global.html#calcKlr">calcKlr</a></li><li><a href="global.html#calcLinFit">calcLinFit</a></li><li><a href="global.html#calcMa">calcMa</a></li><li><a href="global.html#calcMacd">calcMacd</a></li><li><a href="global.html#calcMfi">calcMfi</a></li><li><a href="global.html#calcMomz">calcMomz</a></li><li><a href="global.html#calcObv">calcObv</a></li><li><a href="global.html#calcOrig">calcOrig</a></li><li><a href="global.html#calcRangeCover">calcRangeCover</a></li><li><a href="global.html#calcRsi">calcRsi</a></li><li><a href="global.html#calcSupertrend">calcSupertrend</a></li><li><a href="global.html#calcVec">calcVec</a></li><li><a href="global.html#calcVolx">calcVolx</a></li><li><a href="global.html#calcVortex">calcVortex</a></li><li><a href="global.html#calcVwap">calcVwap</a></li><li><a href="global.html#chkIntervalSec">chkIntervalSec</a></li><li><a href="global.html#dataCalibrate">dataCalibrate</a></li><li><a href="global.html#dataConvert">dataConvert</a></li><li><a href="global.html#diviProt">diviProt</a></li><li><a href="global.html#outputVersions">outputVersions</a></li><li><a href="global.html#periodInfo">periodInfo</a></li><li><a href="global.html#pickValue">pickValue</a></li><li><a href="global.html#readIntervalSec">readIntervalSec</a></li><li><a href="global.html#resolvePeriods">resolvePeriods</a></li><li><a href="global.html#spanLabelOf">spanLabelOf</a></li><li><a href="global.html#spanSecOf">spanSecOf</a></li></ul>
+    
+</nav>
+
+<div id="main">
+    
+    <h1 class="page-title">outputVersions.mjs</h1>
+    
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>//outputVersions, 各公開函數之輸出版本; 鍵為聚合匯出(WDataTrade.mjs)之全部函數, 沒有不列者
+//何時加1(以同一輸入、同一選項比較新舊兩版之結果; 值只增不減, 不隨套件版號歸零):
+//  原本得出結果, 而新版之結果不同(含多欄或少欄、鍵序、-0與0)  -> 加1
+//  原本得出結果, 而新版改為拒絕  -> 加1
+//  原本拒絕, 而新版改為得出結果  -> 不加
+//  只改訊息文字、效能或文件  -> 不加
+//  新增選項, 而未給該選項者結果不變  -> 不加
+//  只有另一個函數改變, 而本函數以固定輸入所得之結果不變  -> 不加
+//改src後之步驟: 執行node test/tools/genOutputSnap.mjs; 列出之函數為刻意改變者於此加1後再執行一次, 非刻意者還原src之改動
+
+
+/**
+ * 各公開函數之輸出版本
+ *
+ * 鍵為本套件聚合匯出之函數名，值為正整數；同一輸入與選項之計算結果改變(含欄位增減、鍵序、-0與0之別，以及由得出結果改為拒絕)時，該函數之值加1，值只增不減
+ * 只改錯誤訊息、效能或文件，新增選項而未給者結果不變，以及原本拒絕之輸入改為得出結果者，值不變
+ * 用途：儲存計算結果時一併記下所用函數之值，讀取時與現值不同者即須重新計算；沒有紀錄者視為不明，亦須重新計算
+ * dataConvert之值不含kp內各計算函數之改變，須另記所用之各計算函數之值
+ * 物件已凍結，不可改寫
+ *
+ * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-outputVersions.test.mjs Github}
+ * @constant
+ * @type {Object}
+ * @example
+ *
+ * console.log(outputVersions.calcRsi)
+ * // => 1
+ *
+ * console.log(Object.isFrozen(outputVersions))
+ * // => true
+ *
+ * //儲存時記下所用函數之輸出版本, 讀取時不同者(含沒有紀錄者)重新計算
+ * let saved = { versions: { calcRsi: outputVersions.calcRsi }, data: [] }
+ * let isUsable = (names) => names.every((k) => saved.versions[k] === outputVersions[k])
+ * console.log(isUsable(['calcRsi']), isUsable(['calcRsi', 'calcMacd']))
+ * // => true false
+ *
+ */
+let outputVersions = Object.freeze({
+    dataConvert: 1,
+    dataCalibrate: 1,
+    pickValue: 1,
+    diviProt: 1,
+    resolvePeriods: 1,
+    periodInfo: 1,
+    caEma: 1,
+    calcAdx: 1,
+    calcAtr: 1,
+    calcAts: 1,
+    calcBbpb: 1,
+    calcBreakAge: 1,
+    calcCandle: 1,
+    calcCvd: 1,
+    calcDirChange: 1,
+    calcDirChangeAdp: 1,
+    calcDonchian: 1,
+    calcDown: 1,
+    calcEma: 1,
+    calcFlow: 1,
+    calcIchimoku: 1,
+    calcKdj: 1,
+    calcKeltner: 1,
+    calcKlr: 1,
+    calcLinFit: 1,
+    calcMa: 1,
+    calcMacd: 1,
+    calcMfi: 1,
+    calcMomz: 1,
+    calcObv: 1,
+    calcOrig: 1,
+    calcRangeCover: 1,
+    calcRsi: 1,
+    calcSupertrend: 1,
+    calcVec: 1,
+    calcVolx: 1,
+    calcVortex: 1,
+    calcVwap: 1,
+})
+
+
+export default outputVersions
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+    
+    
+</div>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Jan 01 2027 01:30:20 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+</footer>
+
+<script>prettyPrint();</script>
+<script src="scripts/polyfill.js"></script>
+<script src="scripts/linenumber.js"></script>
+
+
+
+</body>
+</html>

@@ -6,6 +6,7 @@ import { resolvePeriodsBy, KP_RULE_INT, eachPeriod } from './resolvePeriods.mjs'
 import chkArr from './chkArr.mjs'
 import chkBar from './chkBar.mjs'
 import chkField from './chkField.mjs'
+import finRow from './finRow.mjs'
 
 
 /**
@@ -15,7 +16,7 @@ import chkField from './chkField.mjs'
  * opt.excludeCurrent=false(預設)時，視窗為[i-len+1,i]含當前根，第1筆對應輸入之第len根(index len-1)；
  * 為true時視窗為[i-len,i-1]不含當前根，第1筆對應輸入之第len+1根(index len)
  * 其後皆逐根對齊至最後一根
- * dcWidthMod之分子或分母不是有限數值(如(mid-opt.subMid)為0而opt.powMid小於0)時為null，dcWidthChangeMod於當筆或前一筆之dcWidthMod為null時亦為null，首筆仍為0
+ * dcWidthMod之分子或分母不是有限數值(如(mid-opt.subMid)為0而opt.powMid小於0)時為null，dcWidthChangeMod於當筆或前一筆之dcWidthMod為null時，或兩者之差不是有限數值時為null，首筆仍為0
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcDonchian.test.mjs Github}
  * @function
@@ -208,9 +209,9 @@ let calcDonchian = (() => {
                 dcWidthChangeMod,
             }
 
-            //check, 視窗不含當根而通道極窄時商可溢位, 為null
-            if (!Number.isFinite(dcPctB)) {
-                r.dcPctB = null
+            //check, 視窗不含當根而通道極窄時dcPctB可溢位, 兩筆極大之dcWidthMod相減亦可溢位, 為null(dcWidthChangeMod為null者於加總時當成0, 不影響判斷)
+            if (!Number.isFinite(dcPctB + dcWidthChangeMod)) {
+                finRow(r)
             }
 
             //push

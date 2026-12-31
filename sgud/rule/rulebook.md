@@ -21,6 +21,7 @@
 | 逐根迴圈之取值:`src` 內 lodash `get` 之路徑不得執行時組出字串(Gitea #389) | R-PERF-01 | §12 |
 | 缺值、輸出鍵、輸出檔名與候選失敗:缺值不當成 0(站點全集;含 `caEma` 拒絕、`diviProt` 回 `null`)、`keyOut` 須為結果列之鍵、輸出檔名不得重複、校正之候選失敗不得默默變成不採納、`pickValue` 略過沒有 `time` 之列、`diviProt` 之 `null` 不得再參與運算、`keysIn` 拼錯、檢核以單次 calc 為單位 | R-MIS-01～R-MIS-10 | §13 |
 | 數值範圍與視窗和:逐根欄位之絕對值不大於 1e100、輸出為有限數或 `null`、視窗和只取決於視窗內之值、各期共用逐根量、首筆與根數之門檻 | R-NUM-01～R-NUM-05 | §14 |
+| 各函數之輸出版本 `outputVersions`:何時加 1、改 `src` 後之步驟、輸出紀錄與守門測試、升級 Node 後之處置 | R-VER-01 | §15 |
 
 ## 分冊索引
 
@@ -41,3 +42,4 @@
 | `rulebook_rangecover_weight.md` | `calcRangeCover` 之權重 `opt.weight` | R-RCV-10(原 §11) |
 | `rulebook_io.md` | 寫檔與寫出目標(R-IO)、逐根迴圈之取值(R-PERF)、缺值與輸出鍵(R-MIS) | §6 寫檔與寫出目標、§12 逐根迴圈之取值、§13 缺值、輸出鍵、輸出檔名與候選失敗 |
 | `rulebook_numeric.md` | 數值範圍與視窗和(R-NUM) | §14 數值範圍、非有限輸出與視窗和(R-NUM-01～R-NUM-05) |
+| `rulebook_version.md` | 各函數之輸出版本 `outputVersions`、輸出紀錄與守門測試(R-VER) | §15 各函數之輸出版本(R-VER-01) |

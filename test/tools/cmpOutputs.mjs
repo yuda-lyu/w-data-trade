@@ -105,6 +105,24 @@ let genArr = (n, seed, kind) => {
 }
 
 
+//holeArr, 含缺值之K線(由有效之K線導出): 每9根有1根之一欄為缺值, 欄與缺法(沒有該欄、null、空字串、NaN、文字)依序輪替; part: price為價格欄, vol為量類欄
+let HOLES = {
+    price: [['Close', undefined], ['High', null], ['Low', ''], ['Open', NaN], ['Close', 'x']],
+    vol: [['Volumn', undefined], ['QuoteAssetVolume', null], ['TakerBuyBaseAssetVolume', ''], ['NumberOfTrades', NaN], ['Volumn', 'x']],
+}
+let holeArr = (arr, part) => arr.map((v, i) => {
+    if (i % 9 !== 4) {
+        return v
+    }
+    let [k, bad] = HOLES[part][Math.floor(i / 9) % HOLES[part].length]
+    let r = { ...v, [k]: bad }
+    if (bad === undefined) {
+        delete r[k]
+    }
+    return r
+})
+
+
 //loadSrc, 載入一份src(聚合匯出); 每次以不同之網址查詢字串載入, 不取用先前之模組快取
 let nLoad = 0
 let loadSrc = async (fdSrc) => {
@@ -194,22 +212,43 @@ let KPS = {
 }
 
 
-//genCells, 全部格: { id, run }, run(m, fd)以該份src之聚合匯出m執行(fd為空之輸出夾)
+//optLabel, 選項於格名之寫法: 未給為default, 自訂週期表只寫kp(內容見KPS、kpPeriods), 其餘為鍵=值
+let optLabel = (opt) => (opt === undefined ? 'default' : Object.entries(opt).map(([k, v]) => (k === 'kp' ? k : `${k}=${JSON.stringify(v).replace(/"/g, '\'')}`)).join(','))
+
+
+//fixCalc, dataConvert所呼叫之計算函數之固定替身(不取自src): 兩期, 各列為該欄之值減前len根之值, 任一為缺值者為null
+let fixCalc = (keyOut) => async (arr, key, om) => Object.entries({ '12hr': 3, '1day': 6 }).map(([period, len]) => ({
+    period,
+    len,
+    vs: arr.slice(len).map((v, i) => {
+        let d = typeof v[key] === 'number' && typeof arr[i][key] === 'number' ? (v[key] - arr[i][key]) * (om.norm ? 0.01 : 1) : NaN
+        return { time: v.time, [keyOut]: Number.isFinite(d) ? d : null }
+    }),
+}))
+
+
+//genCells, 全部格: { id, run, pick, cmpOnly }, run(m, fd)以該份src之聚合匯出m執行(fd為空之輸出夾); pick有給者由run之回傳取出計算結果(不含呼叫過程與console之輸出), 供輸出紀錄(genOutputSnap.mjs)使用
+//cmpOnly為true者只供新舊對拍而不入輸出紀錄: 其結果取決於另一個公開函數(dataConvert呼叫內建calc), 該函數改變時本函數以固定輸入所得之結果並未改變
+//格名為calc|<函數名>|<資料>|<選項>或<函數名>|<說明>, 不含流水號, 故新增資料或選項時既有各格之名稱不變; 既有各格之資料與選項不改(輸出紀錄以格名對應), 要另測者另加一格
 let genCells = (names, quick) => {
     let calcs = names.filter((k) => /^calc[A-Z]/.test(k)).sort()
     let datas = quick
         ? { price60: genArr(60, 11, 'price'), thin60: genArr(60, 12, 'thin') }
         : { price500: genArr(500, 11, 'price'), price361: genArr(361, 13, 'price'), thin400: genArr(400, 12, 'thin'), prem400: genArr(400, 14, 'prem'), n5: genArr(5, 15, 'price'), n2: genArr(2, 16, 'price'), n1: genArr(1, 17, 'price'), n0: [] }
+    let datasHole = quick ? {} : { holePrice200: holeArr(genArr(200, 18, 'price'), 'price'), holeVol200: holeArr(genArr(200, 19, 'price'), 'vol') }
     let cells = []
     for (let name of calcs) {
-        let opts = [{ kp: KPS[name] || kpPeriods }, ...(OPTS[name] || []).map((o) => ({ kp: KPS[name] || kpPeriods, ...o }))]
+        let kp = KPS[name] || kpPeriods
+        let opts = [{ kp }, ...(OPTS[name] || []).map((o) => ({ kp, ...o }))]
         if (!quick) {
             opts = [undefined, { intervalSec: 86400 }, { debug: true, intervalSec: '3600' }, ...opts, ...(OPTS[name] || [])]
         }
+        let push = (dn, arr, opt) => cells.push({ id: `calc|${name}|${dn}|${optLabel(opt)}`, run: (m) => m[name](arr, 'Close', opt) })
         for (let [dn, arr] of Object.entries(datas)) {
-            for (let [i, opt] of opts.entries()) {
-                cells.push({ id: `calc|${name}|${dn}|${i}|${opt === undefined ? '' : JSON.stringify(opt).slice(0, 80)}`, run: (m) => m[name](arr, 'Close', opt) })
-            }
+            opts.forEach((opt) => push(dn, arr, opt))
+        }
+        for (let [dn, arr] of Object.entries(datasHole)) {
+            [undefined, { kp }].forEach((opt) => push(dn, arr, opt))
         }
     }
 
@@ -217,17 +256,21 @@ let genCells = (names, quick) => {
     let nums = [0, -0, 1, -1, 2.5, 1e-9, -1e-9, 1e9, '3', '', null, undefined, NaN, Infinity]
     cells.push({ id: 'diviProt|grid', run: (m) => nums.map((u) => nums.map((d) => [m.diviProt(u, d), m.diviProt(u, d, { plusDenominator: 0.5 })])) })
     let vs = genArr(40, 21, 'price').map((v) => ({ time: v.time, value: v.Close }))
-    for (let len of [1, 3, 40, 41, 0, 'x']) {
-        for (let opt of [undefined, { norm: true }, { norm: true, normBase: 'meanAbs' }]) {
-            cells.push({ id: `caEma|${len}|${JSON.stringify(opt)}`, run: (m) => m.caEma(vs, len, opt) })
+    let vsHole = vs.map((v, i) => (i % 9 === 4 ? { ...v, value: [null, '', 'x', NaN][Math.floor(i / 9) % 4] } : v))
+    for (let opt of [undefined, { norm: true }, { norm: true, normBase: 'meanAbs' }]) {
+        for (let len of [1, 3, 40, 41, 0, 'x']) {
+            cells.push({ id: `caEma|${len}|${optLabel(opt)}`, run: (m) => m.caEma(vs, len, opt) })
         }
+        cells.push({ id: `caEma|hole|3|${optLabel(opt)}`, run: (m) => m.caEma(vsHole, 3, opt) })
     }
     let mixed = [{ time: 'a', Close: '12.5' }, { time: 'b', Close: 'x' }, { time: 5, Close: 1 }, { Close: 2 }, null, { time: 'c', Close: -0 }]
     for (let key of ['Close', 'Open', '', null]) {
         cells.push({ id: `pickValue|${key}`, run: (m) => m.pickValue(mixed, key) })
     }
     for (let p of ['12hr', '1day', '90m', '4pct', 'none', 'x', '', null]) {
-        cells.push({ id: `periodInfo|${p}`, run: (m) => [m.periodInfo(p), m.periodInfo(p, { intervalSec: 86400 })] })
+        for (let opt of [undefined, { intervalSec: 86400 }]) {
+            cells.push({ id: `periodInfo|${p}|${optLabel(opt)}`, run: (m) => m.periodInfo(p, opt) })
+        }
     }
     for (let opt of [undefined, null, { intervalSec: 900 }, { intervalSec: 59 }, { kp: { x: 7 } }, { kp: {} }, { kp: { a: 0 } }]) {
         cells.push({ id: `resolvePeriods|${JSON.stringify(opt)}`, run: (m) => m.resolvePeriods({ '12hr': 3, '1day': 6 }, opt) })
@@ -235,39 +278,55 @@ let genCells = (names, quick) => {
 
     //dataConvert, 回傳與整個輸出夾
     let arrDc = quick ? datas.price60 : datas.price500
+    let arrDcHole = holeArr(genArr(60, 20, 'price'), 'price')
     let methods = [
         { method: 'ma', deals: [{ keyIn: 'Close', keyOut: 'param', nm: { avg: 100, std: 4 } }, { keyIn: 'Open', keyOut: 'param', nm: { avg: 0, std: 1 } }], optMethod: { norm: true } },
         { method: 'atr', deals: [{ keyOut: 'atr', nm: { avg: 1, std: 2 } }] },
         { method: 'mfi', deals: [{ keyOut: 'MFI', nm: { avg: 50, std: 10 } }, { keyOut: 'MFI', nm: { avg: 50, std: 10 } }] },
     ]
-    for (let [i, [ms, opt]] of [[methods.slice(0, 2), {}], [methods.slice(0, 2), { denyOutput: true }], [methods, {}]].entries()) {
-        cells.push({
-            id: `dataConvert|${i}`,
-            run: async (m, fd) => {
-                let kp = { ma: m.calcMa, atr: m.calcAtr, mfi: m.calcMfi }
-                let ret = await capture(() => m.dataConvert('t', 'SYM', '4hr', 'price', 'ohlc', ms, arrDc, kp, fd, { keysIn: ['Close', 'Open'], ...opt }))
-                return { ret, files: listFiles(fd) }
-            },
-        })
+    let byPeriod = [{ method: 'atr', deals: [{ keyOut: 'atr', nm: { avg: 1, std: 2, byPeriod: { '12hr': { avg: 0.5, std: 0.1 } } } }], optMethod: { kp: { '12hr': 3, '1day': 6 } } }]
+    let orig = [{ method: 'orig', deals: [{ keyIn: 'Close', keyOut: 'param', nm: { avg: 100, std: 4 } }] }, { method: 'ma', deals: [{ keyIn: 'Close', keyOut: 'param', nm: { avg: 100, std: 4 } }], optMethod: { kp: { '12hr': 3 } } }]
+    let getKps = {
+        fixed: () => ({ ma: fixCalc('param'), atr: fixCalc('atr'), mfi: fixCalc('MFI'), orig: fixCalc('param') }),
+        builtin: (m) => ({ ma: m.calcMa, atr: m.calcAtr, mfi: m.calcMfi, orig: m.calcOrig }),
+    }
+    for (let [id, ms, arr, opt] of [['files', methods.slice(0, 2), arrDc, {}], ['denyOutput', methods.slice(0, 2), arrDc, { denyOutput: true }], ['sameFile', methods, arrDc, {}], ['byPeriod', byPeriod, arrDc, {}], ['hole', orig, arrDcHole, {}]]) {
+        for (let [from, getKp] of Object.entries(getKps)) {
+            cells.push({
+                id: `dataConvert|${id}|${from}`,
+                cmpOnly: from === 'builtin',
+                run: async (m, fd) => {
+                    let ret = await capture(() => m.dataConvert('t', 'SYM', '4hr', 'price', 'ohlc', ms, arr, getKp(m), fd, { keysIn: ['Close', 'Open'], ...opt }))
+                    return { ret, files: listFiles(fd) }
+                },
+                pick: ({ ret, files }) => ({ err: ret.err, val: { val: ret.val, files } }),
+            })
+        }
     }
 
     //dataCalibrate
     let src = genArr(300, 31, 'price')
     let ref = genArr(300, 32, 'price')
     let calcFn = async (arr, key, om) => [{ period: 'p', len: 1, vs: arr.map((v) => ({ time: v.time, X: v.Close + (Number(om.a) || 0) * (v.Close - 100) ** 2 + (Number(om.b) || 0) * v.High })) }]
-    let inits = [[{ a: 0 }, {}], [{ a: 0.01, b: '0.1' }, {}], [{ a: 0.01, note: 5 }, { params: ['a'] }], [{ a: -0 }, { params: ['a', 'b'], nSweep: 1 }]]
-    for (let [i, [om, opt]] of inits.entries()) {
+    let srcHole = src.map((v, i) => (i % 9 === 4 ? { ...v, Close: [null, '', 'x', NaN][Math.floor(i / 9) % 4] } : v))
+    let inits = [['a=0', { a: 0 }, {}], ['a=0.01,b=\'0.1\'', { a: 0.01, b: '0.1' }, {}], ['a=0.01,note=5,params=a', { a: 0.01, note: 5 }, { params: ['a'] }], ['a=-0,params=a+b,nSweep=1', { a: -0 }, { params: ['a', 'b'], nSweep: 1 }], ['hole|a=0.01', { a: 0.01 }, {}]]
+    for (let [id, om, opt] of inits) {
         cells.push({
-            id: `dataCalibrate|${i}`,
+            id: `dataCalibrate|${id}`,
+            pick: ({ r }) => ({ val: r }),
             run: async (m) => {
                 let calls = []
                 let r = await m.dataCalibrate((a, k, o) => {
                     calls.push(o)
                     return calcFn(a, k, o)
-                }, src, ref, ['X'], om, { mags: [0.001, 0.1], ...opt })
+                }, id.startsWith('hole|') ? srcHole : src, ref, ['X'], om, { mags: [0.001, 0.1], ...opt })
                 return { r, calls }
             },
         })
+    }
+    let ids = cells.map((v) => v.id)
+    if (new Set(ids).size !== ids.length) {
+        throw new Error('invalid cells: must have unique ids')
     }
     return cells
 }
@@ -397,4 +456,4 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 }
 
 
-export { cmpOutputs, selfTest, genArr, ser, MUTS, OPTS, KPS }
+export { cmpOutputs, selfTest, genArr, genCells, loadSrc, capture, ser, MUTS, OPTS, KPS }

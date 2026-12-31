@@ -16,7 +16,7 @@ import NORM_BASES from './normBases.mjs'
  *
  * Unit Test: {@link https://github.com/yuda-lyu/w-data-trade/blob/master/test/unit-calcVec.test.mjs Github}
  * @function
- * @param {Array} arr 輸入K線陣列(必須參數，須為非空陣列：非陣列reject `invalid arr: must be an array`，空陣列reject `invalid arr: must be a non-empty array`)，各元素需含time與計算所用之數值欄位；元素不是物件(null、陣列之空洞、數字、字串等)、沒有time、time不是字串或該欄之值不是有效數字者略過該元素而不reject，其餘照序計算(故各期之視窗以留下之元素計數)；有效值之絕對值大於1e15者reject `invalid arr[i][key]: must be a number with an absolute value of at most 1e15`
+ * @param {Array} arr 輸入K線陣列(必須參數，須為非空陣列：非陣列reject `invalid arr: must be an array`，空陣列reject `invalid arr: must be a non-empty array`)，各元素需含time與計算所用之數值欄位；元素不是物件(null、陣列之空洞、數字、字串等)、沒有time、time不是字串或該欄之值為NaN、不是數字者(缺漏、null、空字串、文字、布林等)略過該元素而不reject，其餘照序計算(故各期之視窗以留下之元素計數)；該欄之值為Infinity、-Infinity(含'1e400'等轉為無限大之數字字串)或絕對值大於1e15者不略過，reject `invalid arr[i][key]: must be a number with an absolute value of at most 1e15`
  * @param {String} key 輸入計算所用數值欄位名稱字串，例如'Close'
  * @param {Object} [opt={}] 輸入設定物件，預設{}；須為一般物件(原型為Object.prototype或null)，undefined與null視為未給，其餘非一般物件(陣列、函數、數字、字串、布林、類別實例、已撤銷之Proxy等)reject `invalid opt: must be a readable object`
  * @param {Number|String} [opt.intervalSec=14400] 輸入每根K線之秒數，60之正整數倍且至多31536000(數值或數字字串)，各期根數不變(根數為本)，期別標籤為根數×每根秒數之時間跨度(例：每根1day時3根之期為'3day')，預設14400(每根4hr，標籤與根數皆同內建表)，無效時reject
